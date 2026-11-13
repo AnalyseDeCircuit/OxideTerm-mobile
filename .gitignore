@@ -1,0 +1,65 @@
+# Local archives and generated handoff artifacts (keep on disk)
+/deliverables/
+/docs/archive/
+/design/archive/
+/design/web-v0-archive/
+/.local/
+
+# OS and editor state
+.DS_Store
+._*
+.idea/
+*.iml
+*.swp
+*.swo
+
+# Flutter / Dart generated files; keep pubspec.lock for the application
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+/lib/l10n/generated/
+.pub-cache/
+.pub/
+build/
+coverage/
+**/flutter/ephemeral/
+**/Flutter/ephemeral/
+**/Flutter/Generated.xcconfig
+**/Flutter/flutter_export_environment.sh
+**/Flutter/App.framework/
+**/Flutter/Flutter.framework/
+**/Flutter/Flutter.podspec
+**/Flutter/.last_build_id
+**/Flutter/GeneratedPluginRegistrant.swift
+**/Runner/GeneratedPluginRegistrant.*
+**/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+# Android / Apple local build state
+.gradle/
+.cxx/
+local.properties
+**/Pods/
+**/.symlinks/
+**/DerivedData/
+**/xcuserdata/
+*.xcuserstate
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+!.env.*.example
+key.properties
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+
+# Optional web tooling
+node_modules/
+*.log
+docs/RESEARCH.md
+docs/CARBON_CHANGE_REQUEST.md
+design/web/README.md

@@ -1,0 +1,931 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/design/page_parts.dart';
+import 'package:oxideterm_mobile/design/components.dart';
+import 'package:oxideterm_mobile/design/navigation_dock.dart';
+import 'package:oxideterm_mobile/screens/app_shell.dart';
+import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
+import 'package:oxideterm_mobile/screens/connection_sheets.dart';
+import 'package:oxideterm_mobile/screens/file_sheets.dart';
+import 'package:oxideterm_mobile/screens/files_page.dart';
+import 'package:oxideterm_mobile/screens/groups_page.dart';
+import 'package:oxideterm_mobile/screens/host_editor.dart';
+import 'package:oxideterm_mobile/screens/host_menu.dart';
+import 'package:oxideterm_mobile/screens/key_sheets.dart';
+import 'package:oxideterm_mobile/screens/resource_lists.dart';
+import 'package:oxideterm_mobile/screens/terminal_page.dart';
+import 'package:oxideterm_mobile/screens/session_popover.dart';
+import 'package:oxideterm_mobile/screens/theme_picker.dart';
+import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/workspace/host_profile.dart';
+import 'package:oxideterm_mobile/workspace/session_info.dart';
+import 'package:oxideterm_mobile/workspace/workspace.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+// Fixtures belong only to the test target; the shipping workspace starts empty.
+const host = HostProfile(
+  id: 'h1',
+  name: 'test-server-01',
+  address: '192.0.2.10',
+  port: 22,
+  username: 'tester',
+  authentication: Authentication.key,
+  keyId: 'k1',
+);
+const passwordHost = HostProfile(
+  id: 'h2',
+  name: 'password-test',
+  address: '192.0.2.11',
+  port: 2222,
+  username: 'tester',
+  authentication: Authentication.password,
+);
+const kbiHost = HostProfile(
+  id: 'h3',
+  name: 'challenge-test',
+  address: '192.0.2.12',
+  port: 22,
+  username: 'tester',
+  authentication: Authentication.keyboardInteractive,
+);
+const privateKey = PrivateKeyInfo(
+  id: 'k1',
+  name: 'test-key',
+  algorithm: 'Ed25519',
+  fingerprint: 'SHA256:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG',
+  encrypted: true,
+);
+const knownHost = KnownHostInfo(
+  address: '192.0.2.10',
+  port: 22,
+  algorithm: 'Ed25519',
+  fingerprint: 'SHA256:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG',
+);
+const previousHost = KnownHostInfo(
+  address: '192.0.2.10',
+  port: 22,
+  algorithm: 'RSA SHA2-512',
+  fingerprint: 'SHA256:ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg',
+);
+const terminal = TerminalSessionInfo(
+  id: 't1',
+  connectionId: 'c1',
+  host: host,
+  command: 'bash',
+  status: ConnectionStatus.connected,
+  latency: '24 ms',
+);
+const disconnectedTerminal = TerminalSessionInfo(
+  id: 't2',
+  connectionId: 'c2',
+  host: passwordHost,
+  command: '',
+  status: ConnectionStatus.disconnected,
+);
+const entries = [
+  RemoteEntry(
+    name: 'documents',
+    permissions: 'drwxr-xr-x',
+    detail: '11-14 10:00',
+    directory: true,
+  ),
+  RemoteEntry(
+    name: 'notes.txt',
+    permissions: '-rw-r--r--',
+    detail: '11-14 10:10',
+    directory: false,
+    size: '2.4 KB',
+  ),
+  RemoteEntry(
+    name: '.config',
+    permissions: 'drwx------',
+    detail: '11-14 10:00',
+    directory: true,
+  ),
+];
+const transfer = TransferInfo(
+  name: 'archive.tar.gz',
+  progress: .42,
+  speed: '1.8 MB/s',
+  upload: true,
+);
+const interrupted = TransferInfo(
+  name: 'archive.tar.gz',
+  progress: .42,
+  speed: '',
+  upload: true,
+  interrupted: true,
+);
+const sftp = SftpSessionInfo(
+  id: 's1',
+  connectionId: 'c1',
+  host: host,
+  path: '/home/tester',
+  status: ConnectionStatus.connected,
+  shared: true,
+  entries: entries,
+  transfer: transfer,
+);
+const disconnectedSftp = SftpSessionInfo(
+  id: 's2',
+  connectionId: 'c2',
+  host: passwordHost,
+  path: '/var/log',
+  status: ConnectionStatus.disconnected,
+  entries: entries,
+  transfer: interrupted,
+);
+
+Future<void> loadVisualFonts() async {
+  for (final entry in {
+    'VisualSF': Platform.environment['UI_LATIN_FONT'],
+    'VisualCN': Platform.environment['UI_CJK_FONT'],
+  }.entries) {
+    if (entry.value == null) continue;
+    final loader = FontLoader(entry.key);
+    loader.addFont(
+      File(entry.value!).readAsBytes().then((v) => ByteData.sublistView(v)),
+    );
+    await loader.load();
+  }
+  for (final entry in {
+    'JetBrains Mono': 'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Subset-Regular.ttf',
+    'Maple Mono': 'assets/fonts/MapleMono/MapleMono-NF-CN-Subset-Regular.ttf',
+    'MesloLGM NF': 'assets/fonts/Meslo/MesloLGMNerdFontMono-Subset-Regular.ttf',
+  }.entries) {
+    await (FontLoader(entry.key)..addFont(rootBundle.load(entry.value))).load();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadVisualFonts);
+  setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
+  for (final variant in [
+    (391.0, 623.0, 1.0, 'zh'),
+    (320.0, 720.0, 1.6, 'en'),
+  ]) {
+    testWidgets('all page states render at ${variant.$1} ${variant.$4}', (
+      tester,
+    ) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      tester.view.physicalSize = Size(variant.$1, variant.$2);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      await workspace.addGroup('测试组');
+      await workspace.saveHost(host.withGroup(workspace.groups.first.id));
+      await workspace.saveHost(passwordHost);
+      final p = settings.palette;
+      final boundary = GlobalKey();
+      var renderName = '';
+      final errors = <String>[];
+
+      Future<void> capture(String name) async {
+        renderName = name;
+        await tester.pumpAndSettle();
+        final error = tester.takeException();
+        if (error != null) errors.add('$name: $error');
+        if (find.byType(ThemePicker).evaluate().isNotEmpty) {
+          final keycaps = tester
+              .widgetList<Container>(
+                find.descendant(
+                  of: find.byType(ThemePicker),
+                  matching: find.byType(Container),
+                ),
+              )
+              .where((box) => box.constraints?.minHeight == 20)
+              .toList();
+          expect(keycaps.length, 3);
+          for (final keycap in keycaps) {
+            final label = find.descendant(
+              of: find.byWidget(keycap),
+              matching: find.byType(RichText),
+            );
+            final paragraph = tester.renderObject<RenderParagraph>(label);
+            if ((paragraph.size.height -
+                            paragraph.getMaxIntrinsicHeight(
+                              paragraph.size.width,
+                            ))
+                        .abs() >
+                    .75 ||
+                (tester.getCenter(label).dy -
+                            tester.getCenter(find.byWidget(keycap)).dy)
+                        .abs() >
+                    .75) {
+              errors.add('$name: preview keycap text not centered');
+            }
+          }
+        }
+        for (final header in tester.widgetList<PageHeader>(
+          find.byType(PageHeader),
+        )) {
+          if (header.onBack == null) continue;
+          final title = find.descendant(
+            of: find.byWidget(header),
+            matching: find.text(header.title),
+          );
+          if ((tester.getCenter(title).dx -
+                      tester.getCenter(find.byWidget(header)).dx)
+                  .abs() >
+              .01) {
+            errors.add('$name: page title not centered in viewport');
+          }
+        }
+        for (final chip in tester.widgetList<FilterChipButton>(
+          find.byType(FilterChipButton),
+        )) {
+          final scope = find.byWidget(chip);
+          final capsule = find.descendant(
+            of: scope,
+            matching: find.byType(Container),
+          );
+          final label = find.descendant(
+            of: scope,
+            matching: find.byType(RichText),
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(label);
+          final naturalHeight = paragraph.getMaxIntrinsicHeight(
+            paragraph.size.width,
+          );
+          if ((paragraph.size.height - naturalHeight).abs() > .75 ||
+              (tester.getCenter(label).dy - tester.getCenter(capsule).dy)
+                      .abs() >
+                  .75 ||
+              (tester.getCenter(label).dx - tester.getCenter(capsule).dx)
+                      .abs() >
+                  .75) {
+            errors.add('$name: filter label not centered: ${chip.label}');
+          }
+        }
+        for (final textWidget in tester.widgetList<RichText>(
+          find.byType(RichText),
+        )) {
+          final render = tester.renderObject<RenderParagraph>(
+            find.byWidget(textWidget),
+          );
+          if (textWidget.text.toPlainText().isNotEmpty &&
+              render.hasSize &&
+              render.size.width > 0 &&
+              render.getMaxIntrinsicHeight(render.size.width) >
+                  render.size.height + .75) {
+            errors.add(
+              '$name: vertically clipped text ${textWidget.text.toPlainText()}',
+            );
+          }
+        }
+        if (variant.$3 == 1) {
+          void heightOf(Widget widget, double height) {
+            final actual = tester.getSize(find.byWidget(widget)).height;
+            if ((actual - height).abs() > .75) {
+              errors.add(
+                '$name: ${widget.runtimeType} height $actual, design $height',
+              );
+            }
+          }
+
+          for (final row in tester.widgetList<FieldRow>(
+            find.byType(FieldRow),
+          )) {
+            heightOf(row, row.sheet ? 42 : 44);
+          }
+          for (final header in tester.widgetList<PageHeader>(
+            find.byType(PageHeader),
+          )) {
+            heightOf(header, 44);
+          }
+          for (final icon in tester.widgetList<SmallIconButton>(
+            find.byType(SmallIconButton),
+          )) {
+            heightOf(icon, icon.width);
+          }
+          for (final field in find.byType(InlineField).evaluate()) {
+            if (field.findAncestorWidgetOfExactType<SheetFrame>() == null) {
+              continue;
+            }
+            final input = tester.widget<TextField>(
+              find.descendant(
+                of: find.byWidget(field.widget),
+                matching: find.byType(TextField),
+              ),
+            );
+            final expected = (field.widget as InlineField).mono ? 12 : 13;
+            if (input.style!.fontSize != expected) {
+              errors.add(
+                '$name: sheet input ${input.style!.fontSize}, design $expected',
+              );
+            }
+          }
+        }
+        if (Platform.environment['UI_CAPTURE'] != '1') return;
+        await tester.runAsync(() async {
+          final image =
+              await (boundary.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage(pixelRatio: 2);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          final directory = Directory(
+            '.local/verification/${variant.$1.toInt()}-${variant.$4}',
+          );
+          await directory.create(recursive: true);
+          await File('${directory.path}/$name.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+
+      Future<void> render(
+        String name,
+        Widget child, {
+        bool sheet = false,
+      }) async {
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              locale: Locale(variant.$4),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              theme: p.theme.copyWith(
+                textTheme: p.theme.textTheme.apply(
+                  fontFamily: 'VisualSF',
+                  fontFamilyFallback: ['VisualCN'],
+                ),
+              ),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(variant.$3)),
+                child: child!,
+              ),
+              home: KeyedSubtree(
+                key: ValueKey(name),
+                child: sheet
+                    ? Scaffold(
+                        body: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: child,
+                          ),
+                        ),
+                      )
+                    : child,
+              ),
+            ),
+          ),
+        );
+        await capture(name);
+      }
+
+      Widget body(String title, Widget child) => Scaffold(
+        body: Column(
+          children: [
+            PageHeader(title: title, palette: p),
+            Expanded(child: child),
+          ],
+        ),
+      );
+      await render(
+        'hosts',
+        body(
+          '主机',
+          HostsBody(
+            hosts: workspace.hosts,
+            groups: workspace.groups,
+            sessions: [terminal, disconnectedTerminal],
+            palette: p,
+            onManage: (_) {},
+            onCloseSession: (_) {},
+          ),
+        ),
+      );
+      if (variant.$1 == 391) {
+        expect(
+          tester.getSize(find.byType(ResourceRow).first).height,
+          closeTo(56, .5),
+        );
+      }
+      await render(
+        'groups',
+        GroupsPage(
+          workspace: workspace,
+          palette: p,
+          backLabel: '主机',
+          dock: NavigationDock(
+            palette: p,
+            transparency: .36,
+            selectedIndex: 0,
+            showAction: false,
+            onSelected: (_) {},
+          ),
+        ),
+      );
+      await tester.tap(find.text('测试组'));
+      await capture('group-rename');
+      await render(
+        'new-host',
+        HostEditor(
+          workspace: workspace,
+          palette: p,
+          keys: [privateKey],
+          onImportKey: () {},
+        ),
+      );
+      await render(
+        'edit-host',
+        HostEditor(
+          workspace: workspace,
+          palette: p,
+          host: host,
+          keys: [privateKey],
+        ),
+      );
+      await render(
+        'password-form',
+        HostEditor(workspace: workspace, palette: p, host: passwordHost),
+      );
+      await render(
+        'kbi-form',
+        HostEditor(workspace: workspace, palette: p, host: kbiHost),
+      );
+      await render(
+        'files-hub',
+        body(
+          '文件',
+          FilesHubBody(
+            palette: p,
+            hosts: workspace.hosts,
+            sessions: [sftp],
+            reusable: [
+              ConnectionInfo(
+                id: 'c2',
+                host: passwordHost,
+                status: ConnectionStatus.connected,
+              ),
+            ],
+            staged: [
+              StagedFileInfo(
+                name: 'notes.txt',
+                source: 'test-server-01',
+                time: '10:30',
+                size: '2.4 KB',
+              ),
+            ],
+          ),
+        ),
+      );
+      await render(
+        'private-keys',
+        body(
+          '密钥',
+          KeysBody(
+            palette: p,
+            known: false,
+            keys: [privateKey],
+            hosts: [host],
+            onKey: (_) {},
+          ),
+        ),
+      );
+      await render(
+        'known-hosts',
+        body(
+          '密钥',
+          KeysBody(
+            palette: p,
+            known: true,
+            knownHosts: [knownHost],
+            onKnownHost: (_) {},
+          ),
+        ),
+      );
+      await render(
+        'themes',
+        body('外观主题', ThemePicker(settings: settings, onSelected: (_) {})),
+      );
+      expect(
+        find.text('~/project git status', findRichText: true),
+        findsOneWidget,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(
+          find.descendant(
+            of: find.byType(ThemePicker),
+            matching: find.text(variant.$4 == 'zh' ? '主机' : 'Hosts'),
+          ),
+        ),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ThemePicker),
+          matching: find.text(variant.$4 == 'zh' ? '主机' : 'Hosts'),
+        ),
+      );
+      await capture('themes-hosts');
+      expect(find.text('backup.example'), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(
+          find.descendant(
+            of: find.byType(ThemePicker),
+            matching: find.text('SFTP'),
+          ),
+        ),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ThemePicker),
+          matching: find.text('SFTP'),
+        ),
+      );
+      await capture('themes-sftp');
+      expect(find.text('/home/demo'), findsOneWidget);
+      expect(find.text('config.yaml'), findsOneWidget);
+
+      for (final session in [sftp, disconnectedSftp]) {
+        final name = session == sftp ? 'sftp' : 'sftp-disconnected';
+        await render(
+          name,
+          FilesPage(
+            dock: NavigationDock(
+              palette: p,
+              transparency: .36,
+              selectedIndex: 1,
+              showAction: session.status == ConnectionStatus.connected,
+              actionIcon: 'upload',
+              actionLabel: variant.$4 == 'zh' ? '上传文件' : 'Upload',
+              onSelected: (_) {},
+            ),
+            session: session,
+            sessions: [sftp, disconnectedSftp],
+            palette: p,
+            transparency: .36,
+            onBack: () {},
+            onReconnect: () {},
+            onCancelTransfer: () {},
+            onRestartTransfer: () {},
+          ),
+        );
+        await tester.tap(find.text(session.host.name).first);
+        await capture('$name-sessions');
+        await tester.tapAt(Offset(10, variant.$2 - 100));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byTooltip(variant.$4 == 'zh' ? '连接操作' : 'Connection actions'),
+        );
+        await capture('$name-more');
+      }
+      for (final session in [terminal, disconnectedTerminal]) {
+        final name = session == terminal ? 'terminal' : 'terminal-disconnected';
+        await render(
+          name,
+          TerminalPage(
+            session: session,
+            sessions: [terminal, disconnectedTerminal],
+            terminal: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Text(
+                  'tester@test-server-01:~\$\n',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 13,
+                    height: 1.52,
+                    color: p.colors['term-fg'],
+                  ),
+                ),
+              ),
+            ),
+            palette: p,
+            transparency: .36,
+            onBack: () {},
+            onInput: (_) {},
+            onMoveCursor: (_, _) {},
+            expandedKeys: true,
+          ),
+        );
+        await tester.tap(find.text(session.host.name).first);
+        await capture('$name-sessions');
+        await tester.tapAt(Offset(10, variant.$2 - 100));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byTooltip(variant.$4 == 'zh' ? '终端操作' : 'Terminal actions'),
+        );
+        await capture('$name-more');
+      }
+      final input = <String>[];
+      await render(
+        'terminal-hardware',
+        TerminalPage(
+          session: terminal,
+          sessions: [terminal],
+          terminal: const SizedBox.expand(),
+          palette: p,
+          transparency: .36,
+          onBack: () {},
+          onInput: input.add,
+          onMoveCursor: (_, _) {},
+          hardwareKeyboard: true,
+        ),
+      );
+      await tester.tap(find.text('Esc'));
+      expect(input, ['\x1b']);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? {'text': 'echo first\necho second'}
+            : null,
+      );
+      await tester.tap(find.text(variant.$4 == 'zh' ? '粘贴' : 'Paste'));
+      await capture('paste-confirm');
+      expect(input, ['\x1b']);
+      await tester.tap(find.text(variant.$4 == 'zh' ? '插入' : 'Insert'));
+      expect(input, ['\x1b', 'echo first\necho second']);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+      final sheets = <String, Widget>{
+        'tofu': HostTrustSheet(
+          current: knownHost,
+          palette: p,
+          transparency: .36,
+          onChoose: (_) {},
+        ),
+        'mismatch': HostTrustSheet(
+          current: knownHost,
+          previous: previousHost,
+          palette: p,
+          transparency: .36,
+          onChoose: (_) {},
+        ),
+        'knownhost-detail': KnownHostSheet(
+          host: knownHost,
+          palette: p,
+          transparency: .36,
+          onRemove: () {},
+        ),
+        'key-unlock': CredentialSheet(
+          target: privateKey.name,
+          palette: p,
+          transparency: .36,
+          keyPassphrase: true,
+          algorithm: 'Ed25519',
+          onSubmit: (_) {},
+        ),
+        'password-prompt': CredentialSheet(
+          target: host.endpoint,
+          palette: p,
+          transparency: .36,
+          onSubmit: (_) {},
+        ),
+        'password-error': CredentialSheet(
+          target: host.endpoint,
+          palette: p,
+          transparency: .36,
+          error: '认证失败',
+          onSubmit: (_) {},
+        ),
+        'kbi': KeyboardChallengeSheet(
+          title: 'Verification',
+          instructions: 'Enter your verification code',
+          prompts: [ChallengePrompt('Code', echo: false)],
+          round: 1,
+          palette: p,
+          transparency: .36,
+          onSubmit: (_) {},
+        ),
+        'kbi-multi': KeyboardChallengeSheet(
+          title: 'Verification',
+          instructions: '',
+          prompts: [
+            ChallengePrompt('Username', echo: true),
+            ChallengePrompt('One-time code', echo: false),
+          ],
+          round: 2,
+          palette: p,
+          transparency: .36,
+          onSubmit: (_) {},
+        ),
+        'missing-key': MissingKeySheet(
+          hostName: host.name,
+          keys: [privateKey],
+          palette: p,
+          transparency: .36,
+          onSelect: (_) {},
+          onEdit: () {},
+        ),
+        'jump-error': JumpFailureSheet(
+          palette: p,
+          transparency: .36,
+          onEdit: () {},
+        ),
+        'disconnect': DisconnectSheet(
+          name: host.name,
+          connectionId: 'c1',
+          terminals: ['bash'],
+          directories: ['/home/tester'],
+          transfers: ['archive.tar.gz'],
+          palette: p,
+          transparency: .36,
+          onDisconnect: () {},
+        ),
+        'quick-ssh': QuickConnectSheet(
+          palette: p,
+          transparency: .36,
+          keys: [privateKey],
+          onConnect: (_) {},
+        ),
+        'quick-sftp': QuickConnectSheet(
+          palette: p,
+          transparency: .36,
+          sftp: true,
+          keys: [privateKey],
+          onConnect: (_) {},
+        ),
+        'key-menu': KeyDetailsSheet(
+          keyInfo: privateKey,
+          affectedHosts: [host],
+          palette: p,
+          transparency: .36,
+          onDelete: () {},
+        ),
+        'host-menu': HostMenuSheet(
+          host: host,
+          workspace: workspace,
+          palette: p,
+          transparency: .36,
+          onEdit: () {},
+        ),
+        'file-preview': FilePreviewSheet(
+          name: 'notes.txt',
+          size: '2.4 KB',
+          content: 'Test file\nsecond line\nthird line',
+          palette: p,
+          transparency: .36,
+          onExport: () {},
+        ),
+        'overwrite': FileConflictSheet(
+          name: 'notes.txt',
+          size: '2.4 KB',
+          palette: p,
+          transparency: .36,
+          onChoose: (_) {},
+        ),
+        for (final status in KeyReadStatus.values)
+          'key-import-${status.name}': KeyEditorSheet(
+            palette: p,
+            transparency: .36,
+            status: status,
+            algorithm: 'Ed25519',
+            onSubmit: (_) {},
+          ),
+      };
+      for (final sheet in sheets.entries) {
+        await render(sheet.key, sheet.value, sheet: true);
+        if (sheet.key == 'key-menu') {
+          await tester.tap(
+            find.text(variant.$4 == 'zh' ? '删除私钥' : 'Delete private key'),
+          );
+          await capture('key-delete-confirm');
+        }
+      }
+      final generate = variant.$4 == 'zh' ? '生成密钥' : 'Generate key';
+      await tester.tap(find.text(generate));
+      await capture('key-generate');
+      await render(
+        'app-hosts',
+        AppShell(settings: settings, workspace: workspace),
+      );
+      await tester.tap(find.text(variant.$4 == 'zh' ? '设置' : 'Settings'));
+      await capture('settings');
+      await tester.tap(
+        find.text(variant.$4 == 'zh' ? '终端字体' : 'Terminal font'),
+      );
+      await capture('font-picker');
+      await tester.tap(find.byTooltip(variant.$4 == 'zh' ? '返回' : 'Back'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.text(variant.$4 == 'zh' ? '语言' : 'Language'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(variant.$4 == 'zh' ? '语言' : 'Language'));
+      await capture('language');
+      expect(
+        find.text(variant.$4 == 'zh' ? '跟随系统' : 'System default'),
+        findsOneWidget,
+      );
+      if (variant.$1 == 391) {
+        await render(
+          'app-hosts-en',
+          Builder(
+            builder: (context) => Localizations.override(
+              context: context,
+              locale: const Locale('en'),
+              child: AppShell(settings: settings, workspace: workspace),
+            ),
+          ),
+        );
+        for (final label in ['Hosts', 'Files', 'Keys', 'Settings']) {
+          final text = find.descendant(
+            of: find.byType(NavigationDock),
+            matching: find.text(label),
+          );
+          expect(
+            tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+            isFalse,
+            reason: label,
+          );
+        }
+      }
+      expect(tester.takeException(), isNull, reason: renderName);
+      await workspace.addGroup('测试分组：跨区域构建与备份服务 / infrastructure-and-recovery');
+      await render(
+        'long-group-form',
+        HostEditor(workspace: workspace, palette: p, keys: [privateKey]),
+      );
+      await render(
+        'long-key-detail',
+        KeyDetailsSheet(
+          keyInfo: const PrivateKeyInfo(
+            id: 'long',
+            name: 'infrastructure-backup-key-for-disaster-recovery',
+            algorithm: 'RSA 4096',
+            fingerprint: 'SHA256:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG',
+          ),
+          affectedHosts: [host, passwordHost],
+          palette: p,
+          transparency: .36,
+        ),
+        sheet: true,
+      );
+      final manySessions = [
+        terminal,
+        for (var i = 2; i <= 16; i++)
+          TerminalSessionInfo(
+            id: 't$i',
+            connectionId: 'c$i',
+            host: HostProfile(
+              id: 'h$i',
+              name: 'session-$i',
+              address: '192.0.2.$i',
+              port: 22,
+              username: 'tester',
+              authentication: Authentication.password,
+            ),
+            command: 'bash',
+            status: ConnectionStatus.connected,
+          ),
+      ];
+      await render(
+        'many-sessions',
+        TerminalPage(
+          session: terminal,
+          sessions: manySessions,
+          terminal: const SizedBox.expand(),
+          palette: p,
+          transparency: .36,
+          onBack: () {},
+          onInput: (_) {},
+          onMoveCursor: (_, _) {},
+        ),
+      );
+      await tester.tap(find.text(host.name).first);
+      await capture('many-sessions-menu');
+      final popover = find.descendant(
+        of: find.byType(SessionPopover),
+        matching: find.byType(GlassSurface),
+      );
+      if (tester.getRect(popover).bottom > variant.$2 - 8) {
+        errors.add('session menu extends below viewport');
+      }
+      await tester.ensureVisible(find.text('session-16'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('session-16')).bottom,
+        lessThan(variant.$2 - 8),
+      );
+      expect(errors, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+}

@@ -1,0 +1,1016 @@
+{
+  "@@locale": "en",
+  "previewAdded": "New file",
+  "@previewAdded": {"description": "Added-file line in the read-only theme specimen"},
+  "previewModified": "Modified",
+  "@previewModified": {"description": "Changed-file line in the read-only theme specimen"},
+  "previewDeleted": "Deleted",
+  "@previewDeleted": {"description": "Deleted-file line in the read-only theme specimen"},
+  "previewPrimaryHost": "Example server",
+  "@previewPrimaryHost": {"description": "Fictional host label shown only in theme previews"},
+  "previewBackupHost": "Backup server",
+  "@previewBackupHost": {"description": "Fictional backup host label shown only in theme previews"},
+  "appTitle": "OxideTerm",
+  "@appTitle": {
+    "description": "Application name."
+  },
+  "hosts": "Hosts",
+  "@hosts": {
+    "description": "Hosts navigation tab."
+  },
+  "files": "Files",
+  "@files": {
+    "description": "Files navigation tab."
+  },
+  "keys": "Keys",
+  "@keys": {
+    "description": "Keys navigation tab."
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Settings navigation tab."
+  },
+  "all": "All",
+  "@all": {
+    "description": "Unfiltered host list."
+  },
+  "groups": "Groups",
+  "@groups": {
+    "description": "Manage host groups."
+  },
+  "noHosts": "No hosts yet",
+  "@noHosts": {
+    "description": "Empty host list."
+  },
+  "noMatches": "No matching hosts",
+  "@noMatches": {
+    "description": "Empty search result."
+  },
+  "noFiles": "No saved files",
+  "@noFiles": {
+    "description": "Empty local files list."
+  },
+  "noPrivateKeys": "No private keys yet",
+  "@noPrivateKeys": {
+    "description": "Empty managed key list."
+  },
+  "noKnownHosts": "No saved host keys",
+  "@noKnownHosts": {
+    "description": "Empty trusted server list."
+  },
+  "hostList": "Host list",
+  "@hostList": {
+    "description": "Host section in Files."
+  },
+  "localFiles": "Local files",
+  "@localFiles": {
+    "description": "Local staged files section."
+  },
+  "searchHosts": "Search hosts",
+  "@searchHosts": {
+    "description": "Host search action."
+  },
+  "searchFiles": "Search locations or files",
+  "@searchFiles": {
+    "description": "File search action."
+  },
+  "searchHint": "Host, IP, user, group or key",
+  "@searchHint": {
+    "description": "Host search field hint."
+  },
+  "fileSearchHint": "Hosts, connections or saved files",
+  "@fileSearchHint": {
+    "description": "File search field hint."
+  },
+  "closeSearch": "Close search",
+  "@closeSearch": {
+    "description": "Dismiss search field."
+  },
+  "newHost": "New connection",
+  "@newHost": {
+    "description": "New host action."
+  },
+  "quickConnect": "Quick SSH connection",
+  "@quickConnect": {
+    "description": "Quick connection action."
+  },
+  "newKey": "Import or generate key",
+  "@newKey": {
+    "description": "New private key action."
+  },
+  "quickSftp": "Quick SFTP connection",
+  "@quickSftp": {
+    "description": "Quick file connection action."
+  },
+  "appearance": "Appearance",
+  "@appearance": {
+    "description": "Theme settings row."
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Application language settings row."
+  },
+  "followSystem": "System default",
+  "@followSystem": {
+    "description": "Follow system language option."
+  },
+  "english": "English",
+  "@english": {
+    "description": "English language native name."
+  },
+  "simplifiedChinese": "简体中文",
+  "@simplifiedChinese": {
+    "description": "Simplified Chinese language native name."
+  },
+  "glassTransparency": "Glass transparency",
+  "@glassTransparency": {
+    "description": "Glass opacity setting."
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Back navigation action."
+  },
+  "saveFailed": "Couldn’t save settings. Try again.",
+  "@saveFailed": {
+    "description": "Preference write error."
+  },
+  "allThemes": "All",
+  "@allThemes": {
+    "description": "All theme families."
+  },
+  "oxideThemes": "Oxide",
+  "@oxideThemes": {
+    "description": "Oxide family filter."
+  },
+  "classicThemes": "Classic",
+  "@classicThemes": {
+    "description": "Classic theme family filter."
+  },
+  "unavailable": "{action} (not available yet)",
+  "@unavailable": {
+    "description": "Accessibility label for unfinished actions.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "privateKeys": "Private keys ({count})",
+  "@privateKeys": {
+    "description": "Private key tab count.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "knownHosts": "Known hosts ({count})",
+  "@knownHosts": {
+    "description": "Known host tab count.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "itemCount": "{count, plural, =0{No items} =1{1 item} other{{count} items}}",
+  "@itemCount": {
+    "description": "Accessible section item count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "percent": "{value}",
+  "@percent": {
+    "description": "Locale-formatted percentage.",
+    "placeholders": {
+      "value": {
+        "type": "double",
+        "format": "percentPattern"
+      }
+    }
+  },
+  "terminal": "Terminal",
+  "@terminal": {
+    "description": "Terminal preview tab."
+  },
+  "lightThemes": "Light",
+  "@lightThemes": {
+    "description": "Light theme filter."
+  },
+  "filterCount": "{label} {count}",
+  "@filterCount": {
+    "description": "Theme filter and item count.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "noTerminal": "No active terminal",
+  "@noTerminal": {
+    "description": "Empty terminal preview."
+  },
+  "terminalFont": "Terminal font",
+  "@terminalFont": {
+    "description": "Terminal font setting."
+  },
+  "terminalFontSize": "Terminal font size",
+  "@terminalFontSize": {
+    "description": "Terminal font size field."
+  },
+  "decreaseFont": "Decrease font size",
+  "@decreaseFont": {
+    "description": "Font size decrement action."
+  },
+  "increaseFont": "Increase font size",
+  "@increaseFont": {
+    "description": "Font size increment action."
+  },
+  "expandedKeys": "Expand both key rows",
+  "@expandedKeys": {
+    "description": "Default expanded terminal toolbar setting."
+  },
+  "hardwareKeyboard": "Compact hardware-keyboard bar",
+  "@hardwareKeyboard": {
+    "description": "Hardware keyboard toolbar setting."
+  },
+  "hostGroups": "Host groups",
+  "@hostGroups": {
+    "description": "Host group settings row."
+  },
+  "notSet": "Not set",
+  "@notSet": {
+    "description": "No saved host groups."
+  },
+  "notAvailable": "Not available yet",
+  "@notAvailable": {
+    "description": "Unavailable font option."
+  },
+  "numberRange": "Enter a number from {min} to {max}.",
+  "@numberRange": {
+    "description": "Numeric setting validation.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "themeDescription": "{theme, select, default{Near-black · Warm orange} oxide{Deep brown · Copper orange} magnetite{Charcoal · Steel blue} silver_oxide{Graphite · Silver gray} hematite{Warm charcoal · Rust red} cobalt{Deep ocean · Cobalt} azurite{Deep ocean · Azure} verdigris{Deep teal · Verdigris} malachite{Deep green · Jade} chromium_oxide{Deep green · Moss} ochre{Deep brown · Ochre} cuprite{Deep red-brown · Brick} bismuth{Deep violet-gray · Mauve} paper_oxide{Warm paper · Brown} github_dark{Ink black · Sky blue} one_dark{Dark gray · Sky blue} tokyo_night{Midnight blue · Soft blue} catppuccin_mocha{Deep blue-violet · Soft blue} nord{Blue-gray · Ice blue} dracula{Blue-gray · Lavender} rose_pine{Deep violet-gray · Lavender} kanagawa{Ink blue-gray · Soft blue} gruvbox_dark{Warm dark gray · Gold} monokai{Dark olive · Lime} solarized_dark{Deep teal · Cyan} synthwave_84{Deep purple · Neon pink} fairy_floss{Gray-purple · Coral} sakura{Deep rose-gray · Sakura} code_light{White · Azure} solarized_light{Cream · Blue} spring_green{Mint white · Green} spring_rice{Pale rice green · Yellow-green} hot_pink{Pale pink · Hot pink} other{}}",
+  "@themeDescription": {
+    "description": "Short palette descriptions from the approved theme catalog.",
+    "placeholders": {
+      "theme": {
+        "type": "String"
+      }
+    }
+  },
+  "fontNote": "{font, select, JetBrains_Mono{0O 1lI → ≠ · Desktop default} SF_Mono{0O 1lI → ≠ · iOS} Maple_Mono{0O 1lI → ≠ · CJK alignment} MesloLGM_NF{0O 1lI → ≠ · Nerd Font} Cascadia_Code{0O 1lI → ≠ · Ligatures} Menlo{0O 1lI → ≠ · Classic} other{}}",
+  "@fontNote": {
+    "description": "Font specimen labels.",
+    "placeholders": {
+      "font": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Cancel"
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Close"
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Save"
+  },
+  "saveOnly": "Save only",
+  "@saveOnly": {
+    "description": "Save only"
+  },
+  "connect": "Connect",
+  "@connect": {
+    "description": "Connect"
+  },
+  "edit": "Edit",
+  "@edit": {
+    "description": "Edit"
+  },
+  "delete": "Delete",
+  "@delete": {
+    "description": "Delete"
+  },
+  "confirmDelete": "Delete",
+  "@confirmDelete": {
+    "description": "Delete"
+  },
+  "rename": "Rename",
+  "@rename": {
+    "description": "Rename"
+  },
+  "add": "Add",
+  "@add": {
+    "description": "Add"
+  },
+  "details": "Details",
+  "keyReferenceCount": "{count} linked",
+  "@keyReferenceCount": {"description": "Number of hosts using a private key", "placeholders": {"count": {"type": "int"}}},
+  "@details": {"description": "Open item details"},
+  "localStaging": "Local files",
+  "@localStaging": {"description": "Locally staged files"},
+  "create": "Create",
+  "@create": {
+    "description": "Create"
+  },
+  "newGroup": "New group",
+  "@newGroup": {
+    "description": "New group"
+  },
+  "group": "Group",
+  "@group": {
+    "description": "Group"
+  },
+  "ungrouped": "Ungrouped",
+  "@ungrouped": {
+    "description": "Ungrouped"
+  },
+  "customGroups": "Custom groups",
+  "@customGroups": {
+    "description": "Custom groups"
+  },
+  "groupHint": "Enter a group name",
+  "@groupHint": {
+    "description": "Enter a group name"
+  },
+  "groupInstructions": "Tap a name to rename · Reorder with arrows",
+  "@groupInstructions": {
+    "description": "Tap a name to rename · Reorder with arrows"
+  },
+  "noGroups": "No custom groups. Enter a name above to create one.",
+  "@noGroups": {
+    "description": "No custom groups. Enter a name above to create one."
+  },
+  "groupDeleteNote": "Deleting a group keeps its hosts in Ungrouped.",
+  "@groupDeleteNote": {
+    "description": "Deleting a group keeps its hosts in Ungrouped."
+  },
+  "groupRequired": "Enter a group name.",
+  "@groupRequired": {
+    "description": "Enter a group name."
+  },
+  "groupDuplicate": "This group name is already in use.",
+  "@groupDuplicate": {
+    "description": "This group name is already in use."
+  },
+  "moveUp": "Move up",
+  "@moveUp": {
+    "description": "Move up"
+  },
+  "moveDown": "Move down",
+  "@moveDown": {
+    "description": "Move down"
+  },
+  "name": "Name",
+  "@name": {
+    "description": "Name"
+  },
+  "address": "Address",
+  "@address": {
+    "description": "Address"
+  },
+  "port": "Port",
+  "@port": {
+    "description": "Port"
+  },
+  "username": "User",
+  "@username": {
+    "description": "User"
+  },
+  "authentication": "Authentication",
+  "@authentication": {
+    "description": "Authentication"
+  },
+  "password": "Password",
+  "@password": {
+    "description": "Password"
+  },
+  "managedKey": "Managed key",
+  "@managedKey": {
+    "description": "Managed key"
+  },
+  "savePassword": "Save password",
+  "@savePassword": {
+    "description": "Save password"
+  },
+  "emptyPassword": "Use an empty password",
+  "@emptyPassword": {
+    "description": "Use an empty password"
+  },
+  "showSecret": "Show or hide secret",
+  "@showSecret": {
+    "description": "Show or hide secret"
+  },
+  "jumpHost": "Jump host",
+  "@jumpHost": {
+    "description": "Jump host"
+  },
+  "noJump": "None",
+  "@noJump": {
+    "description": "None"
+  },
+  "editHost": "Edit connection",
+  "@editHost": {
+    "description": "Edit connection"
+  },
+  "addressHint": "IP address or domain",
+  "@addressHint": {
+    "description": "IP address or domain"
+  },
+  "usernameHint": "Login user",
+  "@usernameHint": {
+    "description": "Login user"
+  },
+  "uriHint": "user@host -p 2222",
+  "@uriHint": {
+    "description": "user@host -p 2222"
+  },
+  "hostNameHint": "Connection name",
+  "@hostNameHint": {
+    "description": "Connection name"
+  },
+  "addressRequired": "Enter an IP address or domain.",
+  "@addressRequired": {
+    "description": "Enter an IP address or domain."
+  },
+  "portInvalid": "Port must be between 1 and 65535.",
+  "@portInvalid": {
+    "description": "Port must be between 1 and 65535."
+  },
+  "keyRequired": "Choose or import a private key.",
+  "@keyRequired": {
+    "description": "Choose or import a private key."
+  },
+  "importGenerate": "Import / Generate",
+  "@importGenerate": {
+    "description": "Import / Generate"
+  },
+  "serverChallenge": "Server challenge",
+  "@serverChallenge": {
+    "description": "Server challenge"
+  },
+  "challengeOnConnect": "Respond when connecting",
+  "@challengeOnConnect": {
+    "description": "Respond when connecting"
+  },
+  "passwordOnConnect": "Ask when connecting",
+  "@passwordOnConnect": {
+    "description": "Ask when connecting"
+  },
+  "groupMoveHint": "Choose a group or create one:",
+  "@groupMoveHint": {
+    "description": "Choose a group or create one:"
+  },
+  "activeTerminals": "Active terminals",
+  "@activeTerminals": {
+    "description": "Active terminals"
+  },
+  "openSftp": "Open SFTP sessions",
+  "@openSftp": {
+    "description": "Open SFTP sessions"
+  },
+  "reusableConnections": "Reusable connections",
+  "@reusableConnections": {
+    "description": "Reusable connections"
+  },
+  "reuseConnection": "Shared connection",
+  "@reuseConnection": {
+    "description": "Shared connection"
+  },
+  "connected": "Connected",
+  "@connected": {
+    "description": "Connected"
+  },
+  "disconnected": "Disconnected",
+  "@disconnected": {
+    "description": "Disconnected"
+  },
+  "reconnect": "Reconnect",
+  "@reconnect": {
+    "description": "Reconnect"
+  },
+  "sessionInterrupted": "Connection interrupted · Screen retained",
+  "@sessionInterrupted": {
+    "description": "Connection interrupted · Screen retained"
+  },
+  "directoryInterrupted": "Disconnected · Showing the last directory snapshot",
+  "@directoryInterrupted": {
+    "description": "Disconnected · Showing the last directory snapshot"
+  },
+  "locations": "Locations",
+  "@locations": {
+    "description": "Locations"
+  },
+  "allLocations": "All locations",
+  "@allLocations": {
+    "description": "All locations"
+  },
+  "hiddenFiles": "Show hidden files",
+  "@hiddenFiles": {
+    "description": "Show hidden files"
+  },
+  "connectionActions": "Connection actions",
+  "@connectionActions": {
+    "description": "Connection actions"
+  },
+  "sessionSwitcher": "Switch sessions",
+  "@sessionSwitcher": {
+    "description": "Switch sessions"
+  },
+  "newTerminal": "New terminal on this connection",
+  "@newTerminal": {
+    "description": "New terminal on this connection"
+  },
+  "newConnection": "New independent connection",
+  "@newConnection": {
+    "description": "New independent connection"
+  },
+  "closeTerminal": "Close this terminal",
+  "@closeTerminal": {
+    "description": "Close this terminal"
+  },
+  "closeSftp": "Close this SFTP session",
+  "@closeSftp": {
+    "description": "Close this SFTP session"
+  },
+  "disconnectConnection": "Disconnect entire connection",
+  "@disconnectConnection": {
+    "description": "Disconnect entire connection"
+  },
+  "terminalActions": "Terminal actions",
+  "@terminalActions": {
+    "description": "Terminal actions"
+  },
+  "expandKeys": "Expand shortcut row",
+  "@expandKeys": {
+    "description": "Expand shortcut row"
+  },
+  "collapseKeys": "Collapse shortcut row",
+  "@collapseKeys": {
+    "description": "Collapse shortcut row"
+  },
+  "showKeyboard": "Show keyboard",
+  "@showKeyboard": {
+    "description": "Show keyboard"
+  },
+  "hideKeyboard": "Hide keyboard",
+  "@hideKeyboard": {
+    "description": "Hide keyboard"
+  },
+  "cursorLeft": "Move cursor left",
+  "@cursorLeft": {
+    "description": "Move cursor left"
+  },
+  "cursorRight": "Move cursor right",
+  "@cursorRight": {
+    "description": "Move cursor right"
+  },
+  "cursorDial": "Drag horizontally or vertically to move the cursor",
+  "@cursorDial": {
+    "description": "Drag horizontally or vertically to move the cursor"
+  },
+  "paste": "Paste",
+  "@paste": {
+    "description": "Paste"
+  },
+  "insert": "Insert",
+  "@insert": {
+    "description": "Insert"
+  },
+  "pasteConfirm": "Multiline clipboard · Insert without pressing Return",
+  "@pasteConfirm": {
+    "description": "Multiline clipboard · Insert without pressing Return"
+  },
+  "upload": "Upload",
+  "@upload": {
+    "description": "Upload"
+  },
+  "download": "Download",
+  "@download": {
+    "description": "Download"
+  },
+  "downloadLocal": "Download to local files",
+  "@downloadLocal": {
+    "description": "Download to local files"
+  },
+  "share": "Export / Share",
+  "@share": {
+    "description": "Export / Share"
+  },
+  "noDirectoryEntries": "Empty directory",
+  "@noDirectoryEntries": {
+    "description": "Empty directory"
+  },
+  "transferInterrupted": "Transfer interrupted",
+  "@transferInterrupted": {
+    "description": "Transfer interrupted"
+  },
+  "restartTransfer": "Restart",
+  "@restartTransfer": {
+    "description": "Restart"
+  },
+  "remove": "Remove",
+  "@remove": {
+    "description": "Remove"
+  },
+  "sameName": "File already exists",
+  "@sameName": {
+    "description": "File already exists"
+  },
+  "keepBoth": "Keep both",
+  "@keepBoth": {
+    "description": "Keep both"
+  },
+  "overwrite": "Replace",
+  "@overwrite": {
+    "description": "Replace"
+  },
+  "filePreview": "File preview",
+  "@filePreview": {
+    "description": "File preview"
+  },
+  "importKey": "Import private key",
+  "@importKey": {
+    "description": "Import private key"
+  },
+  "generateKey": "Generate key",
+  "@generateKey": {
+    "description": "Generate key"
+  },
+  "generateSoftwareKey": "Generate software private key",
+  "@generateSoftwareKey": {
+    "description": "Generate software private key"
+  },
+  "systemSecureStorage": "System secure storage",
+  "@systemSecureStorage": {
+    "description": "System secure storage"
+  },
+  "displayName": "Display name",
+  "@displayName": {
+    "description": "Display name"
+  },
+  "privateKeyContent": "Private key content",
+  "@privateKeyContent": {
+    "description": "Private key content"
+  },
+  "privateKeyHint": "Paste OpenSSH or PEM private key",
+  "@privateKeyHint": {
+    "description": "Paste OpenSSH or PEM private key"
+  },
+  "privateKeyPassphrase": "Private key passphrase",
+  "@privateKeyPassphrase": {
+    "description": "Private key passphrase"
+  },
+  "optionalPassphrase": "Passphrase (optional)",
+  "@optionalPassphrase": {
+    "description": "Passphrase (optional)"
+  },
+  "savePassphrase": "Save unlock passphrase",
+  "@savePassphrase": {
+    "description": "Save unlock passphrase"
+  },
+  "noPassphraseHint": "Leave empty for no passphrase",
+  "@noPassphraseHint": {
+    "description": "Leave empty for no passphrase"
+  },
+  "importAndStore": "Import and store",
+  "@importAndStore": {
+    "description": "Import and store"
+  },
+  "generateAndStore": "Generate and store",
+  "@generateAndStore": {
+    "description": "Generate and store"
+  },
+  "keyReady": "Private key read successfully",
+  "@keyReady": {
+    "description": "Private key read successfully"
+  },
+  "keyNeedsPassphrase": "Passphrase required",
+  "@keyNeedsPassphrase": {
+    "description": "Passphrase required"
+  },
+  "keyUnsupported": "Unsupported key format",
+  "@keyUnsupported": {
+    "description": "Unsupported key format"
+  },
+  "keyAwaitingInput": "Paste a private key to import",
+  "@keyAwaitingInput": {
+    "description": "Paste a private key to import"
+  },
+  "passphraseProtected": "Passphrase protected",
+  "@passphraseProtected": {
+    "description": "Passphrase protected"
+  },
+  "passphraseSaved": "Passphrase saved",
+  "@passphraseSaved": {
+    "description": "Passphrase saved"
+  },
+  "clearPassphrase": "Clear passphrase",
+  "@clearPassphrase": {
+    "description": "Clear passphrase"
+  },
+  "unlockPrivateKey": "Unlock encrypted private key",
+  "@unlockPrivateKey": {
+    "description": "Unlock encrypted private key"
+  },
+  "unlockConnect": "Unlock and connect",
+  "@unlockConnect": {
+    "description": "Unlock and connect"
+  },
+  "choosePrivateKey": "Choose a managed private key",
+  "@choosePrivateKey": {
+    "description": "Choose a managed private key"
+  },
+  "missingPrivateKey": "This connection has no valid private key. Choose one to continue:",
+  "@missingPrivateKey": {
+    "description": "This connection has no valid private key. Choose one to continue:"
+  },
+  "noKeyReferences": "No hosts reference this key.",
+  "@noKeyReferences": {
+    "description": "No hosts reference this key."
+  },
+  "deletePrivateKey": "Delete private key",
+  "@deletePrivateKey": {
+    "description": "Delete private key"
+  },
+  "trustNewHost": "Trust new host key",
+  "@trustNewHost": {
+    "description": "Trust new host key"
+  },
+  "hostKeyChanged": "Host key changed",
+  "@hostKeyChanged": {
+    "description": "Host key changed"
+  },
+  "connectionBlocked": "Connection blocked",
+  "@connectionBlocked": {
+    "description": "Connection blocked"
+  },
+  "trustOnce": "Trust this time",
+  "@trustOnce": {
+    "description": "Trust this time"
+  },
+  "trustAndSave": "Trust and save",
+  "@trustAndSave": {
+    "description": "Trust and save"
+  },
+  "abortConnection": "Abort connection",
+  "@abortConnection": {
+    "description": "Abort connection"
+  },
+  "replaceKeyConnect": "Replace key and connect",
+  "@replaceKeyConnect": {
+    "description": "Replace key and connect"
+  },
+  "savedFingerprint": "Saved fingerprint",
+  "@savedFingerprint": {
+    "description": "Saved fingerprint"
+  },
+  "serverFingerprint": "Current server fingerprint",
+  "@serverFingerprint": {
+    "description": "Current server fingerprint"
+  },
+  "fullFingerprint": "Full fingerprint · Shared by SSH and SFTP",
+  "@fullFingerprint": {
+    "description": "Full fingerprint · Shared by SSH and SFTP"
+  },
+  "publicFingerprint": "Public key fingerprint",
+  "@publicFingerprint": {
+    "description": "Public key fingerprint"
+  },
+  "copy": "Copy",
+  "@copy": {
+    "description": "Copy"
+  },
+  "copied": "Copied",
+  "@copied": {
+    "description": "Copied"
+  },
+  "removeTrust": "Remove trust record",
+  "@removeTrust": {
+    "description": "Remove trust record"
+  },
+  "loginPassword": "Enter login password",
+  "@loginPassword": {
+    "description": "Enter login password"
+  },
+  "keyboardInteractive": "Keyboard-interactive authentication",
+  "@keyboardInteractive": {
+    "description": "Keyboard-interactive authentication"
+  },
+  "hiddenAnswer": "Hidden input",
+  "@hiddenAnswer": {
+    "description": "Hidden input"
+  },
+  "visibleAnswer": "Visible input",
+  "@visibleAnswer": {
+    "description": "Visible input"
+  },
+  "continueChallenge": "Continue",
+  "@continueChallenge": {
+    "description": "Continue"
+  },
+  "submitConnect": "Submit and connect",
+  "@submitConnect": {
+    "description": "Submit and connect"
+  },
+  "jumpUnavailable": "Jump host unavailable",
+  "@jumpUnavailable": {
+    "description": "Jump host unavailable"
+  },
+  "jumpUnavailableNote": "The referenced jump host was removed. Edit this connection to choose another.",
+  "@jumpUnavailableNote": {
+    "description": "The referenced jump host was removed. Edit this connection to choose another."
+  },
+  "none": "None",
+  "@none": {
+    "description": "None"
+  },
+  "terminalSessions": "Terminal sessions",
+  "@terminalSessions": {
+    "description": "Terminal sessions"
+  },
+  "sftpDirectories": "SFTP directories",
+  "@sftpDirectories": {
+    "description": "SFTP directories"
+  },
+  "activeTransfers": "Active transfers",
+  "@activeTransfers": {
+    "description": "Active transfers"
+  },
+  "quickTerminalTitle": "Quick terminal connection",
+  "@quickTerminalTitle": {
+    "description": "Quick terminal connection"
+  },
+  "quickSftpTitle": "Quick SFTP connection",
+  "@quickSftpTitle": {
+    "description": "Quick SFTP connection"
+  },
+  "openDirectory": "Open directory",
+  "@openDirectory": {
+    "description": "Open directory"
+  },
+  "newTargetAuth": "Authentication for new target",
+  "@newTargetAuth": {
+    "description": "Authentication for new target"
+  },
+  "notBound": "Not selected",
+  "@notBound": {
+    "description": "Not selected"
+  },
+  "authName": "{mode, select, key{Key} password{Password} keyboardInteractive{Keyboard interactive} other{}}",
+  "@authName": {
+    "description": "value passwordvalue keyboardInteractivevalue othervalue}",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "hostCount": "{count, plural, =1{1 host} other{{count} hosts}}",
+  "@hostCount": {
+    "description": "value othervalue hosts}}",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "groupCount": "{count, plural, =1{1 group} other{{count} groups}}",
+  "@groupCount": {
+    "description": "value othervalue groups}}",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "manageNamed": "Manage {name}",
+  "@manageNamed": {
+    "description": "Manage value",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "firstTrustNote": "No saved host key for {endpoint}:",
+  "@firstTrustNote": {
+    "description": "No saved host key for value:",
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "changedTrustNote": "The key returned by {endpoint} differs from the saved key:",
+  "@changedTrustNote": {
+    "description": "The key returned by value differs from the saved key:",
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "unlockNote": "Private key {name} is passphrase protected:",
+  "@unlockNote": {
+    "description": "Private key value is passphrase protected:",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteKeyNote": "Delete private key {name}?",
+  "@deleteKeyNote": {
+    "description": "Delete private key value?",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keyReferenceNote": "{count, plural, =1{1 host will lose its private key reference:} other{{count} hosts will lose their private key references:}}",
+  "@keyReferenceNote": {
+    "description": "value othervalue hosts will lose their private key references:}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "disconnectNote": "Disconnect from {name} and close these active channels:",
+  "@disconnectNote": {
+    "description": "Disconnect from value and close these active channels:",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileExistsNote": "The destination already contains {name} ({size}):",
+  "@fileExistsNote": {
+    "description": "The destination already contains value (value):",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "roundLabel": "Round {round}",
+  "@roundLabel": {
+    "description": "Round value",
+    "placeholders": {
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionPosition": "{index}/{total}",
+  "@sessionPosition": {
+    "description": "value/value",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "viaHost": "via {name}",
+  "@viaHost": {
+    "description": "via value",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
+}

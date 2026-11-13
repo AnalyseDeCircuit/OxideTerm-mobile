@@ -1,0 +1,258 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/app.dart';
+import 'package:oxideterm_mobile/workspace/workspace.dart';
+import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/screens/theme_picker.dart';
+import 'package:oxideterm_mobile/design/components.dart';
+import 'package:oxideterm_mobile/settings/settings_controls.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+  });
+
+  testWidgets('decimal settings stay fully visible beside their units', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(391, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await tester.runAsync(
+      () =>
+          (FontLoader('JetBrains Mono')..addFont(
+                rootBundle.load(
+                  'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Subset-Regular.ttf',
+                ),
+              ))
+              .load(),
+    );
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    final workspace = await Workspace.load();
+    addTearDown(settings.dispose);
+    addTearDown(workspace.dispose);
+    await settings.setTransparency(.6741);
+    await settings.setFontSize(31.875);
+    await tester.pumpWidget(
+      OxideTermApp(settings: settings, workspace: workspace),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    for (final field in tester.widgetList<NumericSettingInput>(
+      find.byType(NumericSettingInput),
+    )) {
+      final input = find.descendant(
+        of: find.byWidget(field),
+        matching: find.byType(EditableText),
+      );
+      final editable = tester.renderObject<RenderEditable>(
+        find
+            .descendant(
+              of: input,
+              matching: find.byElementPredicate(
+                (element) => element.renderObject is RenderEditable,
+              ),
+            )
+            .first,
+      );
+      expect(editable.maxScrollExtent, 0, reason: field.label);
+      expect(tester.getSize(find.byWidget(field)).height, 32);
+    }
+    expect(
+      tester.getRect(find.byType(NumericSettingInput).last).right,
+      closeTo(359, .01),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(
+      () =>
+          (FontLoader('MesloLGM NF')..addFont(
+                rootBundle.load(
+                  'assets/fonts/Meslo/MesloLGMNerdFontMono-Subset-Regular.ttf',
+                ),
+              ))
+              .load(),
+    );
+    await settings.setFont('MesloLGM NF');
+    await tester.pumpAndSettle();
+    for (final editable in tester.widgetList<EditableText>(
+      find.byType(EditableText),
+    )) {
+      expect(editable.style.fontFamily, 'MesloLGM NF');
+    }
+    tester.view.physicalSize = const Size(320, 720);
+    tester.binding.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(
+      tester.binding.platformDispatcher.clearTextScaleFactorTestValue,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings geometry matches the approved 391px viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(391, 623);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.platformDispatcher.localesTestValue = [const Locale('zh')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    final workspace = await Workspace.load();
+    addTearDown(workspace.dispose);
+    addTearDown(settings.dispose);
+    await tester.pumpWidget(
+      OxideTermApp(settings: settings, workspace: workspace),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    final groups = find.byType(SurfaceGroup);
+    expect(tester.getRect(groups.at(0)), const Rect.fromLTWH(16, 52, 359, 224));
+    expect(
+      tester.getRect(groups.at(1)),
+      const Rect.fromLTWH(16, 292, 359, 132),
+    );
+    expect(tester.widget<Text>(find.text('外观主题')).style!.fontSize, 14.5);
+    for (final row in tester.widgetList<SettingsRow>(
+      find.byType(SettingsRow),
+    )) {
+      expect(
+        tester.getRect(find.byWidget(row.trailing)).right,
+        closeTo(359, .01),
+        reason: row.title,
+      );
+      expect(tester.getRect(find.text(row.title)).left, 32, reason: row.title);
+    }
+    expect(
+      tester.getRect(find.byType(NumericSettingInput).last).right,
+      closeTo(359, .01),
+    );
+    expect(tester.getSize(find.byType(NumericSettingInput).first).height, 32);
+    expect(tester.getSize(find.byType(GlassSurface).first).height, 44);
+    expect(
+      tester.getSize(find.byType(GlassSurface).first).width,
+      closeTo(265, .5),
+    );
+  });
+
+  testWidgets(
+    'language selection translates the UI and survives settings reload',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(workspace.dispose);
+      addTearDown(settings.dispose);
+      await tester.pumpWidget(
+        OxideTermApp(settings: settings, workspace: workspace),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No hosts yet'), findsOneWidget);
+      expect(find.text('prod-api-01'), findsNothing);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Increase font size'));
+      await tester.pumpAndSettle();
+      expect(await SharedPreferencesAsync().getDouble('terminalFontSize'), 14);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('简体中文'));
+      await tester.pumpAndSettle();
+      expect(find.text('跟随系统'), findsOneWidget);
+      expect(find.text('语言'), findsOneWidget);
+      expect(await SharedPreferencesAsync().getString('language'), 'zh');
+      final restored = (await tester.runAsync(AppSettings.load))!;
+      expect(restored.locale, const Locale('zh'));
+      restored.dispose();
+      await tester.tap(find.text('跟随系统'));
+      await tester.pumpAndSettle();
+      expect(find.text('System default'), findsOneWidget);
+      expect(await SharedPreferencesAsync().getString('language'), isNull);
+      tester.binding.platformDispatcher.localesTestValue = [
+        const Locale('zh', 'CN'),
+      ];
+      await tester.pumpAndSettle();
+      expect(find.text('跟随系统'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'theme selection persists and all four tabs work at narrow large-text size',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.binding.platformDispatcher.textScaleFactorTestValue = 1.6;
+      tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+      addTearDown(
+        tester.binding.platformDispatcher.clearTextScaleFactorTestValue,
+      );
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(workspace.dispose);
+      addTearDown(settings.dispose);
+      await tester.pumpWidget(
+        OxideTermApp(settings: settings, workspace: workspace),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Files'));
+      await tester.pumpAndSettle();
+      expect(find.text('Host list'), findsOneWidget);
+      await tester.tap(find.text('Keys'));
+      await tester.pumpAndSettle();
+      expect(find.text('No private keys yet'), findsOneWidget);
+      await tester.ensureVisible(find.text('Known hosts (0)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Known hosts (0)'));
+      await tester.pumpAndSettle();
+      expect(find.text('No saved host keys'), findsOneWidget);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+      expect(settings.palettes.length, 33);
+      final previewHosts = find.descendant(
+        of: find.byType(ThemePicker),
+        matching: find.text('Hosts'),
+      );
+      await Scrollable.ensureVisible(
+        tester.element(previewHosts),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(previewHosts);
+      await tester.pumpAndSettle();
+      expect(find.text('backup.example'), findsOneWidget);
+      final unchanged = await Workspace.load();
+      expect(unchanged.hosts, isEmpty);
+      expect(unchanged.groups, isEmpty);
+      unchanged.dispose();
+      await tester.ensureVisible(find.text('Oxide').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oxide').last);
+      await tester.pumpAndSettle();
+      expect(settings.palette.id, 'oxide');
+      expect(await SharedPreferencesAsync().getString('theme'), 'oxide');
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

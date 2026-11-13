@@ -1,0 +1,817 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_palette.dart';
+import '../design/components.dart';
+import '../design/page_parts.dart';
+import '../design/navigation_dock.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../settings/app_settings.dart';
+import '../settings/settings_controls.dart';
+import 'theme_picker.dart';
+import '../workspace/workspace.dart';
+import '../workspace/host_profile.dart';
+import 'groups_page.dart';
+import 'host_editor.dart';
+import 'host_menu.dart';
+import 'resource_lists.dart';
+import 'connection_sheets.dart';
+import 'key_sheets.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, required this.settings, required this.workspace});
+  final AppSettings settings;
+  final Workspace workspace;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _tab = 0;
+  bool _searchOpen = false;
+  bool _knownHosts = false;
+  String _query = '';
+  String? _settingsPage;
+  double? _dragTransparency;
+  bool _saving = false;
+  String? _groupFilter;
+
+  AppSettings get settings => widget.settings;
+  AppPalette get palette => settings.palette;
+  AppLocalizations get strings => AppLocalizations.of(context);
+  List<String> get _titles => [
+    strings.hosts,
+    strings.files,
+    strings.keys,
+    strings.settings,
+  ];
+
+  void _openGroups() => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => GroupsPage(
+        workspace: widget.workspace,
+        palette: palette,
+        backLabel: _tab == 3 ? strings.settings : strings.hosts,
+        dock: _dock(_titles, closeRoute: true),
+      ),
+    ),
+  );
+
+  void _openKeyEditor() => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (_) =>
+        KeyEditorSheet(palette: palette, transparency: settings.transparency),
+  );
+
+  void _openHostEditor([HostProfile? host]) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => HostEditor(
+        workspace: widget.workspace,
+        palette: palette,
+        host: host,
+        onImportKey: _openKeyEditor,
+        groupDock: _dock(_titles, closeRoute: true),
+      ),
+    ),
+  );
+
+  void _manageHost(HostProfile host) => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (sheetContext) => HostMenuSheet(
+      host: host,
+      workspace: widget.workspace,
+      palette: palette,
+      transparency: settings.transparency,
+      onEdit: () {
+        Navigator.pop(sheetContext);
+        _openHostEditor(host);
+      },
+    ),
+  );
+
+  void _quickConnect({bool sftp = false}) => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (_) => QuickConnectSheet(
+      palette: palette,
+      transparency: settings.transparency,
+      sftp: sftp,
+    ),
+  );
+
+  Future<void> _save(Future<void> Function() operation) async {
+    setState(() => _saving = true);
+    try {
+      await operation();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.saveFailed)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _dragTransparency = null;
+        });
+      }
+    }
+  }
+
+  void _switchTab(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _tab = index;
+      _searchOpen = false;
+      _query = '';
+      _settingsPage = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titles = [
+      strings.hosts,
+      strings.files,
+      strings.keys,
+      strings.settings,
+    ];
+    final title = _settingsPage == 'font'
+        ? strings.terminalFont
+        : _settingsPage == 'theme'
+        ? strings.appearance
+        : _settingsPage == 'language'
+        ? strings.language
+        : titles[_tab];
+    return PopScope(
+      canPop: _settingsPage == null && _tab == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          setState(() {
+            if (_settingsPage != null) {
+              _settingsPage = null;
+            } else {
+              _switchTab(0);
+            }
+          });
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: palette.brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Column(
+                  children: [
+                    _header(title),
+                    if (_searchOpen) _search(),
+                    Expanded(child: _body()),
+                  ],
+                ),
+                if (_settingsPage != 'language' &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                  DockVignette(palette: palette),
+                if (_settingsPage != 'language' &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                  PositionedDirectional(
+                    start: 12,
+                    end: 12,
+                    bottom: 16,
+                    child: _dock(titles),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(String title) => _settingsPage != null
+      ? PageHeader(
+          title: title,
+          palette: palette,
+          backLabel: strings.settings,
+          onBack: () => setState(() => _settingsPage = null),
+          trailing: _settingsPage == 'language'
+              ? null
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 120),
+                  child: Text(
+                    _settingsPage == 'theme'
+                        ? palette.name
+                        : '${settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.muted,
+                      fontFamily: _settingsPage == 'font'
+                          ? settings.font
+                          : null,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+        )
+      : Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                if (_settingsPage != null)
+                  SmallIconButton(
+                    icon: 'back',
+                    label: strings.back,
+                    onPressed: () => setState(() => _settingsPage = null),
+                  ),
+                Expanded(
+                  child: _settingsPage == null && _tab == 0
+                      ? SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              FilterChipButton(
+                                label: strings.all,
+                                selected: _groupFilter == null,
+                                palette: palette,
+                                onPressed: () => setState(() {
+                                  _query = '';
+                                  _groupFilter = null;
+                                }),
+                              ),
+                              for (final group in widget.workspace.groups)
+                                FilterChipButton(
+                                  label: group.name,
+                                  selected: _groupFilter == group.id,
+                                  palette: palette,
+                                  onPressed: () =>
+                                      setState(() => _groupFilter = group.id),
+                                ),
+                              SmallIconButton(
+                                icon: 'edit',
+                                label: strings.groups,
+                                onPressed: _openGroups,
+                              ),
+                            ],
+                          ),
+                        )
+                      : _settingsPage == null && _tab == 2
+                      ? SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              FilterChipButton(
+                                label: strings.privateKeys(0),
+                                selected: !_knownHosts,
+                                palette: palette,
+                                onPressed: () =>
+                                    setState(() => _knownHosts = false),
+                              ),
+                              FilterChipButton(
+                                label: strings.knownHosts(0),
+                                selected: _knownHosts,
+                                palette: palette,
+                                onPressed: () =>
+                                    setState(() => _knownHosts = true),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: _settingsPage == null ? 17 : 15.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: _settingsPage == null
+                                  ? -.408
+                                  : -.279,
+                            ),
+                          ),
+                        ),
+                ),
+                if (_settingsPage == null && _tab < 2)
+                  SmallIconButton(
+                    icon: _searchOpen ? 'close' : 'search',
+                    label: _searchOpen
+                        ? strings.closeSearch
+                        : _tab == 0
+                        ? strings.searchHosts
+                        : strings.searchFiles,
+                    onPressed: () => setState(() {
+                      _searchOpen = !_searchOpen;
+                      _query = '';
+                    }),
+                  ),
+                if (_settingsPage == null && _tab == 0)
+                  SmallIconButton(
+                    icon: 'bolt',
+                    label: strings.quickConnect,
+                    onPressed: _quickConnect,
+                  ),
+              ],
+            ),
+          ),
+        );
+
+  Widget _search() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: TextField(
+      autofocus: true,
+      onChanged: (value) => setState(() => _query = value),
+      style: const TextStyle(fontSize: 13),
+      decoration: InputDecoration(
+        hintText: _tab == 0 ? strings.searchHint : strings.fileSearchHint,
+        hintStyle: TextStyle(color: palette.muted, fontSize: 13),
+        filled: true,
+        fillColor: palette.surface,
+        isDense: true,
+        contentPadding: const EdgeInsets.all(12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    ),
+  );
+
+  Widget _body() {
+    if (_settingsPage == 'font') return _fontPicker();
+    if (_settingsPage == 'theme') return _themePicker();
+    if (_settingsPage == 'language') return _languagePicker();
+    return switch (_tab) {
+      0 => HostsBody(
+        hosts: widget.workspace.hosts,
+        groups: widget.workspace.groups,
+        palette: palette,
+        query: _query,
+        groupId: _groupFilter,
+        onManage: _manageHost,
+      ),
+      1 => FilesHubBody(
+        palette: palette,
+        hosts: widget.workspace.hosts,
+        query: _query,
+      ),
+      2 => KeysBody(
+        palette: palette,
+        known: _knownHosts,
+        hosts: widget.workspace.hosts,
+      ),
+      _ => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+        children: _settingsRows(),
+      ),
+    };
+  }
+
+  List<Widget> _settingsRows() => [
+    SurfaceGroup(
+      palette: palette,
+      child: Column(
+        children: [
+          SettingsRow(
+            title: strings.appearance,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final color in [
+                  palette.background,
+                  palette.accent,
+                  palette.colors['ok']!,
+                ])
+                  Container(
+                    width: 9,
+                    height: 9,
+                    margin: const EdgeInsetsDirectional.only(end: 3),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                const SizedBox(width: 5),
+                Flexible(child: _value(palette.name)),
+              ],
+            ),
+            onTap: () => setState(() => _settingsPage = 'theme'),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.terminalFont,
+            trailing: _value(settings.font, fontFamily: settings.font),
+            onTap: () => setState(() => _settingsPage = 'font'),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.terminalFontSize,
+            trailing: Container(
+              height: 32,
+              decoration: BoxDecoration(
+                color: palette.colors['ui-inset-well'],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _fontStep(-1, strings.decreaseFont),
+                  NumericSettingInput(
+                    value: settings.fontSize,
+                    min: 8,
+                    max: 32,
+                    unit: 'px',
+                    embedded: true,
+                    label: strings.terminalFontSize,
+                    palette: palette,
+                    onSubmitted: (value) =>
+                        _save(() => settings.setFontSize(value)),
+                    onInvalid: () => _invalidNumber(8, 32),
+                  ),
+                  _fontStep(1, strings.increaseFont),
+                ],
+              ),
+            ),
+          ),
+          _divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.glassTransparency,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    NumericSettingInput(
+                      value: (_dragTransparency ?? settings.transparency) * 100,
+                      min: 0,
+                      max: 100,
+                      unit: '%',
+                      label: strings.glassTransparency,
+                      palette: palette,
+                      onSubmitted: (value) =>
+                          _save(() => settings.setTransparency(value / 100)),
+                      onInvalid: () => _invalidNumber(0, 100),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 28,
+                  child: Row(
+                    children: [
+                      Text(
+                        strings.percent(0),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: settings.font,
+                          color: palette.muted,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 4,
+                            thumbColor: palette.colors['control-knob'],
+                            activeTrackColor: palette.accent,
+                            inactiveTrackColor: palette.hairline,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 10,
+                              elevation: 0,
+                              pressedElevation: 0,
+                            ),
+                            overlayShape: SliderComponentShape.noOverlay,
+                            trackShape: const FullWidthSliderTrack(),
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: Slider(
+                            padding: EdgeInsets.zero,
+                            value: _dragTransparency ?? settings.transparency,
+                            semanticFormatterCallback: strings.percent,
+                            onChanged: _saving
+                                ? null
+                                : (value) =>
+                                      setState(() => _dragTransparency = value),
+                            onChangeEnd: (value) =>
+                                _save(() => settings.setTransparency(value)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        strings.percent(1),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: settings.font,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 16),
+    SurfaceGroup(
+      palette: palette,
+      child: Column(
+        children: [
+          SettingsRow(
+            title: strings.expandedKeys,
+            trailing: CompactSwitch(
+              value: settings.expandedKeys,
+              label: strings.expandedKeys,
+              palette: palette,
+              onChanged: _saving
+                  ? null
+                  : (value) => _save(() => settings.setExpandedKeys(value)),
+            ),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.hardwareKeyboard,
+            trailing: CompactSwitch(
+              value: settings.hardwareKeyboard,
+              label: strings.hardwareKeyboard,
+              palette: palette,
+              onChanged: _saving
+                  ? null
+                  : (value) => _save(() => settings.setHardwareKeyboard(value)),
+            ),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.hostGroups,
+            trailing: _value(
+              widget.workspace.groups.isEmpty
+                  ? strings.notSet
+                  : strings.groupCount(widget.workspace.groups.length),
+            ),
+            onTap: _openGroups,
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 16),
+    SurfaceGroup(
+      palette: palette,
+      child: SettingsRow(
+        title: strings.language,
+        trailing: _value(
+          settings.locale?.languageCode == 'zh'
+              ? strings.simplifiedChinese
+              : settings.locale?.languageCode == 'en'
+              ? strings.english
+              : strings.followSystem,
+        ),
+        onTap: () => setState(() => _settingsPage = 'language'),
+      ),
+    ),
+  ];
+
+  Widget _fontStep(double delta, String label) => IconButton(
+    tooltip: label,
+    style: IconButton.styleFrom(
+      minimumSize: const Size(32, 32),
+      fixedSize: const Size(32, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: EdgeInsets.zero,
+    ),
+    onPressed: _saving
+        ? null
+        : () => _save(
+            () =>
+                settings.setFontSize((settings.fontSize + delta).clamp(8, 32)),
+          ),
+    icon: Text(
+      delta < 0 ? '−' : '+',
+      textScaler: TextScaler.noScaling,
+      style: const TextStyle(fontSize: 14.5),
+    ),
+  );
+
+  void _invalidNumber(int min, int max) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.numberRange(min, max))));
+
+  Widget _fontPicker() => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+    children: [
+      Container(
+        decoration: BoxDecoration(
+          color: palette.colors['term-bg'],
+          border: Border.all(color: palette.hairline, width: .5),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            '0O 1lI | {} [] () → ≠ ~/ ',
+            style: TextStyle(
+              fontFamily: settings.font,
+              fontSize: settings.fontSize,
+              height: 1.52,
+              color: palette.secondary,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      SurfaceGroup(
+        palette: palette,
+        child: Column(
+          children: [
+            for (var i = 0; i < AppSettings.fonts.length; i++) ...[
+              if (i > 0) _divider(),
+              Semantics(
+                button: true,
+                selected: settings.font == AppSettings.fonts[i],
+                enabled: AppSettings.bundledFonts.contains(
+                  AppSettings.fonts[i],
+                ),
+                child: InkWell(
+                  onTap:
+                      _saving ||
+                          !AppSettings.bundledFonts.contains(
+                            AppSettings.fonts[i],
+                          )
+                      ? null
+                      : () =>
+                            _save(() => settings.setFont(AppSettings.fonts[i])),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppSettings.fonts[i],
+                                style: TextStyle(
+                                  fontFamily:
+                                      AppSettings.bundledFonts.contains(
+                                        AppSettings.fonts[i],
+                                      )
+                                      ? AppSettings.fonts[i]
+                                      : null,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                strings.fontNote(
+                                  AppSettings.fonts[i].replaceAll(' ', '_'),
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        if (settings.font == AppSettings.fonts[i])
+                          DesignIcon('check', color: palette.accent)
+                        else if (!AppSettings.bundledFonts.contains(
+                          AppSettings.fonts[i],
+                        ))
+                          Text(
+                            strings.notAvailable,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: palette.muted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _divider() => SizedBox(
+    height: 0,
+    width: double.infinity,
+    child: OverflowBox(
+      minHeight: .5,
+      maxHeight: .5,
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        child: ColoredBox(color: palette.hairline),
+      ),
+    ),
+  );
+
+  Widget _value(String value, {String? fontFamily}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(
+        child: Text(
+          value,
+          style: TextStyle(
+            fontSize: fontFamily == null ? 13 : 12,
+            color: palette.secondary,
+            fontFamily: fontFamily,
+          ),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      const SizedBox(width: 6),
+      DesignIcon('chevron', size: 14, color: palette.muted),
+    ],
+  );
+
+  Widget _languagePicker() {
+    final options = [
+      (null, strings.followSystem),
+      (const Locale('en'), strings.english),
+      (const Locale('zh'), strings.simplifiedChinese),
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      children: [
+        SurfaceGroup(
+          palette: palette,
+          child: Column(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) _divider(),
+                Semantics(
+                  selected: settings.locale == options[i].$1,
+                  child: SettingsRow(
+                    title: options[i].$2,
+                    trailing: settings.locale == options[i].$1
+                        ? DesignIcon('check', color: palette.accent)
+                        : const SizedBox.shrink(),
+                    onTap: _saving
+                        ? null
+                        : () => _save(() => settings.setLocale(options[i].$1)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _themePicker() => ThemePicker(
+    settings: settings,
+    onSelected: _saving
+        ? null
+        : (theme) => _save(() => settings.setPalette(theme)),
+  );
+
+  Widget _dock(List<String> titles, {bool closeRoute = false}) =>
+      NavigationDock(
+        palette: palette,
+        transparency: _dragTransparency ?? settings.transparency,
+        selectedIndex: _tab,
+        knownHosts: _knownHosts,
+        showAction: !closeRoute,
+        onSelected: (index) {
+          if (closeRoute) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
+          _switchTab(index);
+        },
+        onAction: _tab == 0
+            ? _openHostEditor
+            : _tab == 1
+            ? () => _quickConnect(sftp: true)
+            : _openKeyEditor,
+      );
+}

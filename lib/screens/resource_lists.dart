@@ -1,0 +1,629 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_palette.dart';
+import '../design/components.dart';
+import '../design/page_parts.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../workspace/host_profile.dart';
+import '../workspace/session_info.dart';
+
+class ResourceRow extends StatelessWidget {
+  const ResourceRow({
+    super.key,
+    required this.name,
+    required this.detail,
+    required this.icon,
+    required this.palette,
+    this.badge,
+    this.extraBadge,
+    this.monoTitle = false,
+    this.trailing,
+    this.onTap,
+    this.onMenu,
+    this.menuLabel,
+    this.active = false,
+    this.warning = false,
+    this.height = 56,
+  });
+  final String name, detail, icon;
+  final String? badge, extraBadge, menuLabel;
+  final bool monoTitle;
+  final AppPalette palette;
+  final Widget? trailing;
+  final VoidCallback? onTap, onMenu;
+  final bool active, warning;
+  final double height;
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: BoxConstraints(minHeight: height),
+    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            onTap: onTap,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      DesignIcon(
+                        icon,
+                        color: warning
+                            ? palette.colors['warn']
+                            : active
+                            ? palette.ink
+                            : palette.muted,
+                      ),
+                      if (active)
+                        PositionedDirectional(
+                          end: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: palette.colors['ok'],
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: monoTitle
+                                    ? 13
+                                    : height == 52
+                                    ? 14.5
+                                    : 15.5,
+                                fontFamily: monoTitle
+                                    ? monoFont(context)
+                                    : null,
+                                height: 1.25,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -.279,
+                              ),
+                            ),
+                          ),
+                          if (badge != null) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              badge!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: palette.secondary,
+                              ),
+                            ),
+                          ],
+                          if (extraBadge != null) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                extraBadge!,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.muted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: monoFont(context),
+                          fontSize: 12,
+                          height: 1.4,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        if (onMenu != null) ...[
+          const SizedBox(width: 8),
+          SmallIconButton(
+            icon: 'more',
+            label: menuLabel ?? AppLocalizations.of(context).manageNamed(name),
+            onPressed: onMenu,
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class HostsBody extends StatelessWidget {
+  const HostsBody({
+    super.key,
+    required this.hosts,
+    required this.groups,
+    required this.palette,
+    this.sessions = const [],
+    this.groupId,
+    this.query = '',
+    this.onConnect,
+    this.onManage,
+    this.onSession,
+    this.onCloseSession,
+  });
+  final List<HostProfile> hosts;
+  final List<HostGroup> groups;
+  final List<TerminalSessionInfo> sessions;
+  final AppPalette palette;
+  final String? groupId;
+  final String query;
+  final ValueChanged<HostProfile>? onConnect, onManage;
+  final ValueChanged<TerminalSessionInfo>? onSession, onCloseSession;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context), p = palette;
+    final filtered = hosts
+        .where(
+          (h) =>
+              (groupId == null || h.groupId == groupId) &&
+              (query.isEmpty ||
+                  '${h.name} ${h.endpoint} ${groups.where((g) => g.id == h.groupId).firstOrNull?.name ?? ''}'
+                      .toLowerCase()
+                      .contains(query.toLowerCase())),
+        )
+        .toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      children: [
+        if (sessions.isNotEmpty) ...[
+          SectionLabel(
+            s.activeTerminals,
+            palette: p,
+            trailing: MaterialLocalizations.of(context)
+                .formatDecimal(sessions.length),
+          ),
+          const SizedBox(height: 8),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < sessions.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 36),
+                  _session(context, sessions[i]),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (groupId != null || query.isNotEmpty) ...[
+          SectionLabel(
+            groupId == null
+                ? s.hostList
+                : groups.where((g) => g.id == groupId).firstOrNull?.name ??
+                      s.ungrouped,
+            palette: p,
+            trailing: MaterialLocalizations.of(context)
+                .formatDecimal(filtered.length),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (filtered.isEmpty)
+          EmptySurface(hosts.isEmpty ? s.noHosts : s.noMatches, palette: p)
+        else
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < filtered.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 52),
+                  ResourceRow(
+                    name: filtered[i].name,
+                    detail: [
+                      filtered[i].endpoint,
+                      if (groupId == null)
+                        groups
+                                .where((g) => g.id == filtered[i].groupId)
+                                .firstOrNull
+                                ?.name ??
+                            s.ungrouped,
+                      s.authName(filtered[i].authentication.name),
+                    ].join(' · '),
+                    icon: 'server',
+                    palette: p,
+                    onTap: onConnect == null
+                        ? null
+                        : () => onConnect!(filtered[i]),
+                    onMenu: onManage == null
+                        ? null
+                        : () => onManage!(filtered[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _session(BuildContext context, TerminalSessionInfo session) {
+    final s = AppLocalizations.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onSession == null ? null : () => onSession!(session),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color:
+                            palette.colors[session.status ==
+                                    ConnectionStatus.connected
+                                ? 'ok'
+                                : 'warn'],
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        session.host.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        session.status == ConnectionStatus.connected
+                            ? session.command
+                            : s.disconnected,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: monoFont(context),
+                          fontSize: 12,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      session.latency,
+                      style: TextStyle(
+                        fontFamily: monoFont(context),
+                        fontSize: 12,
+                        color: palette.secondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SmallIconButton(
+              icon: 'close',
+              width: 28,
+              iconSize: 13,
+              label: s.closeTerminal,
+              onPressed: onCloseSession == null
+                  ? null
+                  : () => onCloseSession!(session),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class KeysBody extends StatelessWidget {
+  const KeysBody({
+    super.key,
+    required this.palette,
+    required this.known,
+    this.keys = const [],
+    this.knownHosts = const [],
+    this.hosts = const [],
+    this.onKey,
+    this.onKnownHost,
+  });
+  final AppPalette palette;
+  final bool known;
+  final List<PrivateKeyInfo> keys;
+  final List<KnownHostInfo> knownHosts;
+  final List<HostProfile> hosts;
+  final ValueChanged<PrivateKeyInfo>? onKey;
+  final ValueChanged<KnownHostInfo>? onKnownHost;
+  String _shortFingerprint(String value) => value.length > 26
+      ? '${value.substring(0, 14)}…${value.substring(value.length - 6)}'
+      : value;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      children: [
+        if (known ? knownHosts.isEmpty : keys.isEmpty)
+          EmptySurface(
+            known ? s.noKnownHosts : s.noPrivateKeys,
+            palette: palette,
+          )
+        else
+          SurfaceGroup(
+            palette: palette,
+            child: Column(
+              children: [
+                if (known)
+                  for (var i = 0; i < knownHosts.length; i++) ...[
+                    if (i > 0) Hairline(palette: palette, start: 52),
+                    ResourceRow(
+                      name: knownHosts[i].endpoint,
+                      detail: _shortFingerprint(knownHosts[i].fingerprint),
+                      monoTitle: true,
+                      icon: 'shield',
+                      badge: knownHosts[i].algorithm,
+                      palette: palette,
+                      onTap: onKnownHost == null
+                          ? null
+                          : () => onKnownHost!(knownHosts[i]),
+                      trailing: TextAction(
+                        s.details,
+                        palette: palette,
+                        compact: true,
+                        onPressed: onKnownHost == null
+                            ? null
+                            : () => onKnownHost!(knownHosts[i]),
+                      ),
+                    ),
+                  ]
+                else
+                  for (var i = 0; i < keys.length; i++) ...[
+                    if (i > 0) Hairline(palette: palette, start: 52),
+                    ResourceRow(
+                      name: keys[i].name,
+                      detail:
+                          '${_shortFingerprint(keys[i].fingerprint)} · ${keys[i].encrypted ? (keys[i].passphraseSaved ? s.passphraseSaved : s.passphraseProtected) : s.systemSecureStorage}',
+                      icon: 'key',
+                      badge: keys[i].algorithm,
+                      extraBadge: hosts.any((h) => h.keyId == keys[i].id)
+                          ? s.keyReferenceCount(
+                              hosts.where((h) => h.keyId == keys[i].id).length,
+                            )
+                          : null,
+                      palette: palette,
+                      onTap: onKey == null ? null : () => onKey!(keys[i]),
+                      onMenu: onKey == null ? null : () => onKey!(keys[i]),
+                    ),
+                  ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class FilesHubBody extends StatelessWidget {
+  const FilesHubBody({
+    super.key,
+    required this.palette,
+    required this.hosts,
+    this.sessions = const [],
+    this.reusable = const [],
+    this.query = '',
+    this.onSession,
+    this.onClose,
+    this.onReuse,
+    this.onHost,
+    this.staged = const [],
+    this.onStagedFile,
+    this.onShare,
+  });
+  final AppPalette palette;
+  final List<HostProfile> hosts;
+  final List<SftpSessionInfo> sessions;
+  final List<ConnectionInfo> reusable;
+  final String query;
+  final ValueChanged<SftpSessionInfo>? onSession, onClose;
+  final ValueChanged<ConnectionInfo>? onReuse;
+  final ValueChanged<HostProfile>? onHost;
+  final List<StagedFileInfo> staged;
+  final ValueChanged<StagedFileInfo>? onStagedFile, onShare;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context), p = palette;
+    final shown = hosts
+        .where(
+          (h) =>
+              !sessions.any((x) => x.host.id == h.id) &&
+              !reusable.any((x) => x.host.id == h.id) &&
+              '${h.name} ${h.endpoint}'.toLowerCase().contains(
+                query.toLowerCase(),
+              ),
+        )
+        .toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      children: [
+        if (sessions.isNotEmpty) ...[
+          SectionLabel(s.openSftp, palette: p, trailing: '${sessions.length}'),
+          const SizedBox(height: 8),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < sessions.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 52),
+                  ResourceRow(
+                    name: sessions[i].host.name,
+                    detail: '${sessions[i].path} · ${sessions[i].connectionId}',
+                    badge: sessions[i].status == ConnectionStatus.disconnected
+                        ? s.disconnected
+                        : sessions[i].shared
+                        ? s.reuseConnection
+                        : s.connected,
+                    icon: 'folder',
+                    palette: p,
+                    active: sessions[i].status == ConnectionStatus.connected,
+                    onTap: onSession == null
+                        ? null
+                        : () => onSession!(sessions[i]),
+                    trailing: SmallIconButton(
+                      icon: 'close',
+                      label: s.closeSftp,
+                      onPressed: onClose == null
+                          ? null
+                          : () => onClose!(sessions[i]),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (reusable.isNotEmpty) ...[
+          SectionLabel(
+            s.reusableConnections,
+            palette: p,
+            trailing: '${reusable.length}',
+          ),
+          const SizedBox(height: 8),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < reusable.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 52),
+                  ResourceRow(
+                    name: reusable[i].host.name,
+                    detail: '${reusable[i].path} · ${reusable[i].id}',
+                    badge: s.reuseConnection,
+                    icon: 'folder',
+                    palette: p,
+                    active: true,
+                    onTap: onReuse == null ? null : () => onReuse!(reusable[i]),
+                    trailing: DesignIcon('chevron', size: 14, color: p.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        SectionLabel(
+          s.hostList,
+          palette: p,
+          trailing: MaterialLocalizations.of(context)
+              .formatDecimal(shown.length),
+        ),
+        const SizedBox(height: 8),
+        if (shown.isEmpty)
+          EmptySurface(hosts.isEmpty ? s.noHosts : s.noMatches, palette: p)
+        else
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < shown.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 52),
+                  ResourceRow(
+                    name: shown[i].name,
+                    detail:
+                        '${shown[i].endpoint} · ${s.authName(shown[i].authentication.name)}',
+                    icon: 'server',
+                    palette: p,
+                    onTap: onHost == null ? null : () => onHost!(shown[i]),
+                    trailing: DesignIcon('chevron', size: 14, color: p.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (staged.any(
+          (f) => '${f.name} ${f.source}'.toLowerCase().contains(
+            query.toLowerCase(),
+          ),
+        )) ...[
+          const SizedBox(height: 16),
+          SectionLabel(s.localStaging, palette: p),
+          const SizedBox(height: 8),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (final file in staged.where(
+                  (f) => '${f.name} ${f.source}'.toLowerCase().contains(
+                    query.toLowerCase(),
+                  ),
+                ))
+                  ResourceRow(
+                    name: file.name,
+                    detail: '${file.source} · ${file.time}',
+                    icon: 'file',
+                    palette: p,
+                    height: 52,
+                    onTap: onStagedFile == null
+                        ? null
+                        : () => onStagedFile!(file),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          file.size,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontFamily: monoFont(context),
+                            color: p.muted,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SmallIconButton(
+                          icon: 'share',
+                          label: s.share,
+                          onPressed: onShare == null
+                              ? null
+                              : () => onShare!(file),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

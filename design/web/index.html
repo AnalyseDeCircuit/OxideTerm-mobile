@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>OxideTerm Mobile</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-theme="default">
+  <header class="gallery-bar">
+    <div class="gallery-left">
+      <div class="brand-mark">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>OxideTerm</span>
+      </div>
+
+      <div class="theme-dock" role="radiogroup" aria-label="桌面端内置主题">
+        <button type="button" class="theme-pill active" data-set-theme="default" title="Default · 近黑背景 · 暖橙强调">
+          <i class="swatch-default" aria-hidden="true"></i><span>Default</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="oxide" title="Oxide · 深棕背景 · 铜橙强调">
+          <i class="swatch-oxide" aria-hidden="true"></i><span>Oxide</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="magnetite" title="Magnetite · 炭灰背景 · 钢蓝强调">
+          <i class="swatch-magnetite" aria-hidden="true"></i><span>Magnetite</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="silver-oxide" title="Silver Oxide · 石墨灰背景 · 银灰强调">
+          <i class="swatch-silver-oxide" aria-hidden="true"></i><span>Silver Oxide</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="hematite" title="Hematite · 暖炭灰背景 · 铁锈红强调">
+          <i class="swatch-hematite" aria-hidden="true"></i><span>Hematite</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="cobalt" title="Cobalt · 深海蓝背景 · 钴蓝强调">
+          <i class="swatch-cobalt" aria-hidden="true"></i><span>Cobalt</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="azurite" title="Azurite · 深海蓝背景 · 蔚蓝强调">
+          <i class="swatch-azurite" aria-hidden="true"></i><span>Azurite</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="verdigris" title="Verdigris · 深青绿背景 · 铜绿强调">
+          <i class="swatch-verdigris" aria-hidden="true"></i><span>Verdigris</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="malachite" title="Malachite · 深墨绿背景 · 玉绿强调">
+          <i class="swatch-malachite" aria-hidden="true"></i><span>Malachite</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="chromium-oxide" title="Chromium Oxide · 深墨绿背景 · 苔绿强调">
+          <i class="swatch-chromium-oxide" aria-hidden="true"></i><span>Chromium Oxide</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="ochre" title="Ochre · 深褐背景 · 赭黄强调">
+          <i class="swatch-ochre" aria-hidden="true"></i><span>Ochre</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="cuprite" title="Cuprite · 深棕红背景 · 砖红强调">
+          <i class="swatch-cuprite" aria-hidden="true"></i><span>Cuprite</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="bismuth" title="Bismuth · 深紫灰背景 · 灰紫强调">
+          <i class="swatch-bismuth" aria-hidden="true"></i><span>Bismuth</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="paper-oxide" title="Paper Oxide · 暖纸白背景 · 棕褐强调">
+          <i class="swatch-paper-oxide" aria-hidden="true"></i><span>Paper Oxide</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="github-dark" title="GitHub Dark · 墨黑背景 · 天蓝强调">
+          <i class="swatch-github-dark" aria-hidden="true"></i><span>GitHub Dark</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="one-dark" title="One Dark · 深灰背景 · 天蓝强调">
+          <i class="swatch-one-dark" aria-hidden="true"></i><span>One Dark</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="tokyo-night" title="Tokyo Night · 午夜蓝背景 · 柔蓝强调">
+          <i class="swatch-tokyo-night" aria-hidden="true"></i><span>Tokyo Night</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="catppuccin-mocha" title="Catppuccin Mocha · 深蓝紫背景 · 柔蓝强调">
+          <i class="swatch-catppuccin-mocha" aria-hidden="true"></i><span>Catppuccin Mocha</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="nord" title="Nord · 深蓝灰背景 · 冰蓝强调">
+          <i class="swatch-nord" aria-hidden="true"></i><span>Nord</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="dracula" title="Dracula · 蓝灰背景 · 淡紫强调">
+          <i class="swatch-dracula" aria-hidden="true"></i><span>Dracula</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="rose-pine" title="Rose Pine · 深紫灰背景 · 淡紫强调">
+          <i class="swatch-rose-pine" aria-hidden="true"></i><span>Rose Pine</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="kanagawa" title="Kanagawa · 墨蓝灰背景 · 柔蓝强调">
+          <i class="swatch-kanagawa" aria-hidden="true"></i><span>Kanagawa</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="gruvbox-dark" title="Gruvbox Dark · 暖深灰背景 · 金黄强调">
+          <i class="swatch-gruvbox-dark" aria-hidden="true"></i><span>Gruvbox Dark</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="monokai" title="Monokai · 深橄榄灰背景 · 青柠绿强调">
+          <i class="swatch-monokai" aria-hidden="true"></i><span>Monokai</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="solarized-dark" title="Solarized Dark · 深青背景 · 青绿强调">
+          <i class="swatch-solarized-dark" aria-hidden="true"></i><span>Solarized Dark</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="synthwave-84" title="Synthwave 84 · 深紫背景 · 霓虹粉强调">
+          <i class="swatch-synthwave-84" aria-hidden="true"></i><span>Synthwave 84</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="fairy-floss" title="Fairy Floss · 灰紫背景 · 珊瑚粉强调">
+          <i class="swatch-fairy-floss" aria-hidden="true"></i><span>Fairy Floss</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="sakura" title="Sakura · 深玫瑰灰背景 · 樱粉强调">
+          <i class="swatch-sakura" aria-hidden="true"></i><span>Sakura</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="code-light" title="Code Light · 纯白背景 · 蔚蓝强调">
+          <i class="swatch-code-light" aria-hidden="true"></i><span>Code Light</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="solarized-light" title="Solarized Light · 米白背景 · 蓝色强调">
+          <i class="swatch-solarized-light" aria-hidden="true"></i><span>Solarized Light</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="spring-green" title="Spring Green · 薄荷白背景 · 鲜绿强调">
+          <i class="swatch-spring-green" aria-hidden="true"></i><span>Spring Green</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="spring-rice" title="Spring Rice · 浅米绿背景 · 黄绿强调">
+          <i class="swatch-spring-rice" aria-hidden="true"></i><span>Spring Rice</span>
+        </button>
+        <button type="button" class="theme-pill" data-set-theme="hot-pink" title="Hot Pink · 浅粉背景 · 亮玫红强调">
+          <i class="swatch-hot-pink" aria-hidden="true"></i><span>Hot Pink</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="scene-tabs" aria-label="场景直达">
+      <button type="button" class="scene-tab active" data-scenario="overview">总览</button>
+      <button type="button" class="scene-tab" data-scenario="hosts">主机</button>
+      <button type="button" class="scene-tab" data-scenario="groups">分组管理</button>
+      <button type="button" class="scene-tab" data-scenario="term-kb">双行与游标</button>
+      <button type="button" class="scene-tab" data-scenario="term-tui">nvim</button>
+      <button type="button" class="scene-tab" data-scenario="term-disconnect">闪断</button>
+      <button type="button" class="scene-tab" data-scenario="files-hub">文件入口</button>
+      <button type="button" class="scene-tab" data-scenario="files">SFTP 目录</button>
+      <button type="button" class="scene-tab" data-scenario="form">新建</button>
+      <button type="button" class="scene-tab" data-scenario="kbi">键盘交互</button>
+      <button type="button" class="scene-tab" data-scenario="tofu">首次信任</button>
+      <button type="button" class="scene-tab" data-scenario="mismatch">密钥变更</button>
+      <button type="button" class="scene-tab" data-scenario="keys">密钥</button>
+      <button type="button" class="scene-tab" data-scenario="settings">设置</button>
+      <button type="button" class="scene-tab" data-scenario="theme-picker">主题</button>
+    </nav>
+
+    <div class="gallery-right">
+      <div class="view-switch" role="group" aria-label="画布视图">
+        <button type="button" data-stage-mode="overview" class="active">四屏</button>
+        <button type="button" data-stage-mode="focus">单屏</button>
+        <button type="button" data-stage-mode="frameless">纯视口</button>
+      </div>
+      <button type="button" class="quiet-icon-btn" id="btn-opaque" data-global="toggle-opaque" aria-label="切换玻璃透明度" title="切换玻璃透明度">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 0v18"/></svg>
+      </button>
+      <button type="button" class="quiet-icon-btn" id="btn-large" data-global="toggle-large" aria-label="切换终端字号" title="切换终端字号">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h10v2M9 5v14M7 19h4M15 11h6M18 11v8"/></svg>
+      </button>
+      <button type="button" class="quiet-icon-btn" id="btn-hwkb" data-global="toggle-hwkb" aria-label="外接物理键盘模式" title="外接物理键盘模式">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11zM6.5 9.5h1M10 9.5h1M13.5 9.5h1M17 9.5h1M8 15.5h8"/></svg>
+      </button>
+      <button type="button" class="quiet-icon-btn" data-global="reset" aria-label="重置状态" title="重置状态">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.8M4 4v4.8h4.8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage-main">
+    <div class="devices-grid" id="devices-grid"></div>
+  </main>
+</body>
+</html>
