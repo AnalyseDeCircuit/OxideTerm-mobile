@@ -40,6 +40,7 @@ class SshConnection {
   ConnectionFailure? failure;
   bool everConnected = false;
   SSHClient? client;
+  String? hostKey;
   final List<SSHClient> _chain = [];
   int _generation = 0;
   Future<void>? _attempt;
@@ -69,6 +70,30 @@ class TerminalSession {
   );
 }
 
+enum FileFailure { permission, missing, unsupported, changed, conflict, io }
+
+FileFailure fileFailure(Object error) => error is SftpStatusError
+    ? switch (error.code) {
+        SftpStatusCode.permissionDenied => FileFailure.permission,
+        SftpStatusCode.noSuchFile => FileFailure.missing,
+        SftpStatusCode.opUnsupported => FileFailure.unsupported,
+        _ => FileFailure.io,
+      }
+    : FileFailure.io;
+
+class SftpSession {
+  SftpSession(this.connection, {this.path = '.'});
+  final id = const Uuid().v4();
+  final SshConnection connection;
+  SftpClient? client;
+  String path;
+  List<SftpName> entries = [];
+  bool loading = true;
+  FileFailure? failure;
+  int _request = 0;
+  int _opening = 0;
+}
+
 /// Owns transports and their consumers independently of navigation routes.
 class SshConnections extends ChangeNotifier {
   SshConnections({required this.knownHosts, required this.findHost});
@@ -77,7 +102,145 @@ class SshConnections extends ChangeNotifier {
   final List<SshConnection> _connections = [];
   final List<TerminalSession> _sessions = [];
   List<TerminalSession> get sessions => List.unmodifiable(_sessions);
+  final List<SftpSession> _directories = [];
+  final Map<String, SshConnection> _transfers = {};
+  List<SftpSession> get directories => List.unmodifiable(_directories);
+  List<SshConnection> get connections => List.unmodifiable(_connections);
   bool _disposed = false;
+
+  SftpSession createSftp(
+    HostProfile host, {
+    SshConnection? reuse,
+    String path = '.',
+  }) {
+    final connection = reuse ?? SshConnection(host);
+    if (reuse == null) _connections.add(connection);
+    final session = SftpSession(connection, path: path);
+    _directories.add(session);
+    _notify();
+    if (connection.status == ConnectionStatus.connected) {
+      unawaited(openSftp(session));
+    }
+    return session;
+  }
+
+  void retainTransfer(String id, SshConnection connection) =>
+      _transfers[id] = connection;
+
+  void releaseTransfer(String id) {
+    final connection = _transfers.remove(id);
+    if (connection != null) _releaseUnused(connection);
+  }
+
+  Future<void> openSftp(SftpSession session) async {
+    final previous = session.client;
+    session.client = null;
+    if (previous != null) {
+      unawaited(previous.close().catchError((Object _) {}));
+    }
+    final generation = session.connection._generation;
+    final opening = ++session._opening;
+    bool current() =>
+        !_disposed &&
+        _directories.contains(session) &&
+        session.connection._generation == generation &&
+        session._opening == opening;
+    session.loading = true;
+    session.failure = null;
+    _notify();
+    try {
+      final pending = session.connection.client!.sftp();
+      unawaited(
+        pending.then((client) {
+          if (!current()) unawaited(client.close());
+        }, onError: (Object _) {}),
+      );
+      final client = await pending.timeout(const Duration(seconds: 20));
+      if (!current()) return;
+      session.client = client;
+      await navigate(session, session.path);
+    } catch (error) {
+      if (current()) {
+        ++session._opening;
+        session.loading = false;
+        session.failure = fileFailure(error);
+        _notify();
+      }
+    }
+  }
+
+  Future<void> navigate(SftpSession session, String path) async {
+    final client = session.client;
+    if (client == null) return;
+    final request = ++session._request;
+    bool current() =>
+        !_disposed &&
+        _directories.contains(session) &&
+        session.client == client &&
+        request == session._request;
+    session.loading = true;
+    session.failure = null;
+    _notify();
+    try {
+      final absolute = await client
+          .absolute(path)
+          .timeout(const Duration(seconds: 30));
+      final entries = await client
+          .listdir(absolute)
+          .timeout(const Duration(seconds: 30));
+      entries.removeWhere(
+        (e) =>
+            e.filename == '.' ||
+            e.filename == '..' ||
+            e.filename.contains('/') ||
+            e.filename.contains('\u0000'),
+      );
+      // Links remain links; following one is an explicit navigation operation.
+      entries.sort((a, b) {
+        if (a.attr.isDirectory != b.attr.isDirectory) {
+          return a.attr.isDirectory ? -1 : 1;
+        }
+        return a.filename.toLowerCase().compareTo(b.filename.toLowerCase());
+      });
+      if (!current()) return;
+      session.path = absolute;
+      session.entries = entries;
+    } catch (error) {
+      if (current()) {
+        session.failure = fileFailure(error);
+        if (error is SftpAbortError) {
+          session.client = null;
+          session.loading = false;
+          _notify();
+        }
+      }
+    } finally {
+      if (current()) {
+        session.loading = false;
+        _notify();
+      }
+    }
+  }
+
+  void closeSftp(SftpSession session) {
+    _directories.remove(session);
+    final client = session.client;
+    session.client = null;
+    ++session._request;
+    if (client != null) unawaited(client.close().catchError((Object _) {}));
+    _releaseUnused(session.connection);
+    _notify();
+  }
+
+  void _releaseUnused(SshConnection connection) {
+    if (_sessions.any((s) => s.connection == connection) ||
+        _directories.any((s) => s.connection == connection) ||
+        _transfers.containsValue(connection)) {
+      return;
+    }
+    disconnect(connection);
+    _connections.remove(connection);
+  }
 
   TerminalSession create(HostProfile host) {
     final connection = SshConnection(host);
@@ -93,6 +256,7 @@ class SshConnections extends ChangeNotifier {
     ConnectionPrompts prompts, {
     String? password,
   }) {
+    if (_disposed || !_connections.contains(connection)) return Future.value();
     if (connection._attempt != null) return connection._attempt!;
     final attempt = _connect(connection, prompts, password);
     connection._attempt = attempt;
@@ -135,6 +299,10 @@ class SshConnections extends ChangeNotifier {
       for (final session
           in _sessions.where((s) => s.connection == connection).toList()) {
         await openShell(session);
+      }
+      for (final session
+          in _directories.where((s) => s.connection == connection).toList()) {
+        await openSftp(session);
       }
       if (!current()) return;
       connection._heartbeat = Timer.periodic(
@@ -206,6 +374,9 @@ class SshConnections extends ChangeNotifier {
         final previous = knownHosts.find(host.address, host.port);
         if (previous?.algorithm == algorithm &&
             previous?.fingerprint == candidate.fingerprint) {
+          if (host.id == owner.host.id) {
+            owner.hostKey = '$algorithm:${candidate.fingerprint}';
+          }
           return current();
         }
         final decision = await prompts.trust(candidate, previous);
@@ -218,6 +389,9 @@ class SshConnections extends ChangeNotifier {
           return false;
         }
         if (decision != TrustDecision.once) await knownHosts.save(candidate);
+        if (host.id == owner.host.id) {
+          owner.hostKey = '$algorithm:${candidate.fingerprint}';
+        }
         return current();
       },
       onPasswordRequest: host.authentication == Authentication.password
@@ -420,10 +594,7 @@ class SshConnections extends ChangeNotifier {
     _sessions.remove(session);
     _closeChannel(session);
     session.terminal.dispose();
-    if (!_sessions.any((s) => s.connection == session.connection)) {
-      disconnect(session.connection);
-      _connections.remove(session.connection);
-    }
+    _releaseUnused(session.connection);
     _notify();
   }
 
@@ -455,6 +626,15 @@ class SshConnections extends ChangeNotifier {
     connection._heartbeat = null;
     for (final session in _sessions.where((s) => s.connection == connection)) {
       _closeChannel(session);
+    }
+    for (final session in _directories.where(
+      (s) => s.connection == connection,
+    )) {
+      final client = session.client;
+      session.client = null;
+      ++session._request;
+      session.loading = false;
+      if (client != null) unawaited(client.close().catchError((Object _) {}));
     }
     for (final client in connection._chain.reversed) {
       client.close();

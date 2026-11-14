@@ -9,6 +9,7 @@ import signal
 import struct
 import sys
 import termios
+import tempfile
 
 import asyncssh
 
@@ -16,6 +17,36 @@ import asyncssh
 async def main():
     output = Path(sys.argv[1])
     secret = os.environ.get("SSH_TEST_PASSWORD") or secrets.token_urlsafe(24)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fixture = tempfile.TemporaryDirectory(prefix="sftp-fixture-", dir=output.parent)
+    root = Path(fixture.name)
+    (root / "folder").mkdir()
+    (root / "empty").mkdir()
+    (root / "slow").mkdir()
+    (root / "denied").mkdir()
+    (root / "hello.txt").write_text("Hello SFTP\n中文文件\n", encoding="utf-8")
+    (root / ".hidden").write_text("hidden\n", encoding="utf-8")
+    (root / "folder" / "nested.txt").write_text("nested\n", encoding="utf-8")
+    (root / "folder-link").symlink_to("folder")
+    (root / "binary.bin").write_bytes(bytes(range(256)))
+    (root / "large.bin").write_bytes(bytes(range(256)) * (32 * 1024))
+
+    class FileServer(asyncssh.SFTPServer):
+        async def scandir(self, path):
+            if path.rstrip(b"/") == b"/denied":
+                raise asyncssh.SFTPPermissionDenied("fixture permission denied")
+            if path.rstrip(b"/") == b"/slow":
+                await asyncio.sleep(0.2)
+            async for entry in super().scandir(path):
+                yield entry
+
+        async def read(self, file_obj, offset, size):
+            await asyncio.sleep(0.003)
+            return super().read(file_obj, offset, size)
+
+        async def write(self, file_obj, offset, data):
+            await asyncio.sleep(0.003)
+            return super().write(file_obj, offset, data)
 
     class Server(asyncssh.SSHServer):
         def begin_auth(self, username):
@@ -111,15 +142,17 @@ async def main():
         server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
         process_factory=shell,
         line_editor=False,
+        sftp_factory=lambda channel: FileServer(channel, chroot=str(root)),
     )
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps({"port": server.get_port(), "username": "integration", "password": secret}))
+    output.write_text(json.dumps({"port": server.get_port(), "username": "integration", "password": secret, "sftpRoot": str(root)}))
     output.chmod(0o600)
     print(f"Loopback SSH fixture ready on port {server.get_port()}", flush=True)
     try:
         await server.wait_closed()
     finally:
         output.unlink(missing_ok=True)
+        fixture.cleanup()
 
 
 try:

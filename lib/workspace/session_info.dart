@@ -4,12 +4,13 @@ enum ConnectionStatus { connected, disconnected, connecting }
 
 class StagedFileInfo {
   const StagedFileInfo({
+    this.id = '',
     required this.name,
     required this.source,
     required this.time,
     required this.size,
   });
-  final String name, source, time, size;
+  final String id, name, source, time, size;
 }
 
 class ConnectionInfo {
@@ -75,9 +76,11 @@ class RemoteEntry {
     required this.detail,
     required this.directory,
     this.size = '',
+    this.symbolicLink = false,
   });
   final String name, permissions, detail, size;
   final bool directory;
+  final bool symbolicLink;
 }
 
 class TransferInfo {
@@ -87,10 +90,13 @@ class TransferInfo {
     required this.speed,
     required this.upload,
     this.interrupted = false,
+    this.complete = false,
+    this.message,
   });
   final String name, speed;
   final double progress;
-  final bool upload, interrupted;
+  final bool upload, interrupted, complete;
+  final String? message;
 }
 
 class SftpSessionInfo {
