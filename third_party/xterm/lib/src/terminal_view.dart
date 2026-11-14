@@ -57,6 +57,7 @@ class TerminalView extends StatefulWidget {
     this.hideScrollBar = true,
     this.viewOffset = Offset.zero,
     this.showToolbar = true,
+    this.readOnlySystemMenu = false,
     this.enableSuggestions = true,
     this.scrollBehavior,
     this.toolbarBuilder,
@@ -174,6 +175,10 @@ class TerminalView extends StatefulWidget {
 
   final bool showToolbar;
 
+  /// Allow the platform selection menu in a read-only view without showing
+  /// the keyboard.
+  final bool readOnlySystemMenu;
+
   /// If this is false, some Chinese Android will open safe keyboard.
   final bool enableSuggestions;
 
@@ -208,6 +213,7 @@ class TerminalView extends StatefulWidget {
 class TerminalViewState extends State<TerminalView>
     with TickerProviderStateMixin {
   var _prevIsAltBuffer = false;
+  bool _reportedInputFocus = false;
   var _prevMouseMode = MouseMode.none;
 
   late FocusNode _focusNode;
@@ -331,6 +337,8 @@ class TerminalViewState extends State<TerminalView>
       _updateCursorBlink(resetVisible: true);
     }
     if (oldWidget.terminal != widget.terminal) {
+      if (_reportedInputFocus) oldWidget.terminal.focusInput(false);
+      _reportedInputFocus = false;
       oldWidget.terminal.removeListener(_handleTerminalChange);
       widget.terminal.addListener(_handleTerminalChange);
       _prevIsAltBuffer = widget.terminal.isUsingAltBuffer;
@@ -365,6 +373,7 @@ class TerminalViewState extends State<TerminalView>
       }
       _scrollController = widget.scrollController ?? ScrollController();
     }
+    _reportInputFocus();
     _shortcutManager.shortcuts = widget.shortcuts ?? defaultTerminalShortcuts;
     if (oldWidget.textStyle.fontSize != widget.textStyle.fontSize) {
       textSizeNoti.value = widget.textStyle.fontSize;
@@ -509,6 +518,7 @@ class TerminalViewState extends State<TerminalView>
         },
         onKeyEvent: _handleKeyEvent,
         readOnly: widget.readOnly,
+        readOnlySystemMenu: widget.readOnlySystemMenu,
         toolbarBuilder: widget.toolbarBuilder,
         hasSelection: () => _controller.selection != null,
         getSelectedText: () => renderTerminal.selectedText ?? '',
@@ -625,9 +635,11 @@ class TerminalViewState extends State<TerminalView>
     SelectionChangedCause.keyboard,
   );
 
-  void showSelectionToolbar(Rect globalSelectionRect) {
+  void showSelectionToolbar([Rect? globalSelectionRect]) {
+    final rect = globalSelectionRect ?? _selectionRect();
+    if (rect == null) return;
     _customTextEditKey.currentState?.showToolbar(
-      globalSelectionRect: globalSelectionRect,
+      globalSelectionRect: rect,
     );
   }
 
@@ -685,8 +697,16 @@ class TerminalViewState extends State<TerminalView>
   }
 
   void _handleFocusChange() {
-    widget.terminal.focusInput(_focusNode.hasFocus);
+    _reportInputFocus();
     _updateCursorBlink(resetVisible: true);
+  }
+
+  void _reportInputFocus() {
+    // The iOS menu may focus a read-only view solely to present Copy.
+    final focused = _focusNode.hasFocus && !widget.readOnly;
+    if (focused == _reportedInputFocus) return;
+    _reportedInputFocus = focused;
+    widget.terminal.focusInput(focused);
   }
 
   void _updateCursorBlink({

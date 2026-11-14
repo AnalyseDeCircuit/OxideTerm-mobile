@@ -1,4 +1,8 @@
 {
+  "selectTerminalText": "터미널 텍스트 선택",
+  "terminalCopyFailed": "클립보드에 복사할 수 없습니다.",
+  "selectionLeft": "선택 범위를 왼쪽으로 조정",
+  "selectionRight": "선택 범위를 오른쪽으로 조정",
   "portTunnels": "포트 터널",
   "activeTunnels": "활성 터널",
   "newTunnel": "새 터널",

@@ -1,4 +1,8 @@
 {
+  "selectTerminalText": "Terminaltext auswählen",
+  "terminalCopyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
+  "selectionLeft": "Auswahl nach links erweitern",
+  "selectionRight": "Auswahl nach rechts erweitern",
   "portTunnels": "Porttunnel",
   "activeTunnels": "Aktive Tunnel",
   "newTunnel": "Neuer Tunnel",

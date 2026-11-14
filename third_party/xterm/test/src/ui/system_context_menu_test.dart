@@ -136,6 +136,38 @@ void main() {
     expect(harness.output.join(), 'x');
   }, variant: ios);
 
+  testWidgets(
+    'read-only selection uses the iOS menu without a software keyboard',
+    (tester) async {
+      final harness = await _pump(tester, readOnly: true);
+      expect(harness.key.currentState!.hasInputConnection, isTrue);
+      final config = tester.testTextInput.log
+          .lastWhere((call) => call.method == 'TextInput.setClient')
+          .arguments as List;
+      expect((config[1] as Map)['inputType']['name'], 'TextInputType.none');
+      harness.terminal.write('\x1b[?1004h');
+      final edit = tester.widget<CustomTextEdit>(find.byType(CustomTextEdit));
+      edit.focusNode.unfocus();
+      await tester.pump();
+      await harness.doubleTapAt(7);
+      final items = shownItems();
+      expect(items.map((item) => item['type']), isNot(contains('paste')));
+      final copy = items.singleWhere(
+        (item) =>
+            item['title'] == const DefaultMaterialLocalizations().copyButtonLabel,
+      );
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(text: 'never send'),
+      );
+      await tester.pump();
+      expect(harness.output, isEmpty);
+      await _systemAction(tester, copy['id']! as String);
+      await tester.pump();
+      expect(copied, 'beta');
+    },
+    variant: ios,
+  );
+
   testWidgets('select all puts the menu back, to copy from', (tester) async {
     final harness = await _pump(tester);
 
@@ -378,6 +410,7 @@ Future<void> _systemAction(WidgetTester tester, String id) => _platformMessage(
 
 Future<_Harness> _pump(
   WidgetTester tester, {
+  bool readOnly = false,
   CustomTextEditToolbarBuilder? toolbarBuilder,
   void Function(String text)? onPasteText,
   void Function(Object error, StackTrace stack)? onCopyFailed,
@@ -398,6 +431,8 @@ Future<_Harness> _pump(
             controller: controller,
             key: key,
             autofocus: true,
+            readOnly: readOnly,
+            readOnlySystemMenu: readOnly,
             toolbarBuilder: toolbarBuilder,
             onPaste: onPasteText == null ? null : () {},
             onPasteText: onPasteText,

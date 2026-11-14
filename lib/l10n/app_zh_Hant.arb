@@ -1,4 +1,8 @@
 {
+  "selectTerminalText": "選取終端機文字",
+  "terminalCopyFailed": "無法複製到剪貼簿。",
+  "selectionLeft": "向左調整選取範圍",
+  "selectionRight": "向右調整選取範圍",
   "portTunnels": "連接埠隧道",
   "activeTunnels": "使用中的隧道",
   "newTunnel": "新增隧道",

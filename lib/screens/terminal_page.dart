@@ -73,6 +73,11 @@ class _TerminalPageState extends State<TerminalPage> {
   bool _scrubbing = false;
   final _viewKey = GlobalKey<TerminalViewState>();
   final _focus = FocusNode();
+  final _selection = TerminalController();
+  final _scroll = ScrollController();
+  Buffer? _selectionBuffer;
+  CellAnchor? _pendingOrigin;
+  bool get _selecting => _selectionBuffer != null;
   AppPalette get p => widget.palette;
   AppLocalizations get s => AppLocalizations.of(context);
   bool get _canInput =>
@@ -83,6 +88,7 @@ class _TerminalPageState extends State<TerminalPage> {
   void initState() {
     super.initState();
     widget.liveTerminal?.modifiers.addListener(_modifiersChanged);
+    widget.liveTerminal?.addListener(_terminalChanged);
   }
 
   void _modifiersChanged() {
@@ -94,7 +100,7 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   void _setCtrl(int value) {
-    if (!_canInput) return;
+    if (!_canInput || _selecting) return;
     if (widget.liveTerminal != null) {
       widget.liveTerminal!.setCtrl(value);
     } else {
@@ -103,7 +109,7 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   void _setAlt(int value) {
-    if (!_canInput) return;
+    if (!_canInput || _selecting) return;
     if (widget.liveTerminal != null) {
       widget.liveTerminal!.setAlt(value);
     } else {
@@ -117,6 +123,13 @@ class _TerminalPageState extends State<TerminalPage> {
     if (oldWidget.liveTerminal != widget.liveTerminal) {
       oldWidget.liveTerminal?.modifiers.removeListener(_modifiersChanged);
       widget.liveTerminal?.modifiers.addListener(_modifiersChanged);
+      oldWidget.liveTerminal?.removeListener(_terminalChanged);
+      widget.liveTerminal?.addListener(_terminalChanged);
+    }
+    if (oldWidget.session.id != widget.session.id ||
+        oldWidget.liveTerminal != widget.liveTerminal ||
+        widget.hardwareKeyboard) {
+      _leaveSelection(rebuild: false);
     }
     if (oldWidget.session.id != widget.session.id || !_canInput) {
       _ctrl = 0;
@@ -133,13 +146,17 @@ class _TerminalPageState extends State<TerminalPage> {
   @override
   void dispose() {
     widget.liveTerminal?.modifiers.removeListener(_modifiersChanged);
+    widget.liveTerminal?.removeListener(_terminalChanged);
+    _pendingOrigin?.dispose();
+    _selection.dispose();
+    _scroll.dispose();
     _focus.dispose();
     _paste = null;
     super.dispose();
   }
 
   void _send(String key) {
-    if (!_canInput) return;
+    if (!_canInput || _selecting) return;
     if (widget.liveTerminal != null) {
       widget.liveTerminal!.press(key);
       return;
@@ -171,7 +188,7 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   Future<void> _readClipboard() async {
-    if (!_canInput) return;
+    if (!_canInput || _selecting) return;
     final sessionId = widget.session.id;
     String? text;
     try {
@@ -181,6 +198,7 @@ class _TerminalPageState extends State<TerminalPage> {
     }
     if (!mounted ||
         !_canInput ||
+        _selecting ||
         sessionId != widget.session.id ||
         text == null) {
       return;
@@ -189,7 +207,7 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   void _offerPaste(String text) {
-    if (!_canInput || text.isEmpty) return;
+    if (!_canInput || _selecting || text.isEmpty) return;
     if (text.contains('\n') || text.contains('\r')) {
       setState(() {
         _popover = null;
@@ -201,7 +219,7 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   void _pasteText(String text) {
-    if (!_canInput) return;
+    if (!_canInput || _selecting) return;
     if (widget.liveTerminal != null) {
       widget.liveTerminal!.paste(text);
     } else {
@@ -210,12 +228,189 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   void _move(int x, int y) {
+    if (_selecting) {
+      _extendSelection(x, y);
+      return;
+    }
     if (!_canInput) return;
     if (widget.liveTerminal != null) {
       widget.liveTerminal!.moveCursor(x, y);
     } else {
       widget.onMoveCursor?.call(x, y);
     }
+  }
+
+  void _terminalChanged() {
+    if (_selecting &&
+        !identical(_selectionBuffer, widget.liveTerminal?.buffer)) {
+      _leaveSelection();
+    }
+  }
+
+  void _toggleSelection() {
+    if (_selecting) {
+      _leaveSelection();
+      return;
+    }
+    final buffer = widget.liveTerminal?.buffer;
+    final view = _viewKey.currentState;
+    final render = view?.laidOutRenderTerminal;
+    if (buffer == null || buffer.height == 0 || render == null) return;
+    view!.unFocus();
+    view.hideSelectionToolbar();
+    // Keep an existing touch selection. If the cursor is off-screen,
+    // begin at the first visible row rather than jumping to the prompt.
+    final cursor = render.cursorOffset;
+    final origin = cursor.dy >= 0 && cursor.dy < render.size.height
+        ? CellOffset(buffer.cursorX, buffer.absoluteCursorY)
+        : render.getCellOffset(Offset.zero);
+    setState(() {
+      _selectionBuffer = buffer;
+      _popover = null;
+      _paste = null;
+    });
+    _selection.setSuspendPointerInput(true);
+    if (_selection.selection == null) {
+      _setSelectionOrigin(origin);
+    } else {
+      _showSelectionMenu();
+    }
+  }
+
+  void _leaveSelection({bool rebuild = true}) {
+    if (!_selecting) return;
+    _selectionBuffer = null;
+    _pendingOrigin?.dispose();
+    _pendingOrigin = null;
+    _scrubbing = false;
+    _viewKey.currentState?.hideSelectionToolbar();
+    _focus.unfocus();
+    if (rebuild) {
+      _selection.clearSelection();
+      _selection.setSuspendPointerInput(false);
+      setState(() {});
+    } else {
+      // Session updates run while the terminal view is being rebuilt.
+      // Reset its selection after the old viewport has finished rebuilding.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _selecting) return;
+        _selection.clearSelection();
+        _selection.setSuspendPointerInput(false);
+      });
+    }
+  }
+
+  int _textBoundary(BufferLine line, int column, {bool forward = false}) {
+    final x = column.clamp(0, line.getTrimmedLength());
+    // A continuation cell has no independent character to select.
+    if (x > 0 && line.getWidth(x - 1) == 2) return x + (forward ? 1 : -1);
+    return x;
+  }
+
+  void _setSelectionOrigin(CellOffset cell) {
+    _viewKey.currentState?.hideSelectionToolbar();
+    final buffer = _selectionBuffer!;
+    final line = buffer.lines[cell.y];
+    final anchor = buffer.createAnchor(_textBoundary(line, cell.x), cell.y);
+    _selection.setSelection(anchor, anchor, mode: SelectionMode.line);
+  }
+
+  void _onSelectionTapUp(TapUpDetails _, CellOffset cell) {
+    if (!_selecting) return;
+    // The terminal may clear its old selection as part of this tap. Set
+    // the new origin after that gesture completes without moving the cursor.
+    final buffer = _selectionBuffer;
+    final anchor = buffer!.createAnchorFromOffset(cell);
+    _pendingOrigin?.dispose();
+    _pendingOrigin = anchor;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(_pendingOrigin, anchor)) return;
+      _pendingOrigin = null;
+      if (identical(_selectionBuffer, buffer) && anchor.attached) {
+        _setSelectionOrigin(anchor.offset);
+      }
+      anchor.dispose();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _extendSelection(int dx, int dy) {
+    final buffer = _selectionBuffer;
+    final render = _viewKey.currentState?.laidOutRenderTerminal;
+    if (buffer == null ||
+        !identical(buffer, widget.liveTerminal?.buffer) ||
+        buffer.height == 0 ||
+        render == null) {
+      return;
+    }
+    if (_selection.selection == null) {
+      _setSelectionOrigin(render.getCellOffset(Offset.zero));
+    }
+    final range = _selection.selection!;
+    var end = range.end;
+    if (dy != 0) {
+      final y = (end.y + dy).clamp(0, buffer.height - 1);
+      end = CellOffset(_textBoundary(buffer.lines[y], end.x), y);
+    }
+    for (var step = 0; step < dx.abs(); step++) {
+      final line = buffer.lines[end.y];
+      final x = _textBoundary(line, end.x);
+      if (dx > 0) {
+        if (x < line.getTrimmedLength()) {
+          end = CellOffset(_textBoundary(line, x + 1, forward: true), end.y);
+        } else if (end.y + 1 < buffer.height) {
+          end = CellOffset(0, end.y + 1);
+        }
+      } else if (x > 0) {
+        end = CellOffset(_textBoundary(line, x - 1), end.y);
+      } else if (end.y > 0) {
+        end = CellOffset(buffer.lines[end.y - 1].getTrimmedLength(), end.y - 1);
+      }
+    }
+    if (end == range.end) return;
+    _selection.setSelection(
+      buffer.createAnchorFromOffset(range.begin),
+      buffer.createAnchorFromOffset(end),
+      mode: SelectionMode.line,
+    );
+    if (_scroll.hasClients && _scroll.position.hasContentDimensions) {
+      final position = _scroll.position;
+      final y = render.getOffset(end).dy;
+      final delta = y < 0
+          ? y
+          : (y + render.cellSize.height - render.size.height).clamp(
+              0.0,
+              double.infinity,
+            );
+      if (delta != 0) {
+        _scroll.jumpTo(
+          (position.pixels + delta).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showSelectionMenu() {
+    final buffer = _selectionBuffer;
+    if (buffer == null || _selection.selection?.isCollapsed != false) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !_scrubbing &&
+          identical(_selectionBuffer, buffer) &&
+          _selection.selection?.isCollapsed == false) {
+        _viewKey.currentState?.showSelectionToolbar();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _stepDial(int dx) {
+    if (_selecting) _viewKey.currentState?.hideSelectionToolbar();
+    _move(dx, 0);
+    _showSelectionMenu();
   }
 
   Widget _liveView() {
@@ -225,7 +420,13 @@ class _TerminalPageState extends State<TerminalPage> {
       widget.liveTerminal!,
       key: _viewKey,
       focusNode: _focus,
-      readOnly: !_canInput,
+      controller: _selection,
+      scrollController: _scroll,
+      readOnly: !_canInput || _selecting,
+      showToolbar: !_selecting,
+      readOnlySystemMenu: _selecting,
+      onTapUp: _selecting ? _onSelectionTapUp : null,
+      onKeyEvent: _selecting ? (_, _) => KeyEventResult.handled : null,
       hardwareKeyboardOnly: widget.hardwareKeyboard,
       enableSuggestions: false,
       keyboardType: TextInputType.text,
@@ -241,12 +442,31 @@ class _TerminalPageState extends State<TerminalPage> {
         fontSize: widget.fontSize,
         height: 1.52,
       ),
-      onPaste: _readClipboard,
-      onPasteText: _offerPaste,
+      onPaste: _selecting ? null : _readClipboard,
+      onPasteText: _selecting ? null : _offerPaste,
+      toolbarBuilder: _selecting
+          ? (_, _, items) => items
+                .where((item) => item.type == ContextMenuButtonType.copy)
+                .toList()
+          : null,
+      onCopied: _selecting ? _leaveSelection : null,
+      onCopyFailed: _selecting
+          ? (_, _) {
+              _showSelectionMenu();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(s.terminalCopyFailed),
+                  behavior: SnackBarBehavior.floating,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+                  hitTestBehavior: HitTestBehavior.deferToChild,
+                ),
+              );
+            }
+          : null,
       theme: TerminalTheme(
         cursor: color('term-fg'),
         selectionCursor: p.accent,
-        selection: p.selection,
+        selection: _selecting ? p.accent.withValues(alpha: .3) : p.selection,
         foreground: color('term-fg'),
         background: color('term-bg'),
         black: color('term-bg'),
@@ -609,6 +829,16 @@ class _TerminalPageState extends State<TerminalPage> {
                         ],
                       ),
                     ] else ...[
+                      if (widget.liveTerminal != null &&
+                          !widget.hardwareKeyboard) ...[
+                        ActionButton(
+                          label: s.selectTerminalText,
+                          palette: p,
+                          height: 36,
+                          onPressed: _toggleSelection,
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       if (widget.onTunnels != null) ...[
                         ActionButton(
                           label: widget.tunnelCount == 0
@@ -811,16 +1041,17 @@ class _TerminalPageState extends State<TerminalPage> {
                               semantic: keyboardVisible
                                   ? s.hideKeyboard
                                   : s.showKeyboard,
-                              onTap:
-                                  widget.onToggleKeyboard ??
-                                  () {
-                                    if (!_canInput) return;
-                                    if (keyboardVisible) {
-                                      _viewKey.currentState?.closeKeyboard();
-                                    } else {
-                                      _viewKey.currentState?.requestKeyboard();
-                                    }
-                                  },
+                              onTap: () {
+                                if (_selecting || !_canInput) return;
+                                if (widget.onToggleKeyboard
+                                    case final toggle?) {
+                                  toggle();
+                                } else if (keyboardVisible) {
+                                  _viewKey.currentState?.closeKeyboard();
+                                } else {
+                                  _viewKey.currentState?.requestKeyboard();
+                                }
+                              },
                             ),
                           ] else
                             _key(s.paste, onTap: _readClipboard),
@@ -913,33 +1144,27 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   Widget _dial() => Semantics(
-    label: s.cursorDial,
+    label: _selecting ? s.selectTerminalText : s.cursorDial,
+    hint: !_selecting && widget.liveTerminal != null
+        ? s.selectTerminalText
+        : null,
+    toggled: widget.liveTerminal == null ? null : _selecting,
+    onTap: widget.liveTerminal == null ? null : _toggleSelection,
     child: GestureDetector(
-      onPanStart: (_) {
-        if (!_canInput) return;
-        _dx = 0;
-        _dy = 0;
-        setState(() => _scrubbing = true);
-      },
-      onPanEnd: (_) => setState(() => _scrubbing = false),
-      onPanCancel: () => setState(() => _scrubbing = false),
-      onPanUpdate: (event) {
-        if (!_canInput) return;
-        _dx += event.delta.dx;
-        _dy += event.delta.dy;
-        final x = (_dx / 8).truncate(), y = (_dy / 13).truncate();
-        if (x != 0 || y != 0) {
-          _move(x, y);
-          _dx -= x * 8;
-          _dy -= y * 13;
-        }
-        setState(() => _dialOffset += event.delta.dx);
-      },
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: _startDialDrag,
+      onVerticalDragStart: _startDialDrag,
+      onHorizontalDragEnd: _endDialDrag,
+      onVerticalDragEnd: _endDialDrag,
+      onHorizontalDragCancel: _cancelDialDrag,
+      onVerticalDragCancel: _cancelDialDrag,
+      onHorizontalDragUpdate: _updateDialDrag,
+      onVerticalDragUpdate: _updateDialDrag,
       child: Container(
         height: 32,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
-          color: p.colors['lg-key'],
+          color: p.colors[_selecting ? 'accent-soft' : 'lg-key'],
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -947,11 +1172,11 @@ class _TerminalPageState extends State<TerminalPage> {
             SizedBox(
               width: 24,
               child: InkWell(
-                onTap: () => _move(-1, 0),
+                onTap: () => _stepDial(-1),
                 child: Center(
                   child: Text(
                     '‹',
-                    semanticsLabel: s.cursorLeft,
+                    semanticsLabel: _selecting ? s.selectionLeft : s.cursorLeft,
                     style: TextStyle(
                       fontSize: 12,
                       color: p.colors['term-muted'],
@@ -961,24 +1186,34 @@ class _TerminalPageState extends State<TerminalPage> {
               ),
             ),
             Expanded(
-              child: CustomPaint(
-                size: const Size(double.infinity, 14),
-                painter: _DialPainter(
-                  p.colors['term-muted']!,
-                  p.accent,
-                  _dialOffset,
-                  _scrubbing,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onDoubleTap: widget.liveTerminal == null
+                    ? null
+                    : _toggleSelection,
+                child: Center(
+                  child: CustomPaint(
+                    size: const Size(double.infinity, 14),
+                    painter: _DialPainter(
+                      _selecting ? p.accent : p.colors['term-muted']!,
+                      p.accent,
+                      _dialOffset,
+                      _scrubbing || _selecting,
+                    ),
+                  ),
                 ),
               ),
             ),
             SizedBox(
               width: 24,
               child: InkWell(
-                onTap: () => _move(1, 0),
+                onTap: () => _stepDial(1),
                 child: Center(
                   child: Text(
                     '›',
-                    semanticsLabel: s.cursorRight,
+                    semanticsLabel: _selecting
+                        ? s.selectionRight
+                        : s.cursorRight,
                     style: TextStyle(
                       fontSize: 12,
                       color: p.colors['term-muted'],
@@ -992,6 +1227,36 @@ class _TerminalPageState extends State<TerminalPage> {
       ),
     ),
   );
+
+  void _startDialDrag(DragStartDetails _) {
+    if (!_canInput && !_selecting) return;
+    if (_selecting) _viewKey.currentState?.hideSelectionToolbar();
+    _dx = 0;
+    _dy = 0;
+    setState(() => _scrubbing = true);
+  }
+
+  void _endDialDrag(DragEndDetails _) {
+    _cancelDialDrag();
+    _showSelectionMenu();
+  }
+
+  void _cancelDialDrag() {
+    if (_scrubbing) setState(() => _scrubbing = false);
+  }
+
+  void _updateDialDrag(DragUpdateDetails event) {
+    if (!_scrubbing || (!_canInput && !_selecting)) return;
+    _dx += event.delta.dx;
+    _dy += event.delta.dy;
+    final x = (_dx / 8).truncate(), y = (_dy / 13).truncate();
+    if (x != 0 || y != 0) {
+      _move(x, y);
+      _dx -= x * 8;
+      _dy -= y * 13;
+    }
+    setState(() => _dialOffset += event.delta.dx);
+  }
 }
 
 class _DialPainter extends CustomPainter {

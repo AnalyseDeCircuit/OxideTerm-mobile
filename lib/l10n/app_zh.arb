@@ -1,4 +1,8 @@
 {
+  "selectTerminalText": "选取终端文字",
+  "terminalCopyFailed": "无法复制到剪贴板。",
+  "selectionLeft": "向左调整选区",
+  "selectionRight": "向右调整选区",
   "portTunnels": "端口隧道",
   "activeTunnels": "活动隧道",
   "newTunnel": "新建隧道",

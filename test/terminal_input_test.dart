@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/src/ui/custom_text_edit.dart';
 import 'package:oxideterm_mobile/terminal/mobile_terminal.dart';
@@ -6,12 +7,260 @@ import 'package:xterm/xterm.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/terminal_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/workspace/session_info.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'page_render_test.dart' show terminal;
 
 void main() {
+  testWidgets(
+    'dial switches from SSH movement to local output selection and copies across lines',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      tester.view.physicalSize = const Size(393, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(settings.dispose);
+      final sent = <String>[];
+      final live = MobileTerminal()
+        ..inputEnabled = true
+        ..onOutput = sent.add;
+      final clipboard = <String>[];
+      var failCopy = true;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.hasStrings') return {'value': false};
+        if (call.method == 'Clipboard.setData') {
+          if (failCopy) {
+            throw PlatformException(code: 'test-clipboard-unavailable');
+          }
+          clipboard.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final other = MobileTerminal();
+      addTearDown(other.dispose);
+      addTearDown(live.dispose);
+      final disconnected = TerminalSessionInfo(
+        id: 'other',
+        connectionId: 'other',
+        host: terminal.host,
+        command: '',
+        status: ConnectionStatus.disconnected,
+      );
+      Widget page(TerminalSessionInfo info, MobileTerminal live) => MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        theme: settings.palette.theme,
+        home: TerminalPage(
+          session: info,
+          sessions: [terminal, disconnected],
+          liveTerminal: live,
+          palette: settings.palette,
+          transparency: .36,
+          onBack: () {},
+        ),
+      );
+      await tester.pumpWidget(page(terminal, live));
+      await tester.pumpAndSettle();
+      live.write('A中👩‍💻Z\r\nsecond');
+      await tester.pumpAndSettle();
+      final originalDial = find.bySemanticsLabel(
+        'Drag horizontally or vertically to move the cursor',
+      );
+      final dial = tester.getCenter(originalDial);
+      Future<void> doubleTapDial() async {
+        await tester.tapAt(dial);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tapAt(dial);
+        await tester.pumpAndSettle();
+      }
+
+      // A direct drag stays on the SSH path even with the double-tap shortcut.
+      Future<void> moveDial(Offset start, Offset step, int count) async {
+        final gesture = await tester.startGesture(start);
+        for (var i = 0; i < count; i++) {
+          await gesture.moveBy(step);
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      await moveDial(dial, const Offset(-8, 0), 8);
+      await tester.pumpAndSettle();
+      expect(sent, isNotEmpty);
+      expect(sent.every((key) => key == '\x1b[D'), isTrue);
+      sent.clear();
+
+      await doubleTapDial();
+      final selectionMode = find.bySemanticsLabel('Select terminal text');
+      expect(selectionMode, findsOneWidget);
+      final view = tester.state<TerminalViewState>(find.byType(TerminalView));
+      expect(view.renderTerminal.selectedText, '');
+      final render = view.renderTerminal;
+      Offset cell(int x, int y) => render.localToGlobal(
+        render.getOffset(CellOffset(x, y)) +
+            Offset(render.cellSize.width / 2, render.cellSize.height / 2),
+      );
+      await tester.tapAt(cell(2, 0));
+      await tester.pumpAndSettle();
+      final selectDial = tester.getCenter(
+        find.bySemanticsLabel('Extend selection right'),
+      );
+      await tester.tapAt(selectDial);
+      await tester.pumpAndSettle();
+      expect(render.selectedText, '中');
+      await tester.tapAt(selectDial);
+      await tester.pumpAndSettle();
+      expect(render.selectedText, '中👩‍💻');
+      final selectingDial = tester.getCenter(
+        find
+            .ancestor(
+              of: find.bySemanticsLabel('Extend selection left'),
+              matching: find.byType(Row),
+            )
+            .first,
+      );
+      await moveDial(selectingDial, const Offset(0, 8), 5);
+      expect(render.selectedText, '中👩‍💻Z\nsecon');
+      expect(sent, isEmpty);
+
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Couldn’t copy to the clipboard.'), findsOneWidget);
+      expect(render.selectedText, '中👩‍💻Z\nsecon');
+      failCopy = false;
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(clipboard, ['中👩‍💻Z\nsecon']);
+      expect(render.selectedText, isNull);
+      expect(selectionMode, findsNothing);
+      expect(sent, isEmpty);
+      await doubleTapDial();
+      expect(selectionMode, findsOneWidget);
+      await moveDial(selectingDial, const Offset(-8, 0), 7);
+      expect(render.selectedText, 'cond');
+      expect(sent, isEmpty);
+      await doubleTapDial();
+      expect(render.selectedText, isNull);
+      expect(selectionMode, findsNothing);
+      await doubleTapDial();
+      expect(selectionMode, findsOneWidget);
+      await tester.pumpWidget(page(disconnected, other));
+      await tester.pumpAndSettle();
+      expect(selectionMode, findsNothing);
+
+      // A disconnected view still selects retained output without input.
+      other.write('retained');
+      await tester.pumpAndSettle();
+      await doubleTapDial();
+      expect(selectionMode, findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Extend selection left'));
+      await tester.pumpAndSettle();
+      expect(render.selectedText, 'd');
+      expect(find.text('Cancel'), findsNothing);
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(clipboard, ['中👩‍💻Z\nsecon', 'd']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('the fixed paste key never cuts the adjacent key at rest', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    tester.view.physicalSize = const Size(393, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    await tester.runAsync(() async {
+      await (FontLoader('JetBrains Mono')..addFont(
+            rootBundle.load(
+              'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf',
+            ),
+          ))
+          .load();
+    });
+    final fixedPaste = find.bySemanticsLabel('粘贴');
+    const labels = [
+      '↑',
+      '↓',
+      '←',
+      '→',
+      '|',
+      '/',
+      '-',
+      ':',
+      '_',
+      '^C',
+      '^B',
+      'Home',
+      'End',
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        theme: settings.palette.theme,
+        home: TerminalPage(
+          session: terminal,
+          sessions: const [terminal],
+          expandedKeys: true,
+          palette: settings.palette,
+          transparency: .36,
+          onBack: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final paste = tester.getRect(fixedPaste);
+    final row = find.byType(PageView);
+    void checkFullKeycaps() {
+      for (final label in labels) {
+        final key = find.bySemanticsLabel(label).hitTestable();
+        if (key.evaluate().isNotEmpty) {
+          expect(
+            tester.getRect(key).left,
+            greaterThanOrEqualTo(tester.getRect(row).left - .01),
+          );
+          expect(
+            tester.getRect(key).right,
+            lessThanOrEqualTo(paste.left - 4 + .01),
+            reason: '$label must fit before Paste',
+          );
+        }
+      }
+    }
+
+    checkFullKeycaps();
+    expect(find.bySemanticsLabel('↑').hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('End').hitTestable(), findsNothing);
+    await tester.drag(row, const Offset(-240, 0));
+    await tester.pumpAndSettle();
+    checkFullKeycaps();
+    expect(tester.getRect(fixedPaste), paste);
+    expect(find.bySemanticsLabel('End').hitTestable(), findsOneWidget);
+  });
+
   testWidgets(
     'expanded keyboard replaces dollar and tilde with four cursor keys',
     (tester) async {

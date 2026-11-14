@@ -1,4 +1,8 @@
 {
+  "selectTerminalText": "Selecionar texto do terminal",
+  "terminalCopyFailed": "Não foi possível copiar para a área de transferência.",
+  "selectionLeft": "Estender seleção para a esquerda",
+  "selectionRight": "Estender seleção para a direita",
   "portTunnels": "Túneis de portas",
   "activeTunnels": "Túneis ativos",
   "newTunnel": "Novo túnel",

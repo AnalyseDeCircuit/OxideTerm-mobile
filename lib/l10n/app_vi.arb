@@ -1,4 +1,8 @@
 {
+  "selectTerminalText": "Chọn văn bản trong terminal",
+  "terminalCopyFailed": "Không thể sao chép vào bảng nhớ tạm.",
+  "selectionLeft": "Mở rộng vùng chọn sang trái",
+  "selectionRight": "Mở rộng vùng chọn sang phải",
   "portTunnels": "Đường hầm cổng",
   "activeTunnels": "Đường hầm đang mở",
   "newTunnel": "Tạo đường hầm",

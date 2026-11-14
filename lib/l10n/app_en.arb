@@ -1,4 +1,12 @@
 {
+  "selectTerminalText": "Select terminal text",
+  "@selectTerminalText": {"description": "Select terminal text"},
+  "terminalCopyFailed": "Couldn’t copy to the clipboard.",
+  "@terminalCopyFailed": {"description": "Couldn’t copy to the clipboard."},
+  "selectionLeft": "Extend selection left",
+  "@selectionLeft": {"description": "Extend selection left"},
+  "selectionRight": "Extend selection right",
+  "@selectionRight": {"description": "Extend selection right"},
   "portTunnels": "Port tunnels",
   "@portTunnels": {"description": "Port forwarding: port tunnels."},
   "activeTunnels": "Active tunnels",

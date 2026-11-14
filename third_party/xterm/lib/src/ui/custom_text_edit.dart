@@ -35,6 +35,7 @@ class CustomTextEdit extends StatefulWidget {
   final void Function(TextRange composing)? onComposingChanged;
   final bool autofocus;
   final bool readOnly;
+  final bool readOnlySystemMenu;
   final TextInputType inputType;
   final TextInputAction inputAction;
   final Brightness keyboardAppearance;
@@ -98,6 +99,7 @@ class CustomTextEdit extends StatefulWidget {
     this.onComposingChanged,
     this.autofocus = false,
     this.readOnly = false,
+    this.readOnlySystemMenu = false,
     this.inputType = TextInputType.text,
     this.inputAction = TextInputAction.done,
     this.keyboardAppearance = Brightness.light,
@@ -277,6 +279,7 @@ class CustomTextEditState extends State<CustomTextEdit>
     // If relevant properties change, and we have an active connection,
     // we might need to re-create the connection with the new configuration.
     if (widget.readOnly != oldWidget.readOnly ||
+        widget.readOnlySystemMenu != oldWidget.readOnlySystemMenu ||
         widget.inputType != oldWidget.inputType ||
         widget.inputAction != oldWidget.inputAction ||
         widget.keyboardAppearance != oldWidget.keyboardAppearance ||
@@ -456,7 +459,11 @@ class CustomTextEditState extends State<CustomTextEdit>
   }
 
   bool get _shouldCreateInputConnection =>
-      !widget.readOnly && (kIsWeb || widget.focusNode.hasFocus);
+      (!widget.readOnly || _canAttachReadOnlyMenu) &&
+      (kIsWeb || widget.focusNode.hasFocus);
+
+  bool get _canAttachReadOnlyMenu =>
+      widget.readOnlySystemMenu && SystemContextMenu.isSupported(context);
 
   void _openInputConnection() {
     if (!_shouldCreateInputConnection || !mounted) {
@@ -473,7 +480,9 @@ class CustomTextEditState extends State<CustomTextEdit>
     }
     final config = TextInputConfiguration(
       viewId: View.of(context).viewId,
-      inputType: widget.inputType,
+      // iOS needs a first responder to show its edit menu. A connection
+      // with input type none supplies one without opening the keyboard.
+      inputType: widget.readOnly ? TextInputType.none : widget.inputType,
       inputAction: widget.inputAction,
       keyboardAppearance: widget.keyboardAppearance,
       autocorrect: false,
@@ -557,6 +566,7 @@ class CustomTextEditState extends State<CustomTextEdit>
   /// typed as `echho`).
   @override
   void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) {
+    if (widget.readOnly) return;
     for (final delta in deltas) {
       final value = delta.apply(TextEditingValue(text: delta.oldText));
       final reported = _reported;
@@ -641,6 +651,7 @@ class CustomTextEditState extends State<CustomTextEdit>
 
   @override
   void updateEditingValue(TextEditingValue value) {
+    if (widget.readOnly) return;
     if (_currentEditingState == value) {
       return;
     }
@@ -799,6 +810,7 @@ class CustomTextEditState extends State<CustomTextEdit>
 
   @override
   void performAction(TextInputAction action) {
+    if (widget.readOnly) return;
     if (action == TextInputAction.done || action == TextInputAction.newline) {
       if (_enterFromText) { _enterFromText = false; return; }
       _enterFromAction = true;
@@ -813,6 +825,7 @@ class CustomTextEditState extends State<CustomTextEdit>
 
   @override
   void insertContent(KeyboardInsertedContent content) {
+    if (widget.readOnly) return;
     // Text only. A keyboard inserts stickers and GIFs this way too, whose
     // bytes are an image a terminal cannot show and not UTF-8 at all: decoding
     // them threw (SERVERBOX-146).
@@ -931,6 +944,17 @@ class CustomTextEditState extends State<CustomTextEdit>
       _showSystemMenu(anchorRect);
       return;
     }
+    if (widget.readOnly && _canAttachReadOnlyMenu) {
+      widget.focusNode.requestFocus();
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.readOnlySystemMenu) return;
+        final currentAnchor = widget.selectionRect?.call();
+        if (hasInputConnection && currentAnchor != null) {
+          _showSystemMenu(currentAnchor);
+        }
+      });
+      return;
+    }
 
     _clipboardStatus.update();
 
@@ -1004,7 +1028,12 @@ class CustomTextEditState extends State<CustomTextEdit>
         if (anchors == null || items.isEmpty) {
           return const SizedBox.shrink();
         }
-        return _buildMaterialToolbar(context, anchors, items);
+        return widget.readOnlySystemMenu
+            ? AdaptiveTextSelectionToolbar.buttonItems(
+                anchors: anchors,
+                buttonItems: items,
+              )
+            : _buildMaterialToolbar(context, anchors, items);
       },
       debugRequiredFor: widget,
     );
@@ -1164,7 +1193,9 @@ class CustomTextEditState extends State<CustomTextEdit>
     ClipboardStatus? clipboardStatus,
   }) {
     final defaultItems = EditableText.getEditableButtonItems(
-      clipboardStatus: clipboardStatus ?? _clipboardStatus.value,
+      clipboardStatus: pasteEnabled
+          ? clipboardStatus ?? _clipboardStatus.value
+          : ClipboardStatus.notPasteable,
       onCopy: copyEnabled
           ? () => copySelection(SelectionChangedCause.toolbar)
           : null,
