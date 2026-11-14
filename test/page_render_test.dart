@@ -27,6 +27,7 @@ import 'package:oxideterm_mobile/screens/session_popover.dart';
 import 'package:oxideterm_mobile/screens/theme_picker.dart';
 import 'package:oxideterm_mobile/screens/tunnels_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/terminal/mobile_terminal.dart';
 import 'package:oxideterm_mobile/ssh/connections.dart';
 import 'package:oxideterm_mobile/ssh/known_hosts.dart';
 import 'package:oxideterm_mobile/workspace/host_profile.dart';
@@ -831,6 +832,36 @@ void main() {
           find.byTooltip(variant.$4 == 'zh' ? '终端操作' : 'Terminal actions'),
         );
         await capture('$name-more');
+      }
+      if (variant.$1 == 391) {
+        final light = settings.palettes.firstWhere(
+          (p) => p.id == 'paper-oxide',
+        );
+        final live = MobileTerminal()..inputEnabled = true;
+        addTearDown(live.dispose);
+        live.write(
+          '\x1b[32mPowerline\x1b[0m\r\n'
+          '\x1b[38;2;11;92;167m\ue0b2\x1b[48;2;11;92;167m\x1b[97m home '
+          '\x1b[38;2;11;92;167m\x1b[48;2;238;226;208m\ue0b0'
+          '\x1b[38;2;60;49;43m main \x1b[49m\x1b[38;2;238;226;208m\ue0b0'
+          '\x1b[0m\r\n\x1b[32m❯\x1b[0m ready',
+        );
+        await render(
+          'terminal-powerline',
+          TerminalPage(
+            session: terminal,
+            sessions: const [terminal],
+            liveTerminal: live,
+            palette: light,
+            transparency: .36,
+            onBack: () {},
+            expandedKeys: true,
+          ),
+        );
+        final pages = find.byType(PageView);
+        await tester.drag(pages, const Offset(-250, 0));
+        await capture('terminal-powerline-keys-page-2');
+        expect(find.text('End').hitTestable(), findsOneWidget);
       }
       final input = <String>[];
       await render(

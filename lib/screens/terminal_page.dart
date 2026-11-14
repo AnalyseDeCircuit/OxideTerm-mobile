@@ -763,6 +763,9 @@ class _TerminalPageState extends State<TerminalPage> {
                           : 88 + 68 + 24);
                   return SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
+                    physics: minimum <= constraints.maxWidth
+                        ? const NeverScrollableScrollPhysics()
+                        : null,
                     child: SizedBox(
                       width: widget.hardwareKeyboard
                           ? minimum
@@ -829,38 +832,7 @@ class _TerminalPageState extends State<TerminalPage> {
               ),
               if (!widget.hardwareKeyboard && _expanded) ...[
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          spacing: 4,
-                          children: [
-                            for (final key in [
-                              '↑',
-                              '↓',
-                              '←',
-                              '→',
-                              '|',
-                              '/',
-                              '-',
-                              ':',
-                              '_',
-                              '^C',
-                              '^B',
-                              'Home',
-                              'End',
-                            ])
-                              _key(key),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    _key(s.paste, onTap: _readClipboard),
-                  ],
-                ),
+                _expandedKeyRow(),
               ],
             ],
           ),
@@ -868,6 +840,59 @@ class _TerminalPageState extends State<TerminalPage> {
       ),
     );
   }
+
+  Widget _expandedKeyRow() => Row(
+    spacing: 4,
+    children: [
+      Expanded(
+        child: SizedBox(
+          height: 32,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const keys = [
+                '↑',
+                '↓',
+                '←',
+                '→',
+                '|',
+                '/',
+                '-',
+                ':',
+                '_',
+                '^C',
+                '^B',
+                'Home',
+                'End',
+              ];
+              // The fixed Paste key leaves different space for each locale
+              // and text size. End each swipe on a complete keycap.
+              final pages = <List<Widget>>[[]];
+              final available = constraints.maxWidth;
+              var used = 0.0;
+              for (final label in keys) {
+                final width = _keyWidth(label).clamp(0.0, available);
+                if (used + width > available && pages.last.isNotEmpty) {
+                  pages.add([]);
+                  used = 0;
+                }
+                pages.last.add(SizedBox(width: width, child: _key(label)));
+                used += width + 4;
+              }
+              return PageView.builder(
+                physics: pages.length == 1
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                itemCount: pages.length,
+                itemBuilder: (_, index) =>
+                    Row(spacing: 4, children: pages[index]),
+              );
+            },
+          ),
+        ),
+      ),
+      _key(s.paste, onTap: _readClipboard),
+    ],
+  );
 
   double _keyWidth(String value) {
     final painter = TextPainter(
