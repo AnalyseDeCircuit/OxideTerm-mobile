@@ -1,4 +1,11 @@
 {
+  "about": "关于",
+  "licenses": "许可证",
+  "openSourceLicenses": "开源许可证",
+  "licensesLoadFailed": "许可证读取失败。",
+  "versionUnavailable": "无法读取应用版本。",
+  "retry": "重试",
+  "appVersion": "版本 {version}（{build}）",
   "cursorStyle": "光标样式",
   "cursorBlock": "方块",
   "cursorUnderline": "下划线",

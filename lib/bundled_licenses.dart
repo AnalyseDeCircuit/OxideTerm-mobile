@@ -1,0 +1,52 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+Stream<LicenseEntry> bundledLicenses() async* {
+  const assets = <String, List<String>>{
+    'JetBrains Mono NF': ['assets/fonts/JetBrainsMono/OFL.txt'],
+    'Maple Mono NF CN': ['assets/fonts/MapleMono/LICENSE.txt'],
+    'MesloLGM NF': [
+      'assets/fonts/Meslo/LICENSE.txt',
+      'assets/fonts/Meslo/Apache-2.0.txt',
+    ],
+    'CaskaydiaCove NF': ['assets/fonts/CaskaydiaCove/OFL.txt'],
+    'Nerd Fonts': [
+      'assets/licenses/NOTICE.txt',
+      'assets/licenses/nerd-fonts/NerdFonts.txt',
+    ],
+    'Nerd Fonts / Codicons': ['assets/licenses/nerd-fonts/Codicons.txt'],
+    'Nerd Fonts / Font Awesome': ['assets/licenses/nerd-fonts/FontAwesome.txt'],
+    'Nerd Fonts / Material Design': [
+      'assets/licenses/nerd-fonts/MaterialDesign.txt',
+    ],
+    'Nerd Fonts / Octicons': ['assets/licenses/nerd-fonts/Octicons.txt'],
+    'Nerd Fonts / Pomicons': ['assets/licenses/nerd-fonts/Pomicons.txt'],
+    'Nerd Fonts / Powerline Extra': [
+      'assets/licenses/nerd-fonts/PowerlineExtra.txt',
+    ],
+    'Nerd Fonts / Powerline Symbols': [
+      'assets/licenses/nerd-fonts/PowerlineSymbols.txt',
+    ],
+    'Nerd Fonts / Weather Icons': [
+      'assets/licenses/nerd-fonts/WeatherIcons.txt',
+    ],
+    'Nerd Fonts / Devicon': ['assets/licenses/nerd-fonts/Devicon.txt'],
+    'Nerd Fonts / Devicons': ['assets/licenses/nerd-fonts/Devicons.txt'],
+    'Nerd Fonts / Hack': ['assets/licenses/nerd-fonts/Hack.txt'],
+    'Nerd Fonts / Font Awesome Extension': [
+      'assets/licenses/nerd-fonts/FontAwesomeExtension.txt',
+    ],
+    'Nerd Fonts / Font Logos': ['assets/licenses/nerd-fonts/FontLogos.txt'],
+    'Nerd Fonts / Seti UI': ['assets/licenses/nerd-fonts/SetiUI.txt'],
+    'Nerd Fonts / IEC Power Symbols': [
+      'assets/licenses/nerd-fonts/IECPowerSymbols.txt',
+    ],
+  };
+  for (final entry in assets.entries) {
+    final texts = <String>[];
+    for (final asset in entry.value) {
+      texts.add(await rootBundle.loadString(asset));
+    }
+    yield LicenseEntryWithLineBreaks([entry.key], texts.join('\n\n'));
+  }
+}

@@ -1,4 +1,11 @@
 {
+  "about": "Sobre",
+  "licenses": "Licenças",
+  "openSourceLicenses": "Licenças de código aberto",
+  "licensesLoadFailed": "Não foi possível carregar as licenças.",
+  "versionUnavailable": "Não foi possível ler a versão do aplicativo.",
+  "retry": "Tentar novamente",
+  "appVersion": "Versão {version} ({build})",
   "cursorStyle": "Formato do cursor",
   "cursorBlock": "Bloco",
   "cursorUnderline": "Sublinhado",

@@ -1,4 +1,11 @@
 {
+  "about": "このアプリについて",
+  "licenses": "ライセンス",
+  "openSourceLicenses": "オープンソースライセンス",
+  "licensesLoadFailed": "ライセンスを読み込めませんでした。",
+  "versionUnavailable": "アプリのバージョンを取得できませんでした。",
+  "retry": "再試行",
+  "appVersion": "バージョン {version}（{build}）",
   "cursorStyle": "カーソルの形",
   "cursorBlock": "ブロック",
   "cursorUnderline": "下線",

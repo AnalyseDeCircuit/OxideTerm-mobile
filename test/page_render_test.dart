@@ -2,10 +2,13 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/bundled_licenses.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/design/components.dart';
 import 'package:oxideterm_mobile/design/navigation_dock.dart';
@@ -156,9 +159,12 @@ Future<void> loadVisualFonts() async {
     await loader.load();
   }
   for (final entry in {
-    'JetBrains Mono': 'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Subset-Regular.ttf',
+    'JetBrains Mono':
+        'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf',
     'Maple Mono': 'assets/fonts/MapleMono/MapleMono-NF-CN-Subset-Regular.ttf',
-    'MesloLGM NF': 'assets/fonts/Meslo/MesloLGMNerdFontMono-Subset-Regular.ttf',
+    'MesloLGM NF': 'assets/fonts/Meslo/MesloLGMNerdFontMono-Regular.ttf',
+    'CaskaydiaCove NF':
+        'assets/fonts/CaskaydiaCove/CaskaydiaCoveNerdFontMono-Regular.ttf',
   }.entries) {
     await (FontLoader(entry.key)..addFont(rootBundle.load(entry.value))).load();
   }
@@ -168,6 +174,18 @@ void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadVisualFonts);
+  setUp(() {
+    rootBundle.clear();
+    LicenseRegistry.reset();
+    LicenseRegistry.addLicense(bundledLicenses);
+    PackageInfo.setMockInitialValues(
+      appName: 'OxideTerm',
+      packageName: 'com.oxideterm.oxidetermMobile',
+      version: '0.1.0',
+      buildNumber: '7',
+      buildSignature: '',
+    );
+  });
   setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
   for (final variant in [
     (391.0, 623.0, 1.0, 'zh'),
@@ -920,10 +938,29 @@ void main() {
         find.text(variant.$4 == 'zh' ? '终端字体' : 'Terminal font'),
       );
       await capture('font-picker');
+      expect(find.text('SF Mono'), findsNothing);
+      expect(find.text('Menlo'), findsNothing);
+      expect(find.text('Maple Mono NF CN'), findsOneWidget);
+      final caskaydia = find.text('CaskaydiaCove NF');
+      await tester.ensureVisible(caskaydia);
+      await tester.pumpAndSettle();
+      await tester.tap(caskaydia);
+      await capture('font-picker-caskaydia');
+      expect(settings.font, 'CaskaydiaCove NF');
+      final reloaded = (await tester.runAsync(AppSettings.load))!;
+      expect(reloaded.font, 'CaskaydiaCove NF');
+      reloaded.dispose();
       await tester.tap(find.byTooltip(variant.$4 == 'zh' ? '返回' : 'Back'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
+      await tester.scrollUntilVisible(
         find.text(variant.$4 == 'zh' ? '语言' : 'Language'),
+        180,
+        scrollable: find
+            .descendant(
+              of: find.byType(AppShell),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text(variant.$4 == 'zh' ? '语言' : 'Language'));
@@ -932,6 +969,72 @@ void main() {
         find.text(variant.$4 == 'zh' ? '跟随系统' : 'System default'),
         findsOneWidget,
       );
+      await tester.tap(find.byTooltip(variant.$4 == 'zh' ? '返回' : 'Back'));
+      await tester.pumpAndSettle();
+      final about = find.text(messages.about);
+      await tester.scrollUntilVisible(
+        about,
+        180,
+        scrollable: find
+            .descendant(
+              of: find.byType(AppShell),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(about);
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('assets/branding/app_icon.png'),
+          tester.element(find.byType(Image).last),
+        ),
+      );
+      await capture('about');
+      expect(find.text(messages.appVersion('0.1.0', '7')), findsOneWidget);
+      final licenseEntry = find.text(messages.openSourceLicenses);
+      await tester.ensureVisible(licenseEntry);
+      await tester.pumpAndSettle();
+      await tester.tap(licenseEntry);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final licenseIndex = find.text('CaskaydiaCove NF');
+      final mesloLicense = find.text('MesloLGM NF');
+      for (
+        var attempt = 0;
+        attempt < 150 && licenseIndex.evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(
+        licenseIndex,
+        findsOneWidget,
+        reason:
+            'License index must finish loading: ${tester.widgetList<Text>(find.byType(Text)).take(8).map((text) => text.data).join(', ')}',
+      );
+      await capture('licenses');
+      await tester.scrollUntilVisible(
+        mesloLicense,
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(mesloLicense);
+      await capture('license-meslo');
+      expect(
+        find.textContaining('Copyright 2009, 2010, 2013 André Berg'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip(messages.back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(messages.back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(messages.back));
+      await tester.pumpAndSettle();
       if (variant.$1 == 391) {
         await render(
           'app-hosts-en',

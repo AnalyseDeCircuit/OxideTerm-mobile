@@ -19,6 +19,7 @@ import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_controls.dart';
 import 'theme_picker.dart';
+import 'about_page.dart';
 import '../workspace/workspace.dart';
 import '../workspace/host_profile.dart';
 import 'groups_page.dart';
@@ -973,7 +974,10 @@ class _AppShellState extends State<AppShell>
           _divider(),
           SettingsRow(
             title: strings.terminalFont,
-            trailing: _value(settings.font, fontFamily: settings.font),
+            trailing: _value(
+              AppSettings.fontLabel(settings.font),
+              fontFamily: settings.font,
+            ),
             onTap: () => _openSettingsPage('font'),
           ),
           _divider(),
@@ -1181,6 +1185,15 @@ class _AppShellState extends State<AppShell>
         onTap: () => _openSettingsPage('language'),
       ),
     ),
+    const SizedBox(height: 16),
+    SurfaceGroup(
+      palette: palette,
+      child: SettingsRow(
+        title: strings.about,
+        trailing: DesignIcon('chevron', size: 14, color: palette.muted),
+        onTap: () => _openSettingsPage('about'),
+      ),
+    ),
   ];
 
   Widget _fontStep(double delta, String label) => IconButton(
@@ -1225,6 +1238,7 @@ class _AppShellState extends State<AppShell>
             '0123456789  0O 1lI 2Z 5S 8B\n'
             r'{} [] () <> /\ | ~ @ # $ % &'
             '\n-> => != == <= >= && ||\n'
+            '\ue0b0 \uf121 \uf013 \u{f0001}\n'
             '${strings.fontPreviewText}',
             style: TextStyle(
               fontFamily: settings.font,
@@ -1245,15 +1259,9 @@ class _AppShellState extends State<AppShell>
               Semantics(
                 button: true,
                 selected: settings.font == AppSettings.fonts[i],
-                enabled: AppSettings.bundledFonts.contains(
-                  AppSettings.fonts[i],
-                ),
+                enabled: !_saving,
                 child: InkWell(
-                  onTap:
-                      _saving ||
-                          !AppSettings.bundledFonts.contains(
-                            AppSettings.fonts[i],
-                          )
+                  onTap: _saving
                       ? null
                       : () =>
                             _save(() => settings.setFont(AppSettings.fonts[i])),
@@ -1270,14 +1278,9 @@ class _AppShellState extends State<AppShell>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppSettings.fonts[i],
+                                AppSettings.fontLabel(AppSettings.fonts[i]),
                                 style: TextStyle(
-                                  fontFamily:
-                                      AppSettings.bundledFonts.contains(
-                                        AppSettings.fonts[i],
-                                      )
-                                      ? AppSettings.fonts[i]
-                                      : null,
+                                  fontFamily: AppSettings.fonts[i],
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1285,7 +1288,12 @@ class _AppShellState extends State<AppShell>
                               const SizedBox(height: 2),
                               Text(
                                 strings.fontNote(
-                                  AppSettings.fonts[i].replaceAll(' ', '_'),
+                                  AppSettings.fonts[i] == 'CaskaydiaCove NF'
+                                      ? 'Cascadia_Code'
+                                      : AppSettings.fonts[i].replaceAll(
+                                          ' ',
+                                          '_',
+                                        ),
                                 ),
                                 style: TextStyle(
                                   fontSize: 12,
@@ -1297,17 +1305,7 @@ class _AppShellState extends State<AppShell>
                         ),
                         const SizedBox(width: 12),
                         if (settings.font == AppSettings.fonts[i])
-                          DesignIcon('check', color: palette.accent)
-                        else if (!AppSettings.bundledFonts.contains(
-                          AppSettings.fonts[i],
-                        ))
-                          Text(
-                            strings.notAvailable,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: palette.muted,
-                            ),
-                          ),
+                          DesignIcon('check', color: palette.accent),
                       ],
                     ),
                   ),
@@ -1425,12 +1423,13 @@ class _AppShellState extends State<AppShell>
                           title: switch (page) {
                             'font' => strings.terminalFont,
                             'theme' => strings.appearance,
+                            'about' => strings.about,
                             _ => strings.language,
                           },
                           palette: palette,
                           backLabel: strings.settings,
                           onBack: () => Navigator.pop(pageContext),
-                          trailing: page == 'language'
+                          trailing: page == 'language' || page == 'about'
                               ? null
                               : ConstrainedBox(
                                   constraints: const BoxConstraints(
@@ -1455,12 +1454,14 @@ class _AppShellState extends State<AppShell>
                           child: switch (page) {
                             'font' => _fontPicker(),
                             'theme' => _themePicker(),
+                            'about' => AboutBody(settings: settings),
                             _ => _languagePicker(),
                           },
                         ),
                       ],
                     ),
                     if (page != 'language' &&
+                        page != 'about' &&
                         MediaQuery.viewInsetsOf(pageContext).bottom == 0) ...[
                       DockVignette(palette: palette),
                       PositionedDirectional(

@@ -1,4 +1,11 @@
 {
+  "about": "앱 정보",
+  "licenses": "라이선스",
+  "openSourceLicenses": "오픈소스 라이선스",
+  "licensesLoadFailed": "라이선스를 불러오지 못했습니다.",
+  "versionUnavailable": "앱 버전을 확인할 수 없습니다.",
+  "retry": "다시 시도",
+  "appVersion": "버전 {version} ({build})",
   "cursorStyle": "커서 모양",
   "cursorBlock": "블록",
   "cursorUnderline": "밑줄",

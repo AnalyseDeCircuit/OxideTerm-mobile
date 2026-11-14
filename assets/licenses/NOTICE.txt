@@ -1,0 +1,64 @@
+OxideTerm Mobile - bundled font notices
+
+JetBrains Mono NF
+Copyright 2020 The JetBrains Mono Project Authors.
+Upstream: https://github.com/JetBrains/JetBrainsMono
+Bundled file: JetBrainsMonoNerdFontMono-Regular.ttf, Nerd Fonts v3.5.1,
+JetBrains Mono 2.304. SIL Open Font License 1.1.
+
+Maple Mono NF CN
+Copyright 2022 The Maple Mono Project Authors.
+Upstream: https://github.com/subframe7536/maple-font
+Bundled file: MapleMono-NF-CN-Subset-Regular.ttf, version 7.900.
+This existing subset was carried over from the OxideTerm desktop font assets
+and converted to TTF. SIL Open Font License 1.1. Its Nerd Fonts glyphs retain
+the licenses of their respective sources listed below.
+
+MesloLGM NF
+Copyright 2009, 2010, 2013 Andre Berg.
+Upstream: https://github.com/andreberg/Meslo-Font
+Bundled file: MesloLGMNerdFontMono-Regular.ttf, Nerd Fonts v3.5.1,
+Meslo 1.210. Apache License 2.0. The original copyright notice and complete
+Apache License are both included.
+
+CaskaydiaCove NF
+Copyright (c) 2019 - Present, Microsoft Corporation.
+Upstream: https://github.com/microsoft/cascadia-code
+Bundled file: CaskaydiaCoveNerdFontMono-Regular.ttf, Nerd Fonts v3.5.1,
+Cascadia Code 2407.024. SIL Open Font License 1.1, with Reserved Font Name
+Cascadia Code. The patched font uses the upstream Nerd Fonts derivative name
+CaskaydiaCove rather than the Reserved Font Name.
+
+Nerd Fonts
+Copyright (c) 2014 Ryan L McIntyre and contributors.
+https://github.com/ryanoasis/nerd-fonts
+Nerd Fonts patches the original font software with additional glyph sets
+and adjusts those glyphs for monospaced use. The three v3.5.1 regular TTF files
+are distributed without further binary modifications by this application.
+The previous JetBrains and Meslo subset files are not distributed in the app.
+
+Glyph sources and attribution
+
+Codicons - Microsoft Corporation, https://github.com/microsoft/vscode-codicons
+Creative Commons Attribution 4.0 International.
+Font Awesome - Fonticons, Inc., https://fontawesome.com
+The complete upstream Free License notice (including its icon/font terms)
+and the Creative Commons Attribution 4.0 text are included.
+Devicon - https://github.com/devicons/devicon (MIT).
+Devicons - https://github.com/vorillaz/devicons (MIT).
+Hack extra glyphs - https://github.com/source-foundry/Hack.
+Font Awesome Extension - https://github.com/AndreLZGava/font-awesome-extension.
+Font Logos - https://github.com/lukas-w/font-logos (The Unlicense).
+Material Design Icons - https://github.com/Templarian/MaterialDesign-Font.
+Octicons - https://github.com/primer/octicons.
+Seti UI - https://github.com/jesseweed/seti-ui.
+Pomicons - https://github.com/gabrielelana/pomicons.
+Powerline Extra Symbols - https://github.com/ryanoasis/powerline-extra-symbols.
+Powerline Symbols - https://github.com/powerline/powerline.
+IEC Power Symbols - https://github.com/jloughry/Unicode.
+Weather Icons - https://github.com/erikflowers/weather-icons.
+
+Their copyright notices and complete applicable license texts are included
+in assets/licenses/nerd-fonts/ and displayed with the app's open-source licenses.
+The package license list also includes Flutter and Dart dependencies, including
+the vendored xterm terminal package under its retained MIT license.

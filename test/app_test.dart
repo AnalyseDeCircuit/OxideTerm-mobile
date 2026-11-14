@@ -222,7 +222,7 @@ void main() {
       () =>
           (FontLoader('JetBrains Mono')..addFont(
                 rootBundle.load(
-                  'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Subset-Regular.ttf',
+                  'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf',
                 ),
               ))
               .load(),
@@ -268,7 +268,7 @@ void main() {
       () =>
           (FontLoader('MesloLGM NF')..addFont(
                 rootBundle.load(
-                  'assets/fonts/Meslo/MesloLGMNerdFontMono-Subset-Regular.ttf',
+                  'assets/fonts/Meslo/MesloLGMNerdFontMono-Regular.ttf',
                 ),
               ))
               .load(),

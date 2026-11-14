@@ -299,7 +299,7 @@ class _ThemePickerState extends State<ThemePicker> {
                 ],
               ),
               Text(
-                '${widget.settings.font} · ${widget.settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px · ${strings.percent(widget.settings.transparency)}',
+                '${AppSettings.fontLabel(widget.settings.font)} · ${widget.settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px · ${strings.percent(widget.settings.transparency)}',
                 style: TextStyle(
                   fontSize: 12,
                   fontFamily: monoFont(context),

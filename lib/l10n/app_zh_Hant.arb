@@ -1,4 +1,11 @@
 {
+  "about": "關於",
+  "licenses": "授權條款",
+  "openSourceLicenses": "開放原始碼授權條款",
+  "licensesLoadFailed": "無法讀取授權條款。",
+  "versionUnavailable": "無法讀取應用程式版本。",
+  "retry": "重試",
+  "appVersion": "版本 {version}（{build}）",
   "cursorStyle": "游標樣式",
   "cursorBlock": "方塊",
   "cursorUnderline": "底線",

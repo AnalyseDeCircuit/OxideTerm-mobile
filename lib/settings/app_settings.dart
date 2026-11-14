@@ -33,13 +33,15 @@ class AppSettings extends ChangeNotifier {
 
   static const fonts = [
     'JetBrains Mono',
-    'SF Mono',
     'Maple Mono',
     'MesloLGM NF',
-    'Cascadia Code',
-    'Menlo',
+    'CaskaydiaCove NF',
   ];
-  static const bundledFonts = ['JetBrains Mono', 'Maple Mono', 'MesloLGM NF'];
+  static String fontLabel(String family) => switch (family) {
+    'JetBrains Mono' => 'JetBrains Mono NF',
+    'Maple Mono' => 'Maple Mono NF CN',
+    _ => family,
+  };
   String get font => _font;
   double get fontSize => _fontSize;
   bool get expandedKeys => _expandedKeys;
@@ -58,13 +60,14 @@ class AppSettings extends ChangeNotifier {
     final themeId = await storage.getString('theme') ?? 'default';
     final transparency = await storage.getDouble('glassTransparency') ?? .36;
     final cursorType = await storage.getString('terminalCursorType');
+    final font = await storage.getString('terminalFont');
     return AppSettings._(
       storage,
       palettes,
       _decodeLocale(language),
       palettes.any((item) => item.id == themeId) ? themeId : 'default',
       transparency.clamp(0, 1),
-      await storage.getString('terminalFont') ?? 'JetBrains Mono',
+      fonts.contains(font) ? font! : fonts.first,
       (await storage.getDouble('terminalFontSize') ?? 13).clamp(8, 32),
       await storage.getBool('expandedKeys') ?? false,
       await storage.getBool('hardwareKeyboard') ?? false,

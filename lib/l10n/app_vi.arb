@@ -1,4 +1,11 @@
 {
+  "about": "Giới thiệu",
+  "licenses": "Giấy phép",
+  "openSourceLicenses": "Giấy phép mã nguồn mở",
+  "licensesLoadFailed": "Không thể tải giấy phép.",
+  "versionUnavailable": "Không thể đọc phiên bản ứng dụng.",
+  "retry": "Thử lại",
+  "appVersion": "Phiên bản {version} ({build})",
   "cursorStyle": "Kiểu con trỏ",
   "cursorBlock": "Khối",
   "cursorUnderline": "Gạch dưới",

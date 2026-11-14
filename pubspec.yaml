@@ -27,6 +27,7 @@ dependencies:
   path: ^1.9.1
   xterm:
     path: third_party/xterm
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   integration_test:
@@ -42,16 +43,24 @@ flutter:
   assets:
     - assets/design/themes.json
     - assets/icons/
+    - assets/branding/app_icon.png
     - assets/fonts/JetBrainsMono/OFL.txt
     - assets/fonts/MapleMono/LICENSE.txt
     - assets/fonts/Meslo/LICENSE.txt
+    - assets/fonts/Meslo/Apache-2.0.txt
+    - assets/fonts/CaskaydiaCove/OFL.txt
+    - assets/licenses/NOTICE.txt
+    - assets/licenses/nerd-fonts/
   fonts:
     - family: JetBrains Mono
       fonts:
-        - asset: assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Subset-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf
     - family: Maple Mono
       fonts:
         - asset: assets/fonts/MapleMono/MapleMono-NF-CN-Subset-Regular.ttf
     - family: MesloLGM NF
       fonts:
-        - asset: assets/fonts/Meslo/MesloLGMNerdFontMono-Subset-Regular.ttf
+        - asset: assets/fonts/Meslo/MesloLGMNerdFontMono-Regular.ttf
+    - family: CaskaydiaCove NF
+      fonts:
+        - asset: assets/fonts/CaskaydiaCove/CaskaydiaCoveNerdFontMono-Regular.ttf
