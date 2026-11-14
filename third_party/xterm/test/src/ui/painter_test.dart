@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -8,6 +9,7 @@ import 'package:xterm/src/core/cell.dart';
 import 'package:xterm/src/ui/painter.dart';
 import 'package:xterm/src/ui/terminal_text_style.dart';
 import 'package:xterm/src/ui/themes.dart';
+import 'package:xterm/xterm.dart' show Terminal;
 
 // A cell that is not part of a run is drawn out of the glyph atlas: one sprite,
 // rasterised without a colour and tinted as it is drawn. So the two things
@@ -30,6 +32,61 @@ void main() {
       textScaler: TextScaler.noScaling,
     );
   });
+
+  test(
+    'Powerline triangles meet the adjoining background at both cell edges',
+    () async {
+      const ratio = 3.0;
+      final painter = TerminalPainter(
+        theme: TerminalThemes.defaultTheme,
+        textStyle: const TerminalStyle(fontSize: 13, height: 1.52),
+        textScaler: TextScaler.noScaling,
+        devicePixelRatio: ratio,
+      );
+      // A filled left cap, a colored cell, then a filled right cap. The
+      // separators carry their own foreground and background in the buffer.
+      final terminal = Terminal(maxLines: 10)
+        ..resize(3, 1)
+        ..write(
+          '\x1b[38;2;11;92;167m\x1b[48;2;245;246;248m\ue0b2'
+          '\x1b[48;2;11;92;167m '
+          '\x1b[48;2;245;246;248m\ue0b0',
+        );
+      const blue = 0x0b5ca7ff;
+      const backdrop = 0xf5f6f8ff;
+      final width = painter.cellSize.width * ratio;
+      final height = (painter.cellSize.height * ratio).round();
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder)..scale(ratio);
+      painter.paintLine(canvas, Offset.zero, terminal.buffer.lines[0]);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(
+        math.max(1, (width * 3).ceil()),
+        height,
+      );
+      final pixels = (await image.toByteData())!;
+      int pixel(int x, int y) => pixels.getUint32((y * image.width + x) * 4);
+      for (final seam in [width.round(), (width * 2).round()]) {
+        for (final x in [seam - 1, seam]) {
+          // One pixel in from the top/bottom isolates the vertical join
+          // from antialiasing along the triangle's intentionally sloped edge.
+          expect(
+            pixel(x, 2),
+            blue,
+            reason: 'top edge at column boundary $seam',
+          );
+          expect(pixel(x, height - 3), blue, reason: 'bottom edge at $seam');
+        }
+      }
+      for (final x in [(width / 2).round(), (width * 2.5).round()]) {
+        expect(pixel(x, 0), backdrop);
+        expect(pixel(x, height ~/ 2), blue);
+        expect(pixel(x, height - 1), backdrop);
+      }
+      picture.dispose();
+      image.dispose();
+    },
+  );
 
   group('atlas entries', () {
     test('the same cell twice reuses one entry', () {

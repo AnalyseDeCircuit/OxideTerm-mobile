@@ -11,3 +11,6 @@ confirmation callback. The host can also explicitly override remote cursor shape
 and blink requests so a user's saved cursor preferences remain effective; this
 is opt-in and existing callers still follow the remote program. Run the relevant
 upstream tests from this directory.
+
+Powerline separators U+E0B0–U+E0B7 are drawn against the same pixel-aligned cell
+edges as the background spans, so their joins do not depend on font ascent.

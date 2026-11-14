@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/painting.dart';
@@ -275,7 +276,12 @@ class TerminalPainter {
   @pragma('vm:prefer-inline')
   /// [length] is in cells and may be fractional: the selection highlight is
   /// drawn part way between two of them while it is catching up with a drag.
-  void paintHighlight(Canvas canvas, Offset offset, double length, Color color) {
+  void paintHighlight(
+    Canvas canvas,
+    Offset offset,
+    double length,
+    Color color,
+  ) {
     final endOffset = offset.translate(
       length * _cellSize.width,
       _cellSize.height,
@@ -367,17 +373,19 @@ class TerminalPainter {
 
   /// The rect covering cells `[start, end)` of the line at [offset].
   ///
-  /// One pixel wider than the cells it covers, as painting a cell at a time
-  /// was, so that rounding cannot leave a seam against the next span.
+  /// Both neighboring spans and Powerline separators snap to the same edges.
   @pragma('vm:prefer-inline')
   Rect _spanRect(Offset offset, int start, int end) {
-    return Rect.fromLTWH(
-      offset.dx + start * _cellSize.width,
-      offset.dy,
-      (end - start) * _cellSize.width + 1,
-      _cellSize.height,
+    return Rect.fromLTRB(
+      _snap(offset.dx + start * _cellSize.width),
+      _snap(offset.dy),
+      _snap(offset.dx + end * _cellSize.width),
+      _snap(offset.dy + _cellSize.height),
     );
   }
+
+  double _snap(double value) =>
+      (value * _devicePixelRatio).roundToDouble() / _devicePixelRatio;
 
   /// Draws each maximal run of cells that can share one [Paragraph], and every
   /// remaining cell on its own.
@@ -602,6 +610,10 @@ class TerminalPainter {
     int cells = 1,
   }) {
     if (layoutFlags & _decorationFlags == 0) {
+      if (cells == 1 && charCode >= 0xe0b0 && charCode <= 0xe0b7) {
+        _paintPowerline(canvas, offset, charCode, argb);
+        return;
+      }
       final atlas = _atlas ??= GlyphAtlas(
         cellSize: _cellSize,
         devicePixelRatio: _devicePixelRatio,
@@ -627,6 +639,42 @@ class TerminalPainter {
         );
 
     canvas.drawParagraph(paragraph, offset);
+  }
+
+  /// These separators join two cell backgrounds, not two font baselines.
+  /// Font outlines may leave a notch when their ascent differs from line height.
+  void _paintPowerline(Canvas canvas, Offset offset, int code, int argb) {
+    final bounds = _spanRect(offset, 0, 1);
+    final leftFacing = code & 2 != 0;
+    final outline = code.isOdd;
+    final paint = Paint()..color = Color(argb);
+    if (outline) {
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4 / _devicePixelRatio;
+    }
+    final inset = outline ? paint.strokeWidth / 2 : 0.0;
+    final flat = leftFacing ? bounds.right - inset : bounds.left + inset;
+    final tip = leftFacing ? bounds.left + inset : bounds.right - inset;
+    final top = bounds.top + inset;
+    final bottom = bounds.bottom - inset;
+    final path = Path()..moveTo(flat, top);
+    if (code & 4 == 0) {
+      path
+        ..lineTo(tip, bounds.center.dy)
+        ..lineTo(flat, bottom);
+    } else {
+      // Half of an ellipse: its extrema meet the two horizontal cell edges
+      // and the center of the far vertical edge.
+      final ellipse = Rect.fromCenter(
+        center: Offset(flat, bounds.center.dy),
+        width: 2 * (tip - flat).abs(),
+        height: bottom - top,
+      );
+      path.arcTo(ellipse, -math.pi / 2, leftFacing ? -math.pi : math.pi, false);
+    }
+    if (!outline) path.close();
+    canvas.drawPath(path, paint);
   }
 
   /// The colour the atlas rasterises in. Opaque, so a sprite's alpha is the
