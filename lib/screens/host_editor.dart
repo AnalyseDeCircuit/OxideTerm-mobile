@@ -52,6 +52,7 @@ class _HostEditorState extends State<HostEditor> {
   final _hostErrorAnchor = GlobalKey(), _authErrorAnchor = GlobalKey();
   bool _errorIsAuth = false;
   bool _empty = false,
+      _askPassword = false,
       _showPassword = false,
       _savePassword = false,
       _saving = false;
@@ -74,6 +75,7 @@ class _HostEditorState extends State<HostEditor> {
       _key = h.keyId;
       _jump = h.jumpHostId;
       _empty = h.useEmptyPassword;
+      _askPassword = !widget.passwordSaved && !_empty;
     }
   }
 
@@ -112,8 +114,25 @@ class _HostEditorState extends State<HostEditor> {
       groupId: _group,
       keyId: _auth == Authentication.key ? _key : null,
       jumpHostId: _jump,
-      useEmptyPassword: _auth == Authentication.password && _empty,
+      useEmptyPassword:
+          _auth == Authentication.password && !_askPassword && _empty,
     );
+    final previous = widget.host;
+    final canUseSavedPassword =
+        widget.passwordSaved &&
+        _savePassword &&
+        previous?.address == host.address &&
+        previous?.port == host.port &&
+        previous?.username == host.username;
+    if ((connect || _savePassword) &&
+        _auth == Authentication.password &&
+        !_askPassword &&
+        !_empty &&
+        _password.text.isEmpty &&
+        !canUseSavedPassword) {
+      _showError(s.passwordRequired, authentication: true);
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -122,15 +141,17 @@ class _HostEditorState extends State<HostEditor> {
       await widget.workspace.saveHost(host);
       await widget.onSaveCredentials?.call(
         host,
-        _empty
+        _auth != Authentication.password || _askPassword
+            ? null
+            : _empty
             ? ''
             : _password.text.isEmpty
             ? null
             : _password.text,
-        _auth == Authentication.password && _savePassword,
+        _auth == Authentication.password && !_askPassword && _savePassword,
       );
       if (!mounted) return;
-      final password = _password.text;
+      final password = _askPassword ? '' : _password.text;
       _password.clear();
       Navigator.pop(context);
       if (connect) widget.onConnect?.call(host, password, _savePassword);
@@ -157,6 +178,93 @@ class _HostEditorState extends State<HostEditor> {
         Scrollable.ensureVisible(anchor.currentContext!, alignment: .5);
       }
     });
+  }
+
+  Widget _passwordEntryChoice() {
+    final control = Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: p.colors['ui-inset-well'],
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final choice in [
+              (false, s.passwordInForm),
+              (true, s.passwordOnConnect),
+            ])
+              Expanded(
+                child: Semantics(
+                  selected: _askPassword == choice.$1,
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _saving
+                        ? null
+                        : () => setState(() {
+                            if (_askPassword == choice.$1) return;
+                            _askPassword = choice.$1;
+                            _password.clear();
+                            _empty = false;
+                            _savePassword = false;
+                            _error = null;
+                            FocusManager.instance.primaryFocus?.unfocus();
+                          }),
+                    child: AnimatedContainer(
+                      duration: motionDuration(context),
+                      curve: motionCurve,
+                      constraints: const BoxConstraints(minHeight: 28),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _askPassword == choice.$1
+                            ? p.colors['ui-surface-2']
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        choice.$2,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: _askPassword == choice.$1
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: _askPassword == choice.$1 ? p.ink : p.muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 330 ||
+            MediaQuery.textScalerOf(context).scale(12) > 16) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.passwordEntry, style: const TextStyle(fontSize: 14.5)),
+                const SizedBox(height: 8),
+                control,
+              ],
+            ),
+          );
+        }
+        return FieldRow(label: s.passwordEntry, child: control);
+      },
+    );
   }
 
   Widget _errorSlot({bool authentication = false}) => Padding(
@@ -524,58 +632,64 @@ class _HostEditorState extends State<HostEditor> {
                           ),
                         ),
                       if (_auth == Authentication.password) ...[
-                        FieldRow(
-                          label: s.password,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: InlineField(
-                                  controller: _password,
-                                  label: s.password,
-                                  hint: s.passwordOnConnect,
-                                  palette: p,
-                                  mono: true,
-                                  obscure: !_showPassword,
-                                  enabled: !_empty,
+                        _passwordEntryChoice(),
+                        if (!_askPassword) ...[
+                          Hairline(palette: p),
+                          FieldRow(
+                            label: s.password,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: InlineField(
+                                    controller: _password,
+                                    label: s.password,
+                                    hint: widget.passwordSaved && _savePassword
+                                        ? s.savedPasswordHint
+                                        : s.loginPassword,
+                                    palette: p,
+                                    mono: true,
+                                    obscure: !_showPassword,
+                                    enabled: !_empty,
+                                  ),
                                 ),
-                              ),
-                              SmallIconButton(
-                                icon: 'eye',
-                                label: s.showSecret,
-                                onPressed: () => setState(
-                                  () => _showPassword = !_showPassword,
+                                SmallIconButton(
+                                  icon: 'eye',
+                                  label: s.showSecret,
+                                  onPressed: () => setState(
+                                    () => _showPassword = !_showPassword,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Hairline(palette: p),
-                        SettingsRow(
-                          title: s.savePassword,
-                          trailing: CompactSwitch(
-                            value: _savePassword,
-                            label: s.savePassword,
-                            palette: p,
-                            onChanged:
-                                widget.onSaveCredentials == null || _saving
-                                ? null
-                                : (value) =>
-                                      setState(() => _savePassword = value),
+                          Hairline(palette: p),
+                          SettingsRow(
+                            title: s.savePassword,
+                            trailing: CompactSwitch(
+                              value: _savePassword,
+                              label: s.savePassword,
+                              palette: p,
+                              onChanged:
+                                  widget.onSaveCredentials == null || _saving
+                                  ? null
+                                  : (value) =>
+                                        setState(() => _savePassword = value),
+                            ),
                           ),
-                        ),
-                        Hairline(palette: p),
-                        SettingsRow(
-                          title: s.emptyPassword,
-                          trailing: CompactSwitch(
-                            value: _empty,
-                            label: s.emptyPassword,
-                            palette: p,
-                            onChanged: (v) => setState(() {
-                              _empty = v;
-                              if (v) _password.clear();
-                            }),
+                          Hairline(palette: p),
+                          SettingsRow(
+                            title: s.emptyPassword,
+                            trailing: CompactSwitch(
+                              value: _empty,
+                              label: s.emptyPassword,
+                              palette: p,
+                              onChanged: (v) => setState(() {
+                                _empty = v;
+                                if (v) _password.clear();
+                              }),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                       if (_auth == Authentication.keyboardInteractive)
                         FieldRow(

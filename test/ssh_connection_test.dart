@@ -61,6 +61,58 @@ Future<void> until(bool Function() condition, [String stage = 'state']) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final fixture = Platform.environment['SSH_TEST_FIXTURE'];
+  for (final refused in [true, false]) {
+    test(
+      'real transport distinguishes ${refused ? 'a refused port' : 'an invalid SSH handshake'} before asking for credentials',
+      () async {
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final port = server.port;
+        if (refused) {
+          await server.close();
+        } else {
+          addTearDown(server.close);
+          server.listen((socket) {
+            socket.listen((_) {}, onError: (Object _) {});
+            socket.write('SSH-1.0-test-only\r\n');
+            addTearDown(socket.destroy);
+          });
+        }
+        final known = KnownHosts();
+        await known.load();
+        addTearDown(known.dispose);
+        final manager = SshConnections(
+          knownHosts: known,
+          findHost: (_) => null,
+        );
+        addTearDown(manager.dispose);
+        final prompts = Prompts('unused-test-secret');
+        final session = manager.create(
+          HostProfile(
+            id: 'transport-failure',
+            name: 'transport-failure',
+            address: '127.0.0.1',
+            port: port,
+            username: 'test',
+            authentication: Authentication.password,
+          ),
+        );
+        await manager.connect(session.connection, prompts);
+        expect(session.connection.status, ConnectionStatus.disconnected);
+        expect(
+          session.connection.failure,
+          refused ? ConnectionFailure.refused : ConnectionFailure.handshake,
+        );
+        expect(
+          session.connection.socketErrorCode,
+          refused ? (Platform.isMacOS ? 61 : 111) : null,
+        );
+        expect(prompts.trusts, 0);
+        expect(prompts.passwords, 0);
+      },
+    );
+  }
   test(
     'real SSH: trust, authentication, PTY, independent shells, disconnect and reconnect',
     () async {

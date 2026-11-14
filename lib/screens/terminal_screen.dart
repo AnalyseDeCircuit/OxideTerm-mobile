@@ -87,7 +87,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     builder: (context, _) {
       final s = AppLocalizations.of(context);
       final connection = _active.connection;
-      final failure = switch (_active.failure ?? connection.failure) {
+      final reason = switch (_active.failure ?? connection.failure) {
         ConnectionFailure.network =>
           connection.everConnected ? s.sessionInterrupted : s.connectionFailed,
         ConnectionFailure.authentication => s.authenticationFailed,
@@ -97,8 +97,16 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ConnectionFailure.jumpHost => s.jumpUnavailable,
         ConnectionFailure.channel => s.shellFailed,
         ConnectionFailure.storage => s.secureStorageFailed,
+        ConnectionFailure.refused => s.connectionRefused,
+        ConnectionFailure.unreachable => s.hostUnreachable,
+        ConnectionFailure.networkPermission => s.networkPermissionDenied,
+        ConnectionFailure.timeout => s.connectionTimedOut,
+        ConnectionFailure.handshake => s.sshHandshakeFailed,
         null => null,
       };
+      final failure = reason != null && connection.socketErrorCode != null
+          ? s.connectionSystemError(reason, connection.socketErrorCode!)
+          : reason;
       return TerminalPage(
         session: _active.info,
         sessions: widget.connections.sessions.map((s) => s.info).toList(),

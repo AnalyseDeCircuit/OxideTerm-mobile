@@ -150,6 +150,94 @@ void main() {
   });
 
   testWidgets(
+    'password entry choice clears discarded secrets and controls the connection',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      final navigator = GlobalKey<NavigatorState>();
+      final answers = <(String?, bool)>[];
+      final connected = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme,
+          home: const Scaffold(),
+        ),
+      );
+      for (final ask in [true, false]) {
+        navigator.currentState!.push<void>(
+          MaterialPageRoute(
+            builder: (_) => HostEditor(
+              workspace: workspace,
+              palette: settings.palette,
+              onSaveCredentials: (_, secret, remember) async =>
+                  answers.add((secret, remember)),
+              onConnect: (_, secret, _) => connected.add(secret),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(editorField('Address'), '192.0.2.9');
+        await tester.ensureVisible(find.text('Password'));
+        await tester.tap(find.text('Password'));
+        await tester.pumpAndSettle();
+        expect(find.text('In form'), findsOneWidget);
+        if (!ask) {
+          await tester.tap(find.text('Connect').last);
+          await tester.pumpAndSettle();
+          expect(connected, ['']);
+          expect(
+            find.text('Enter a password or choose Ask when connecting.'),
+            findsOneWidget,
+          );
+        }
+        await tester.enterText(
+          editorField('Password'),
+          'discarded-test-secret',
+        );
+        final toggle = find.byWidgetPredicate(
+          (w) => w is CompactSwitch && w.label == 'Save password',
+        );
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await tester.tap(find.text('Ask when connecting'));
+        await tester.pumpAndSettle();
+        expect(editorField('Password'), findsNothing);
+        expect(toggle, findsNothing);
+        if (!ask) {
+          await tester.tap(find.text('In form'));
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<TextField>(editorField('Password')).controller!.text,
+            '',
+          );
+          expect(tester.widget<CompactSwitch>(toggle).value, isFalse);
+          await tester.enterText(
+            editorField('Password'),
+            'current-test-secret',
+          );
+        }
+        await tester.tap(find.text('Connect').last);
+        await tester.pumpAndSettle();
+      }
+      expect(connected, ['', 'current-test-secret']);
+      expect(answers, [(null, false), ('current-test-secret', false)]);
+    },
+  );
+
+  testWidgets(
     'retrying a credential storage failure does not duplicate the host',
     (tester) async {
       tester.view.physicalSize = const Size(391, 900);

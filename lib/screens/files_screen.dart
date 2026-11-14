@@ -193,7 +193,7 @@ class _FilesScreenState extends State<FilesScreen> {
       final task = visibleTransfer(
         widget.transfers.tasks.where((t) => t.sessionId == session.id),
       );
-      final failure = session.failure != null
+      final reason = session.failure != null
           ? fileFailureText(context, session.failure!)
           : switch (connection.failure) {
               ConnectionFailure.storage => s.secureStorageFailed,
@@ -202,12 +202,20 @@ class _FilesScreenState extends State<FilesScreen> {
               ConnectionFailure.cancelled => s.connectionCancelled,
               ConnectionFailure.unsupportedKey => s.keyRequired,
               ConnectionFailure.jumpHost => s.jumpUnavailable,
+              ConnectionFailure.refused => s.connectionRefused,
+              ConnectionFailure.unreachable => s.hostUnreachable,
+              ConnectionFailure.networkPermission => s.networkPermissionDenied,
+              ConnectionFailure.timeout => s.connectionTimedOut,
+              ConnectionFailure.handshake => s.sshHandshakeFailed,
               ConnectionFailure.network =>
                 connection.everConnected
                     ? s.sessionInterrupted
                     : s.connectionFailed,
               _ => null,
             };
+      final failure = reason != null && connection.socketErrorCode != null
+          ? s.connectionSystemError(reason, connection.socketErrorCode!)
+          : reason;
       return FilesPage(
         session: directoryInfo(
           context,

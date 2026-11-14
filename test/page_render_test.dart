@@ -190,6 +190,11 @@ void main() {
       await workspace.saveHost(host.withGroup(workspace.groups.first.id));
       await workspace.saveHost(passwordHost);
       final p = settings.palette;
+      final messages = await AppLocalizations.delegate.load(Locale(variant.$4));
+      final unreachable = messages.connectionSystemError(
+        messages.hostUnreachable,
+        65,
+      );
       final boundary = GlobalKey();
       var renderName = '';
       final errors = <String>[];
@@ -485,9 +490,16 @@ void main() {
         ),
       );
       await render(
-        'password-form',
+        'password-ask-form',
         HostEditor(workspace: workspace, palette: p, host: passwordHost),
       );
+      await tester.tap(
+        find.text(
+          AppLocalizations.of(tester.element(find.byType(HostEditor)))
+              .passwordInForm,
+        ),
+      );
+      await capture('password-form');
       await render(
         'kbi-form',
         HostEditor(workspace: workspace, palette: p, host: kbiHost),
@@ -605,6 +617,7 @@ void main() {
             ),
             session: session,
             sessions: [sftp, disconnectedSftp],
+            statusMessage: session == disconnectedSftp ? unreachable : null,
             palette: p,
             transparency: .36,
             onBack: () {},
@@ -684,6 +697,7 @@ void main() {
           TerminalPage(
             session: session,
             sessions: [terminal, disconnectedTerminal],
+            statusMessage: session == disconnectedTerminal ? unreachable : null,
             terminal: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Align(

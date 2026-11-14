@@ -14,6 +14,11 @@ import 'credentials.dart';
 
 enum ConnectionFailure {
   network,
+  refused,
+  unreachable,
+  networkPermission,
+  timeout,
+  handshake,
   authentication,
   trust,
   cancelled,
@@ -41,6 +46,7 @@ class SshConnection {
   final HostProfile host;
   ConnectionStatus status = ConnectionStatus.connecting;
   ConnectionFailure? failure;
+  int? socketErrorCode;
   bool everConnected = false;
   SSHClient? client;
   String? hostKey;
@@ -282,6 +288,7 @@ class SshConnections extends ChangeNotifier {
     final generation = ++connection._generation;
     connection.status = ConnectionStatus.connecting;
     connection.failure = null;
+    connection.socketErrorCode = null;
     _notify();
     bool current() =>
         !_disposed &&
@@ -321,10 +328,31 @@ class SshConnections extends ChangeNotifier {
       );
     } on _ConnectionRejected catch (error) {
       if (current()) _fail(connection, error.reason);
-    } on SSHAuthError {
-      if (current()) _fail(connection, ConnectionFailure.authentication);
-    } catch (_) {
-      if (current()) _fail(connection, ConnectionFailure.network);
+    } catch (error) {
+      Object cause = error;
+      if (cause is SSHAuthAbortError) cause = cause.reason ?? cause;
+      if (cause is SSHSocketError) cause = cause.error;
+      final code = cause is SocketException ? cause.osError?.errorCode : null;
+      final failure = switch (cause) {
+        SocketException() => switch ((
+          Platform.isIOS || Platform.isMacOS,
+          code,
+        )) {
+          (_, 1 || 13) => ConnectionFailure.networkPermission,
+          (true, 61) || (false, 111) => ConnectionFailure.refused,
+          (true, 51 || 65) ||
+          (false, 101 || 113) => ConnectionFailure.unreachable,
+          (true, 60) || (false, 110) => ConnectionFailure.timeout,
+          _ => ConnectionFailure.network,
+        },
+        TimeoutException() => ConnectionFailure.timeout,
+        SSHHandshakeError() ||
+        SSHInternalError() ||
+        SSHPacketError() => ConnectionFailure.handshake,
+        SSHAuthError() => ConnectionFailure.authentication,
+        _ => ConnectionFailure.network,
+      };
+      if (current()) _fail(connection, failure, socketErrorCode: code);
     } finally {
       password = null;
     }
@@ -646,6 +674,7 @@ class SshConnections extends ChangeNotifier {
     ++connection._generation;
     _release(connection);
     connection.status = ConnectionStatus.disconnected;
+    connection.socketErrorCode = null;
     _notify();
   }
 
@@ -657,12 +686,17 @@ class SshConnections extends ChangeNotifier {
     _notify();
   }
 
-  void _fail(SshConnection connection, ConnectionFailure failure) {
+  void _fail(
+    SshConnection connection,
+    ConnectionFailure failure, {
+    int? socketErrorCode,
+  }) {
     if (_disposed || !_connections.contains(connection)) return;
     ++connection._generation;
     _release(connection);
     connection.status = ConnectionStatus.disconnected;
     connection.failure = failure;
+    connection.socketErrorCode = socketErrorCode;
     _notify();
   }
 
