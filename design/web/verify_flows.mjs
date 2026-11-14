@@ -86,9 +86,11 @@ const ctx = vm.createContext({
 // Expose state only inside this VM; the browser app has no test-only interface.
 const wrapped = `${appJs}
 ;globalThis.__test = {
-  getState: () => ({ hosts, knownHosts, sshKeys, connections, sessions, sftpSessions, devices, hostGroups }),
+  getState: () => ({ hosts, knownHosts, sshKeys, connections, sessions, sftpSessions, devices, hostGroups, tunnelRules, tunnelInstances }),
   closeTerminalSession,
   markConnectionDisconnected,
+  createLiveConnection,
+  settleStartingTunnel,
   makeFormFromHost,
   makeDefaultForm,
   resetAll
@@ -140,7 +142,7 @@ test('renaming retains matching saved password',()=>{
 });
 for(const save of [false,true]){
   test('wrong password fails with save='+save,()=>{
-    click({editHost:'4'});input('password','wrong');if(save)action('toggle-save-password');
+    click({editHost:'4'});click({action:'set-password-entry',ask:'false'});input('password','wrong');if(save)action('toggle-save-password');
     action('save-and-connect');click({tofuChoice:'once'});
     assert(device().sheet?.type==='pwprompt' && device().sheet.error.includes('不正确'),'wrong password must fail authentication');
     assert(!state().hosts.find(h=>h.id===4).hasSavedPassword,'failed password must not be marked saved');
@@ -152,7 +154,7 @@ for(const save of [false,true]){
   });
 }
 test('cancel trust clears temporary form password',()=>{
-  click({editHost:'4'});input('password','example-valid');action('save-and-connect');action('close-overlay');
+  click({editHost:'4'});click({action:'set-password-entry',ask:'false'});input('password','example-valid');action('save-and-connect');action('close-overlay');
   assert(device().pendingConnect===null && device().sheet===null,'cancel must end pending connection');
   assert(device().form.password==='','cancel must not leave the temporary password in form');
   assert(!state().connections.some(c=>c.hostId===4),'cancel must not connect');
@@ -208,5 +210,74 @@ test('terminal and SFTP close independently',()=>{
   assert(state().sftpSessions.find(s=>s.sftpId==='sftp-1').transfer.pct===68,'transfer remains unchanged');
   click({execDisconnectConn:'conn-1'});
   assert(!state().connections.some(c=>c.connId==='conn-1')&&!state().sftpSessions.some(s=>s.connId==='conn-1'),'whole disconnect removes consumers');
+});
+test('tunnel form validation, save vs start, and copy format',()=>{
+  click({openHostTunnels:'1'});
+  assert(device().route==='tunnels','opens tunnels route');
+  action('new-tunnel-rule');
+  assert(device().route==='tunnel-form','opens tunnel form');
+  const tunInput=(f,v)=>event('input',{tunnelField:f},v,'[data-tunnel-field]');
+  tunInput('bindPort','70000');
+  action('save-tunnel-only');
+  assert(device().route==='tunnel-form' && device().tunnelForm.bindPortInvalid,'invalid port stays on form');
+  tunInput('bindHost','0.0.0.0');
+  tunInput('bindPort','8888');
+  action('save-tunnel-only');
+  assert(device().tunnelForm.bindHostInvalid,'non-loopback requires explicit allowLan');
+  click({tunnelType:'dynamic'});
+  assert(device().tunnelForm.bindHost==='127.0.0.1','dynamic forces loopback');
+  tunInput('bindPort','1081');
+  action('save-tunnel-only');
+  assert(device().route==='tunnels','valid dynamic rule saves');
+  const saved=state().tunnelRules.find(r=>r.bindPort===1081);
+  assert(saved && !state().tunnelInstances.some(ti=>ti.ruleId===saved.id),'save-only must not auto-start');
+});
+test('tunnel multi-connection pick, starting/running/failed/warning states',()=>{
+  const extraConn=t.createLiveConnection(state().hosts.find(h=>h.id===1));
+  click({openHostTunnels:'1'});
+  click({startTunnel:'tun-2'});
+  assert(device().sheet?.type==='tunnelpickconn','multi-conn host must ask user to pick connection');
+  click({pickTunnelConn:extraConn.connId,pickTunnelRule:'tun-2'});
+  const inst=state().tunnelInstances.find(ti=>ti.ruleId==='tun-2');
+  assert(inst && inst.connId===extraConn.connId && inst.state==='starting','selected conn starts tunnel');
+  t.settleStartingTunnel(inst.instId,state().tunnelRules.find(r=>r.id==='tun-2'));
+  assert(inst.state==='running','settles into running');
+  const tunInput=(f,v)=>event('input',{tunnelField:f},v,'[data-tunnel-field]');
+  action('new-tunnel-rule');
+  tunInput('bindPort','80');
+  tunInput('targetPort','3000');
+  action('save-tunnel-start');
+  const failInst=state().tunnelInstances.find(ti=>ti.ruleId===state().tunnelRules[0].id);
+  t.settleStartingTunnel(failInst.instId,state().tunnelRules[0]);
+  assert(failInst.state==='failed' && failInst.error.includes('占用'),'port 80 triggers occupied failure');
+  action('new-tunnel-rule');
+  tunInput('bindPort','5433');
+  tunInput('targetPort','5432');
+  action('save-tunnel-start');
+  const warnInst=state().tunnelInstances.find(ti=>ti.ruleId===state().tunnelRules[0].id);
+  t.settleStartingTunnel(warnInst.instId,state().tunnelRules[0]);
+  assert(warnInst.state==='running' && warnInst.warning.includes('不可达'),'listening warns when target unreachable');
+});
+test('tunnel connection ownership, disconnect, manual restart, and delete confirm',()=>{
+  t.closeTerminalSession(101);
+  click({closeSftp:'sftp-1'});
+  assert(state().connections.some(c=>c.connId==='conn-1'),'running tunnel retains conn-1 after terminal and SFTP close');
+  t.markConnectionDisconnected('conn-1');
+  const t1=state().tunnelInstances.find(ti=>ti.instId==='tinst-1');
+  assert(t1.state==='disconnected','SSH disconnect stops running tunnel');
+  click({openConnTunnels:'conn-1',openHostTunnels:'1'});
+  click({startTunnel:'tun-1'});
+  assert(state().connections.find(c=>c.connId==='conn-1').state==='disconnected','Start must not reconnect SSH');
+  click({reconnectConn:'conn-1'});
+  assert(state().connections.find(c=>c.connId==='conn-1').state==='connected','conn-1 reconnects');
+  assert(t1.state==='disconnected','reconnect must NOT auto-resume tunnel');
+  click({openConnTunnels:'conn-1',openHostTunnels:'1'});
+  click({startTunnel:'tun-1'});
+  t.settleStartingTunnel(t1.instId,state().tunnelRules.find(r=>r.id==='tun-1'));
+  assert(t1.state==='running','manual restart succeeds');
+  click({deleteTunnel:'tun-1'});
+  assert(device().sheet?.type==='tunneldelete','deleting running tunnel requires confirmation');
+  click({confirmDeleteTunnel:'tun-1'});
+  assert(!state().tunnelRules.some(r=>r.id==='tun-1') && !state().tunnelInstances.some(ti=>ti.ruleId==='tun-1'),'confirmed delete stops and removes rule');
 });
 if(failures)process.exitCode=1;
