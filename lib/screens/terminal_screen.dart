@@ -1,10 +1,14 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/components.dart';
+import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../ssh/connections.dart';
+import '../terminal/terminal_file_channel.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import 'terminal_page.dart';
@@ -53,6 +57,106 @@ class _TerminalScreenState extends State<TerminalScreen> {
     widget.settings,
   );
 
+  TerminalFileTransfer? _picking;
+
+  Future<void> _chooseUploads(TerminalFileTransfer transfer) async {
+    if (identical(_picking, transfer)) return;
+    setState(() => _picking = transfer);
+    try {
+      final files = await openFiles();
+      if (files.isEmpty) {
+        transfer.cancel();
+      } else {
+        transfer.accept(files);
+      }
+    } catch (_) {
+      transfer.cancel();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).localStorageFailed),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = null);
+    }
+  }
+
+  Widget? _fileTransfer(BuildContext context, TerminalSession session) {
+    final transfer = session.fileTransfer;
+    if (transfer == null) return null;
+    final s = AppLocalizations.of(context);
+    final p = widget.settings.palette;
+    final state = transfer.state;
+    final action = transfer.upload ? s.upload : s.downloadLocal;
+    final text = switch (state) {
+      TerminalFileState.waiting => action,
+      TerminalFileState.running => transfer.name ?? action,
+      TerminalFileState.complete => s.transferComplete,
+      TerminalFileState.cancelled => s.terminalTransferCancelled,
+      TerminalFileState.failed => s.transferInterrupted,
+      TerminalFileState.unsupported => s.fileUnsupported,
+      TerminalFileState.storageUnavailable => s.localStorageFailed,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: GlassSurface(
+        palette: p,
+        transparency: widget.settings.transparency,
+        elevated: true,
+        radius: 18,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 8, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (state == TerminalFileState.waiting)
+                    Flexible(
+                      child: TextAction(
+                        transfer.upload ? s.chooseFiles : s.download,
+                        palette: p,
+                        onPressed: _picking != null
+                            ? null
+                            : transfer.upload
+                            ? () => _chooseUploads(transfer)
+                            : transfer.accept,
+                      ),
+                    ),
+                  TextAction(
+                    transfer.active ? s.cancel : s.close,
+                    palette: p,
+                    onPressed: transfer.active
+                        ? transfer.cancel
+                        : () {
+                            setState(session.dismissFileTransfer);
+                          },
+                  ),
+                ],
+              ),
+              if (state == TerminalFileState.running)
+                LinearProgressIndicator(
+                  value: transfer.total > 0
+                      ? (transfer.bytes / transfer.total).clamp(0.0, 1.0)
+                      : null,
+                  minHeight: 2,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([widget.connections, widget.settings]),
@@ -83,6 +187,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
         session: _active.info,
         sessions: widget.connections.sessions.map((s) => s.info).toList(),
         liveTerminal: _active.terminal,
+        transferActive: _active.fileTransfer?.active == true,
+        transferBar: _fileTransfer(context, _active),
         fontSize: widget.settings.fontSize,
         cursorType: widget.settings.cursorType,
         cursorBlink: widget.settings.cursorBlink,

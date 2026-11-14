@@ -1,4 +1,8 @@
 {
+  "chooseFiles": "Choose files",
+  "terminalTransferCancelled": "Transfer cancelled",
+  "@chooseFiles": {"description": "Open the system picker for one or more files"},
+  "@terminalTransferCancelled": {"description": "Terminal file transfer stopped by the user"},
   "selectTerminalText": "Select terminal text",
   "@selectTerminalText": {"description": "Select terminal text"},
   "terminalCopyFailed": "Couldn’t copy to the clipboard.",

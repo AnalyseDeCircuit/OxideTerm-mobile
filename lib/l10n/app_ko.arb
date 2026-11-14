@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "파일 선택",
+  "terminalTransferCancelled": "전송이 취소됨",
   "selectTerminalText": "터미널 텍스트 선택",
   "terminalCopyFailed": "클립보드에 복사할 수 없습니다.",
   "selectionLeft": "선택 범위를 왼쪽으로 조정",

@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "Chọn tệp",
+  "terminalTransferCancelled": "Đã hủy truyền tệp",
   "selectTerminalText": "Chọn văn bản trong terminal",
   "terminalCopyFailed": "Không thể sao chép vào bảng nhớ tạm.",
   "selectionLeft": "Mở rộng vùng chọn sang trái",

@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "选择文件",
+  "terminalTransferCancelled": "传输已取消",
   "selectTerminalText": "选取终端文字",
   "terminalCopyFailed": "无法复制到剪贴板。",
   "selectionLeft": "向左调整选区",

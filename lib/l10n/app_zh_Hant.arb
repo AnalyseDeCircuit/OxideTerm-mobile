@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "選擇檔案",
+  "terminalTransferCancelled": "傳輸已取消",
   "selectTerminalText": "選取終端機文字",
   "terminalCopyFailed": "無法複製到剪貼簿。",
   "selectionLeft": "向左調整選取範圍",

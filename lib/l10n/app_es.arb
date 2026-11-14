@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "Elegir archivos",
+  "terminalTransferCancelled": "Transferencia cancelada",
   "selectTerminalText": "Seleccionar texto del terminal",
   "terminalCopyFailed": "No se pudo copiar al portapapeles.",
   "selectionLeft": "Ampliar selección a la izquierda",

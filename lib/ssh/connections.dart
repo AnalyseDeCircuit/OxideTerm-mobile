@@ -6,7 +6,9 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../files/local_files.dart';
 import '../terminal/mobile_terminal.dart';
+import '../terminal/terminal_file_channel.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import '../workspace/tunnel_rule.dart';
@@ -99,7 +101,17 @@ class TerminalSession {
   final SshConnection connection;
   final terminal = MobileTerminal();
   SSHSession? _channel;
-  final List<StreamSubscription<String>> _output = [];
+  TerminalFileChannel? _fileChannel;
+  StreamSubscription<String>? _stderr;
+  TerminalFileTransfer? _interruptedTransfer;
+  TerminalFileTransfer? get fileTransfer =>
+      _fileChannel?.transfer ?? _interruptedTransfer;
+
+  void dismissFileTransfer() {
+    _interruptedTransfer = null;
+    _fileChannel?.dismiss();
+  }
+
   bool exited = false;
   int? exitCode;
   bool opening = false;
@@ -146,8 +158,10 @@ class SshConnections extends ChangeNotifier {
     required this.findHost,
     this.credentials,
     this.unlockKey,
+    this.localFiles,
   });
   final Credentials? credentials;
+  final LocalFiles? Function()? localFiles;
   final Future<(String, bool)?> Function(PrivateKeyInfo, bool)? unlockKey;
   final KnownHosts knownHosts;
   final HostProfile? Function(String id) findHost;
@@ -847,6 +861,7 @@ class SshConnections extends ChangeNotifier {
     session.exitCode = null;
     final generation = connection._generation;
     _closeChannel(session);
+    session._interruptedTransfer = null;
     _notify();
     bool current() =>
         !_disposed &&
@@ -878,9 +893,24 @@ class SshConnections extends ChangeNotifier {
         return;
       }
       session._channel = channel;
+      final files = TerminalFileChannel(
+        stdout: channel.stdout,
+        send: channel.write,
+        terminal: (text) {
+          if (current() && session._channel == channel) {
+            session.terminal.write(text);
+          }
+        },
+        localFiles: () => localFiles?.call(),
+        source: connection.host.name,
+        changed: () {
+          if (current() && session._channel == channel) _notify();
+        },
+      );
+      session._fileChannel = files;
       session.terminal.inputEnabled = true;
       session.terminal.onOutput = (data) {
-        if (current() && session.terminal.inputEnabled) {
+        if (current() && session.terminal.inputEnabled && !files.busy) {
           try {
             channel.write(Uint8List.fromList(utf8.encode(data)));
           } catch (_) {
@@ -896,21 +926,28 @@ class SshConnections extends ChangeNotifier {
           _fail(connection, ConnectionFailure.network);
         }
       };
-      for (final stream in [channel.stdout, channel.stderr]) {
-        session._output.add(
-          stream
-              .cast<List<int>>()
-              .transform(const Utf8Decoder(allowMalformed: true))
-              .listen(
-                (text) {
-                  if (current()) session.terminal.write(text);
-                },
-                onError: (Object _) {
-                  if (current()) _fail(connection, ConnectionFailure.network);
-                },
-              ),
-        );
-      }
+      unawaited(
+        files.run().catchError((Object _) {
+          if (current() && session._channel == channel) {
+            _fail(connection, ConnectionFailure.network);
+          }
+        }),
+      );
+      session._stderr = channel.stderr
+          .cast<List<int>>()
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .listen(
+            (text) {
+              if (current() && session._channel == channel) {
+                session.terminal.write(text);
+              }
+            },
+            onError: (Object _) {
+              if (current() && session._channel == channel) {
+                _fail(connection, ConnectionFailure.network);
+              }
+            },
+          );
       unawaited(
         channel.done.then(
           (_) {
@@ -998,11 +1035,14 @@ class SshConnections extends ChangeNotifier {
     session.terminal.onResize = null;
     final channel = session._channel;
     session._channel = null;
+    final files = session._fileChannel;
+    session._fileChannel = null;
+    files?.close();
+    session._interruptedTransfer =
+        files?.transfer ?? session._interruptedTransfer;
     channel?.close();
-    for (final subscription in session._output) {
-      unawaited(subscription.cancel());
-    }
-    session._output.clear();
+    unawaited(session._stderr?.cancel());
+    session._stderr = null;
   }
 
   void _release(SshConnection connection) {

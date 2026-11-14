@@ -66,12 +66,18 @@ Future<void> confirmDisconnect(
         .where((s) => s.connection == connection)
         .map((s) => s.path)
         .toList(),
-    transfers:
-        transfers?.tasks
-            .where((t) => t.connection == connection && t.active)
-            .map((t) => t.name)
-            .toList() ??
-        const [],
+    transfers: [
+      ...?transfers?.tasks
+          .where((t) => t.connection == connection && t.active)
+          .map((t) => t.name),
+      for (final session in connections.sessions)
+        if (session.connection == connection)
+          if (session.fileTransfer case final transfer? when transfer.active)
+            transfer.name ??
+                (transfer.upload
+                    ? AppLocalizations.of(ctx).upload
+                    : AppLocalizations.of(ctx).download),
+    ],
     tunnels: connection.tunnels
         .where((instance) => instance.active)
         .map((instance) => instance.rule.label)

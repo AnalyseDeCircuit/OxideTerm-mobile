@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "ファイルを選択",
+  "terminalTransferCancelled": "転送をキャンセルしました",
   "selectTerminalText": "端末のテキストを選択",
   "terminalCopyFailed": "クリップボードにコピーできませんでした。",
   "selectionLeft": "選択範囲を左に広げる",

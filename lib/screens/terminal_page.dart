@@ -18,6 +18,8 @@ class TerminalPage extends StatefulWidget {
     required this.sessions,
     this.terminal,
     this.liveTerminal,
+    this.transferActive = false,
+    this.transferBar,
     this.fontSize = 13,
     this.cursorType = TerminalCursorType.block,
     this.cursorBlink = false,
@@ -43,6 +45,8 @@ class TerminalPage extends StatefulWidget {
   final List<TerminalSessionInfo> sessions;
   final Widget? terminal;
   final MobileTerminal? liveTerminal;
+  final bool transferActive;
+  final Widget? transferBar;
   final double fontSize;
   final TerminalCursorType cursorType;
   final bool cursorBlink;
@@ -81,6 +85,7 @@ class _TerminalPageState extends State<TerminalPage> {
   AppPalette get p => widget.palette;
   AppLocalizations get s => AppLocalizations.of(context);
   bool get _canInput =>
+      !widget.transferActive &&
       widget.session.status == ConnectionStatus.connected &&
       !widget.session.exited;
 
@@ -140,6 +145,9 @@ class _TerminalPageState extends State<TerminalPage> {
       oldWidget.liveTerminal?.clearModifiers();
       widget.liveTerminal?.clearModifiers();
       _focus.unfocus();
+    }
+    if (!oldWidget.transferActive && widget.transferActive) {
+      _viewKey.currentState?.hideSelectionToolbar();
     }
   }
 
@@ -643,6 +651,7 @@ class _TerminalPageState extends State<TerminalPage> {
                       ? widget.terminal ?? const SizedBox.expand()
                       : _liveView(),
                 ),
+                ?widget.transferBar,
                 if (_paste != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),

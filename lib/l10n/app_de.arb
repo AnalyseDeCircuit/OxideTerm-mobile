@@ -1,4 +1,6 @@
 {
+  "chooseFiles": "Dateien auswählen",
+  "terminalTransferCancelled": "Übertragung abgebrochen",
   "selectTerminalText": "Terminaltext auswählen",
   "terminalCopyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
   "selectionLeft": "Auswahl nach links erweitern",
