@@ -12,6 +12,7 @@ import '../terminal/terminal_file_channel.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import 'terminal_page.dart';
+import 'jump_path_page.dart' show jumpConnectionFailure;
 import '../files/sftp_transfers.dart';
 import 'file_actions.dart';
 
@@ -171,6 +172,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ConnectionFailure.cancelled => s.connectionCancelled,
         ConnectionFailure.unsupportedKey => s.keyRequired,
         ConnectionFailure.jumpHost => s.jumpUnavailable,
+        ConnectionFailure.forwardingDenied => s.jumpForwardingDenied,
         ConnectionFailure.channel => s.shellFailed,
         ConnectionFailure.storage => s.secureStorageFailed,
         ConnectionFailure.refused => s.connectionRefused,
@@ -180,9 +182,12 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ConnectionFailure.handshake => s.sshHandshakeFailed,
         null => null,
       };
-      final failure = reason != null && connection.socketErrorCode != null
+      final detail = reason != null && connection.socketErrorCode != null
           ? s.connectionSystemError(reason, connection.socketErrorCode!)
           : reason;
+      final failure = detail == null
+          ? null
+          : jumpConnectionFailure(s, connection, detail);
       return TerminalPage(
         session: _active.info,
         sessions: widget.connections.sessions.map((s) => s.info).toList(),

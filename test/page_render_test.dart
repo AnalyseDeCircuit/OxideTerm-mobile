@@ -19,6 +19,7 @@ import 'package:oxideterm_mobile/screens/file_sheets.dart';
 import 'package:oxideterm_mobile/screens/files_page.dart';
 import 'package:oxideterm_mobile/screens/groups_page.dart';
 import 'package:oxideterm_mobile/screens/host_editor.dart';
+import 'package:oxideterm_mobile/screens/jump_path_page.dart';
 import 'package:oxideterm_mobile/screens/host_menu.dart';
 import 'package:oxideterm_mobile/screens/key_sheets.dart';
 import 'package:oxideterm_mobile/screens/resource_lists.dart';
@@ -592,6 +593,52 @@ void main() {
           keys: [privateKey],
         ),
       );
+      await render(
+        'jump-path',
+        HostEditor(
+          workspace: workspace,
+          palette: p,
+          host: const HostProfile(
+            id: 'route-render',
+            name: 'Target',
+            address: '192.0.2.55',
+            port: 22,
+            username: 'ops',
+            authentication: Authentication.password,
+            proxyChain: [
+              JumpHop(
+                id: 'route-render-hop',
+                name: 'international-edge-gateway-prod-northeast-datacenter-bastion-07',
+                address: '2001:db8:85a3:0:0:8a2e:370:7334',
+                port: 2299,
+                username: 'ops',
+                authentication: Authentication.keyboardInteractive,
+              ),
+            ],
+          ),
+        ),
+      );
+      final routeEditor = tester.element(find.byType(HostEditor));
+      final routeStrings = AppLocalizations.of(routeEditor);
+      await tester.scrollUntilVisible(
+        find.text(routeStrings.connectionPath),
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(HostEditor),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.text(routeStrings.connectionPath));
+      await capture('jump-path-open');
+      expect(find.byType(JumpPathPage), findsOneWidget);
+      await tester.tap(find.byTooltip(routeStrings.manageJumpHop(1)));
+      await capture('jump-path-menu');
+      Navigator.of(tester.element(find.byType(SheetFrame))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(routeStrings.done));
+      await tester.pumpAndSettle();
       await render(
         'password-ask-form',
         HostEditor(workspace: workspace, palette: p, host: passwordHost),

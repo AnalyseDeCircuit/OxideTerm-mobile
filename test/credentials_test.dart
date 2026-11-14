@@ -118,7 +118,7 @@ void main() {
         knownHosts: known,
         findHost: (_) => null,
         credentials: vault,
-        unlockKey: (key, failed) async {
+        unlockKey: (key, failed, _, _) async {
           calls++;
           if (gate != null) return gate.future;
           if (cancel) return null;

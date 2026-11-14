@@ -16,6 +16,7 @@ class Prompts implements ConnectionPrompts {
   final String secret;
   TrustDecision? decision = TrustDecision.save;
   int trusts = 0, passwords = 0;
+  final List<String> authenticatedHosts = [];
   KnownHostInfo? previous;
   final List<bool> challengeEcho = [];
   Completer<String?>? passwordGate;
@@ -23,16 +24,22 @@ class Prompts implements ConnectionPrompts {
   @override
   Future<TrustDecision?> trust(
     KnownHostInfo current,
-    KnownHostInfo? previous,
-  ) async {
+    KnownHostInfo? previous, {
+    JumpStep? step,
+  }) async {
     trusts++;
     this.previous = previous;
     return decision;
   }
 
   @override
-  Future<(String, bool)?> password(HostProfile host) async {
+  Future<(String, bool)?> password(
+    HostProfile host, {
+    bool canRemember = true,
+    JumpStep? step,
+  }) async {
     passwords++;
+    authenticatedHosts.add(host.name);
     final answer = passwordGate == null ? secret : await passwordGate!.future;
     return answer == null ? null : (answer, rememberPassword);
   }
@@ -41,8 +48,10 @@ class Prompts implements ConnectionPrompts {
   Future<List<String>?> challenge(
     HostProfile host,
     SSHUserInfoRequest request,
-    int round,
-  ) async {
+    int round, {
+    JumpStep? step,
+  }) async {
+    if (round == 1) authenticatedHosts.add(host.name);
     challengeEcho.add(request.prompts.single.echo);
     return [round == 1 ? secret : 'yes'];
   }
@@ -113,6 +122,94 @@ void main() {
       },
     );
   }
+  test(
+    'real SSH traverses snapshots in order, opens the target SFTP on that transport, and blocks a failed hop',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final data = jsonDecode(File(fixture!).readAsStringSync()) as Map;
+      final port = data['port'] as int;
+      final prompts = Prompts(data['password'] as String);
+      final known = KnownHosts();
+      await known.load();
+      addTearDown(known.dispose);
+      final manager = SshConnections(knownHosts: known, findHost: (_) => null);
+      addTearDown(manager.dispose);
+      final first = JumpHop(
+        id: 'first-snapshot',
+        sourceHostId: 'removed-source',
+        name: 'first',
+        address: '127.0.0.1',
+        port: port,
+        username: 'integration',
+        authentication: Authentication.password,
+      );
+      JumpHop second(String address) => JumpHop(
+        id: 'second-snapshot',
+        name: 'second',
+        address: address,
+        port: port,
+        username: 'keyboard',
+        authentication: Authentication.keyboardInteractive,
+      );
+      HostProfile target(List<JumpHop> path) => HostProfile(
+        id: 'target',
+        name: 'target',
+        address: '127.0.0.1',
+        port: port,
+        username: 'integration',
+        authentication: Authentication.password,
+        proxyChain: path,
+      );
+      final host = target([first, second('127.0.0.1')]);
+      final saved = HostProfile.fromJson(jsonDecode(jsonEncode(host.toJson())));
+      expect(saved.proxyChain.map((hop) => (hop.id, hop.sourceHostId)), [
+        ('first-snapshot', 'removed-source'),
+        ('second-snapshot', null),
+      ]);
+      expect(
+        await manager.testPath(saved, prompts, active: () => true),
+        isNull,
+      );
+      expect(manager.connections, isEmpty);
+      expect(prompts.authenticatedHosts, ['first', 'second', 'target']);
+      prompts.authenticatedHosts.clear();
+      final shell = manager.create(saved);
+      await manager.connect(shell.connection, prompts);
+      expect(shell.connection.status, ConnectionStatus.connected);
+      expect(prompts.authenticatedHosts, ['first', 'second', 'target']);
+      final files = manager.createSftp(saved, reuse: shell.connection);
+      await until(() => files.entries.any((e) => e.filename == 'hello.txt'));
+      manager.closeSession(shell);
+      expect(files.connection.status, ConnectionStatus.connected);
+      manager.closeSftp(files);
+      prompts.authenticatedHosts.clear();
+      // The loopback fixture denies forwarding to any address but 127.0.0.1.
+      final blocked = manager.create(target([first, second('192.0.2.10')]));
+      await manager.connect(blocked.connection, prompts);
+      expect(blocked.connection.failure, ConnectionFailure.forwardingDenied);
+      expect(blocked.connection.failedPathIndex, 1);
+      expect(prompts.authenticatedHosts, ['first']);
+      prompts.authenticatedHosts.clear();
+      final legacy = manager.create(
+        const HostProfile(
+          id: 'legacy',
+          name: 'legacy',
+          address: '127.0.0.1',
+          port: 22,
+          username: 'integration',
+          authentication: Authentication.password,
+          jumpHostId: 'removed-source',
+        ),
+      );
+      await manager.connect(legacy.connection, prompts);
+      expect(legacy.connection.failure, ConnectionFailure.jumpHost);
+      expect(prompts.authenticatedHosts, isEmpty);
+    },
+    skip: fixture == null
+        ? 'Set SSH_TEST_FIXTURE to the loopback server metadata path.'
+        : false,
+  );
   test(
     'real SSH: trust, authentication, PTY, independent shells, disconnect and reconnect',
     () async {

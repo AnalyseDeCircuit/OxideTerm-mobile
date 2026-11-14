@@ -41,7 +41,7 @@ void main() {
           knownHosts: known,
           credentials: vault,
           findHost: (_) => null,
-          unlockKey: (_, failed) async {
+          unlockKey: (_, failed, _, _) async {
             unlocks++;
             if (cancelled) return null;
             return (failed ? password : 'incorrect-test-passphrase', failed);

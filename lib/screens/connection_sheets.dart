@@ -140,9 +140,11 @@ class HostTrustSheet extends StatelessWidget {
     required this.transparency,
     required this.onChoose,
     this.previous,
+    this.pathStep,
   });
   final KnownHostInfo current;
   final KnownHostInfo? previous;
+  final String? pathStep;
   final AppPalette palette;
   final double transparency;
   final ValueChanged<HostTrustChoice?> onChoose;
@@ -161,6 +163,7 @@ class HostTrustSheet extends StatelessWidget {
           badge: changed ? s.connectionBlocked : current.algorithm,
           danger: changed,
         ),
+        if (pathStep case final label?) sheetNote(label, p),
         sheetNote(
           changed
               ? s.changedTrustNote(current.endpoint)
@@ -266,13 +269,14 @@ class CredentialSheet extends StatefulWidget {
     this.canRemember = true,
     this.algorithm,
     this.error,
+    this.pathStep,
   });
   final String target;
   final AppPalette palette;
   final double transparency;
   final bool keyPassphrase;
   final bool canRemember;
-  final String? algorithm, error;
+  final String? algorithm, error, pathStep;
   final ValueChanged<CredentialAnswer> onSubmit;
   @override
   State<CredentialSheet> createState() => _CredentialSheetState();
@@ -308,7 +312,10 @@ class _CredentialSheetState extends State<CredentialSheet> {
           badge: widget.algorithm,
         ),
         sheetNote(
-          widget.keyPassphrase ? s.unlockNote(widget.target) : widget.target,
+          [
+            ?widget.pathStep,
+            widget.keyPassphrase ? s.unlockNote(widget.target) : widget.target,
+          ].join(' · '),
           p,
         ),
         InsetGroup(
@@ -436,6 +443,7 @@ class KeyboardChallengeSheet extends StatefulWidget {
     required this.transparency,
     required this.onSubmit,
     this.error,
+    this.pathStep,
   });
   final String title, instructions;
   final List<ChallengePrompt> prompts;
@@ -443,7 +451,7 @@ class KeyboardChallengeSheet extends StatefulWidget {
   final AppPalette palette;
   final double transparency;
   final ValueChanged<List<String>> onSubmit;
-  final String? error;
+  final String? error, pathStep;
   @override
   State<KeyboardChallengeSheet> createState() => _KeyboardChallengeSheetState();
 }
@@ -491,6 +499,7 @@ class _KeyboardChallengeSheetState extends State<KeyboardChallengeSheet> {
       transparency: widget.transparency,
       children: [
         sheetTitle(widget.title, p, badge: s.roundLabel(widget.round)),
+        if (widget.pathStep case final label?) sheetNote(label, p),
         sheetNote(widget.instructions, p),
         Column(
           children: [

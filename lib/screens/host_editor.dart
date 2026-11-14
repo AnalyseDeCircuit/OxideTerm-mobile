@@ -7,10 +7,12 @@ import '../design/page_parts.dart';
 import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/settings_controls.dart';
+import '../ssh/credentials.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import '../workspace/workspace.dart';
 import 'groups_page.dart';
+import 'jump_path_page.dart';
 
 class HostEditor extends StatefulWidget {
   const HostEditor({
@@ -24,6 +26,13 @@ class HostEditor extends StatefulWidget {
     this.groupDock,
     this.onSaveCredentials,
     this.passwordSaved = false,
+    this.readPassword,
+    this.onSaveHopPasswords,
+    this.onTestPath,
+    this.onConnectWithPath,
+    this.hop,
+    this.transparency = .67,
+    this.credentials,
   });
   final Workspace workspace;
   final AppPalette palette;
@@ -33,6 +42,19 @@ class HostEditor extends StatefulWidget {
   final Widget? groupDock;
   final bool passwordSaved;
   final Future<void> Function(HostProfile, String?, bool)? onSaveCredentials;
+  final Future<bool> Function(HostProfile)? readPassword;
+  final Future<void> Function(
+    List<JumpHop>,
+    List<JumpHop>,
+    Map<String, HopPassword>,
+  )?
+  onSaveHopPasswords;
+  final TestJumpPath? onTestPath;
+  final void Function(HostProfile, String?, Map<String, String>)?
+  onConnectWithPath;
+  final EditJumpHop? hop;
+  final double transparency;
+  final Credentials? credentials;
   final void Function(HostProfile host, String password, bool savePassword)?
   onConnect;
   @override
@@ -49,6 +71,8 @@ class _HostEditorState extends State<HostEditor> {
   final _newGroup = TextEditingController();
   Authentication _auth = Authentication.key;
   String? _group, _key, _jump, _error;
+  List<JumpHop> _hops = const [];
+  final Map<String, HopPassword> _hopPasswords = {};
   final _hostErrorAnchor = GlobalKey(), _authErrorAnchor = GlobalKey();
   bool _errorIsAuth = false;
   bool _empty = false,
@@ -60,6 +84,7 @@ class _HostEditorState extends State<HostEditor> {
   String? _groupError;
   AppLocalizations get s => AppLocalizations.of(context);
   AppPalette get p => widget.palette;
+  List<PrivateKeyInfo> get _keys => widget.credentials?.keys ?? widget.keys;
   @override
   void initState() {
     super.initState();
@@ -74,13 +99,22 @@ class _HostEditorState extends State<HostEditor> {
       _group = h.groupId;
       _key = h.keyId;
       _jump = h.jumpHostId;
+      _hops = h.proxyChain;
       _empty = h.useEmptyPassword;
       _askPassword = !widget.passwordSaved && !_empty;
+    }
+    if (widget.hop case final hop?) {
+      if (hop.password case final password?) {
+        _password.text = password.secret ?? '';
+        _savePassword = password.remember;
+        _askPassword = password.ask;
+      }
     }
   }
 
   @override
   void dispose() {
+    _hopPasswords.clear();
     for (final c in [_name, _address, _port, _user, _password, _newGroup]) {
       c.clear();
       c.dispose();
@@ -88,9 +122,31 @@ class _HostEditorState extends State<HostEditor> {
     super.dispose();
   }
 
+  HostProfile _draft() {
+    final rawAddress = _address.text.trim();
+    final address = rawAddress.startsWith('[') && rawAddress.endsWith(']')
+        ? rawAddress.substring(1, rawAddress.length - 1)
+        : rawAddress;
+    return HostProfile(
+      id: _hostId,
+      name: _name.text.trim().isEmpty ? address : _name.text.trim(),
+      address: address,
+      port: int.tryParse(_port.text) ?? 0,
+      username: _user.text.trim().isEmpty ? 'root' : _user.text.trim(),
+      authentication: _auth,
+      groupId: _group,
+      keyId: _auth == Authentication.key ? _key : null,
+      jumpHostId: _jump,
+      proxyChain: _hops,
+      useEmptyPassword:
+          _auth == Authentication.password && !_askPassword && _empty,
+    );
+  }
+
   Future<void> _save({bool connect = false}) async {
+    final host = _draft();
     final port = int.tryParse(_port.text);
-    if (_address.text.trim().isEmpty) {
+    if (host.address.isEmpty) {
       _showError(s.addressRequired);
       return;
     }
@@ -98,25 +154,10 @@ class _HostEditorState extends State<HostEditor> {
       _showError(s.portInvalid);
       return;
     }
-    if (_auth == Authentication.key && !widget.keys.any((k) => k.id == _key)) {
+    if (_auth == Authentication.key && !_keys.any((k) => k.id == _key)) {
       _showError(s.keyRequired, authentication: true);
       return;
     }
-    final host = HostProfile(
-      id: _hostId,
-      name: _name.text.trim().isEmpty
-          ? _address.text.trim()
-          : _name.text.trim(),
-      address: _address.text.trim(),
-      port: port,
-      username: _user.text.trim().isEmpty ? 'root' : _user.text.trim(),
-      authentication: _auth,
-      groupId: _group,
-      keyId: _auth == Authentication.key ? _key : null,
-      jumpHostId: _jump,
-      useEmptyPassword:
-          _auth == Authentication.password && !_askPassword && _empty,
-    );
     final previous = widget.host;
     final canUseSavedPassword =
         widget.passwordSaved &&
@@ -131,6 +172,31 @@ class _HostEditorState extends State<HostEditor> {
         _password.text.isEmpty &&
         !canUseSavedPassword) {
       _showError(s.passwordRequired, authentication: true);
+      return;
+    }
+    if (widget.hop case final edit?) {
+      final password = _enteredPassword(host);
+      Navigator.pop(context, (
+        JumpHop(
+          id: host.id,
+          name: host.name,
+          address: host.address,
+          port: host.port,
+          username: host.username,
+          authentication: host.authentication,
+          keyId: host.keyId,
+          useEmptyPassword: host.useEmptyPassword,
+          sourceHostId: edit.original?.sourceHostId,
+        ),
+        (
+          secret: password,
+          remember:
+              _auth == Authentication.password &&
+              !_askPassword &&
+              _savePassword,
+          ask: _askPassword,
+        ),
+      ));
       return;
     }
     setState(() {
@@ -150,11 +216,26 @@ class _HostEditorState extends State<HostEditor> {
             : _password.text,
         _auth == Authentication.password && !_askPassword && _savePassword,
       );
+      await widget.onSaveHopPasswords?.call(
+        widget.host?.proxyChain ?? const [],
+        _hops,
+        _hopPasswords,
+      );
       if (!mounted) return;
-      final password = _askPassword ? '' : _password.text;
+      final password = _enteredPassword(host);
+      final hopPasswords = connect
+          ? enteredHopPasswords(_hopPasswords)
+          : const <String, String>{};
+      _hopPasswords.clear();
       _password.clear();
       Navigator.pop(context);
-      if (connect) widget.onConnect?.call(host, password, _savePassword);
+      if (connect) {
+        if (widget.onConnectWithPath case final connectPath?) {
+          connectPath(host, password, hopPasswords);
+        } else {
+          widget.onConnect?.call(host, password ?? '', _savePassword);
+        }
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -164,6 +245,76 @@ class _HostEditorState extends State<HostEditor> {
         });
       }
     }
+  }
+
+  String? _enteredPassword(HostProfile host) =>
+      _auth != Authentication.password || _askPassword
+      ? null
+      : host.useEmptyPassword
+      ? ''
+      : _password.text.isEmpty
+      ? null
+      : _password.text;
+
+  Future<void> _openJumpPath() async {
+    FocusScope.of(context).unfocus();
+    final target = _draft();
+    final result = await Navigator.push<JumpPathDraft>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => JumpPathPage(
+          target: target,
+          workspace: widget.workspace,
+          path: (_hops, _jump, _hopPasswords),
+          palette: p,
+          transparency: widget.transparency,
+          keys: () => _keys,
+          readPassword: widget.readPassword,
+          testPath: widget.onTestPath,
+          targetPassword: () => (
+            secret: _enteredPassword(target),
+            remember: !_askPassword && _savePassword,
+            ask: _askPassword,
+          ),
+          editHop: (context, original, password, saved, index) =>
+              Navigator.push<(JumpHop, HopPassword)>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) {
+                    Widget editor() => HostEditor(
+                      workspace: widget.workspace,
+                      palette: p,
+                      host: original?.profile,
+                      keys: widget.keys,
+                      credentials: widget.credentials,
+                      passwordSaved: saved,
+                      onImportKey: widget.onImportKey,
+                      hop: (
+                        original: original,
+                        password: password,
+                        index: index,
+                      ),
+                    );
+                    final vault = widget.credentials;
+                    return vault == null
+                        ? editor()
+                        : ListenableBuilder(
+                            listenable: vault,
+                            builder: (_, _) => editor(),
+                          );
+                  },
+                ),
+              ),
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _hops = result.$1;
+      _jump = result.$2;
+      _hopPasswords.clear();
+      _hopPasswords.addAll(result.$3);
+    });
   }
 
   void _showError(String message, {bool authentication = false}) {
@@ -330,11 +481,23 @@ class _HostEditorState extends State<HostEditor> {
       child: Column(
         children: [
           PageHeader(
-            title: widget.host == null ? s.newHost : s.editHost,
+            title: widget.hop != null
+                ? widget.hop!.original == null
+                      ? s.addCustomHop
+                      : s.editJumpHop(widget.hop!.index + 1)
+                : widget.host == null
+                ? s.newHost
+                : s.editHost,
             palette: p,
             backLabel: s.cancel,
             showBackIcon: false,
             onBack: () => Navigator.pop(context),
+            trailing: widget.hop == null
+                ? null
+                : Text(
+                    s.jumpHopNumber(widget.hop!.index + 1),
+                    style: TextStyle(fontSize: 12, color: p.accent),
+                  ),
           ),
           Expanded(
             child: ListView(
@@ -375,92 +538,94 @@ class _HostEditorState extends State<HostEditor> {
                           keyboardType: TextInputType.number,
                         ),
                       ),
-                      Hairline(palette: p),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    s.group,
-                                    style: const TextStyle(fontSize: 14.5),
-                                  ),
-                                ),
-                                TextAction(
-                                  s.hostGroups,
-                                  palette: p,
-                                  onPressed: _groups,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                GroupChip(
-                                  s.ungrouped,
-                                  palette: p,
-                                  selected: _group == null,
-                                  onPressed: () =>
-                                      setState(() => _group = null),
-                                ),
-                                for (final group in widget.workspace.groups)
-                                  GroupChip(
-                                    group.name,
-                                    palette: p,
-                                    selected: _group == group.id,
-                                    onPressed: () =>
-                                        setState(() => _group = group.id),
-                                  ),
-                                GroupChip(
-                                  s.newGroup,
-                                  palette: p,
-                                  icon: 'plus',
-                                  onPressed: () => setState(
-                                    () => _creatingGroup = !_creatingGroup,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (_creatingGroup) ...[
-                              const SizedBox(height: 8),
+                      if (widget.hop == null) ...[
+                        Hairline(palette: p),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                               Row(
                                 children: [
                                   Expanded(
-                                    child: InlineField(
-                                      controller: _newGroup,
-                                      label: s.newGroup,
-                                      palette: p,
-                                      align: TextAlign.start,
+                                    child: Text(
+                                      s.group,
+                                      style: const TextStyle(fontSize: 14.5),
                                     ),
                                   ),
-                                  ActionButton(
-                                    label: s.create,
+                                  TextAction(
+                                    s.hostGroups,
                                     palette: p,
-                                    height: 34,
-                                    onPressed: _createGroup,
+                                    onPressed: _groups,
                                   ),
                                 ],
                               ),
-                              if (_groupError != null)
-                                Text(
-                                  _groupError!,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: p.colors['danger'],
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  GroupChip(
+                                    s.ungrouped,
+                                    palette: p,
+                                    selected: _group == null,
+                                    onPressed: () =>
+                                        setState(() => _group = null),
                                   ),
+                                  for (final group in widget.workspace.groups)
+                                    GroupChip(
+                                      group.name,
+                                      palette: p,
+                                      selected: _group == group.id,
+                                      onPressed: () =>
+                                          setState(() => _group = group.id),
+                                    ),
+                                  GroupChip(
+                                    s.newGroup,
+                                    palette: p,
+                                    icon: 'plus',
+                                    onPressed: () => setState(
+                                      () => _creatingGroup = !_creatingGroup,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (_creatingGroup) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: InlineField(
+                                        controller: _newGroup,
+                                        label: s.newGroup,
+                                        palette: p,
+                                        align: TextAlign.start,
+                                      ),
+                                    ),
+                                    ActionButton(
+                                      label: s.create,
+                                      palette: p,
+                                      height: 34,
+                                      onPressed: _createGroup,
+                                    ),
+                                  ],
                                 ),
+                                if (_groupError != null)
+                                  Text(
+                                    _groupError!,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.colors['danger'],
+                                    ),
+                                  ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -560,7 +725,7 @@ class _HostEditorState extends State<HostEditor> {
                                   ),
                                 ],
                               ),
-                              if (widget.keys.isEmpty)
+                              if (_keys.isEmpty)
                                 Text(
                                   s.noPrivateKeys,
                                   style: TextStyle(
@@ -569,7 +734,7 @@ class _HostEditorState extends State<HostEditor> {
                                   ),
                                 )
                               else
-                                for (final key in widget.keys)
+                                for (final key in _keys)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 6),
                                     child: InkWell(
@@ -670,7 +835,9 @@ class _HostEditorState extends State<HostEditor> {
                               label: s.savePassword,
                               palette: p,
                               onChanged:
-                                  widget.onSaveCredentials == null || _saving
+                                  (widget.hop == null &&
+                                          widget.onSaveCredentials == null) ||
+                                      _saving
                                   ? null
                                   : (value) =>
                                         setState(() => _savePassword = value),
@@ -704,35 +871,25 @@ class _HostEditorState extends State<HostEditor> {
                   ),
                 ),
                 _errorSlot(authentication: true),
-                SurfaceGroup(
-                  palette: p,
-                  child: SettingsRow(
-                    title: s.jumpHost,
-                    trailing: TextAction(
-                      _jump == null
-                          ? s.noJump
-                          : widget.workspace.hosts
-                                    .where((h) => h.id == _jump)
-                                    .firstOrNull
-                                    ?.name ??
-                                s.noJump,
-                      palette: p,
-                      onPressed: () {
-                        final choices = [
-                          null,
-                          ...widget.workspace.hosts
-                              .where((h) => h.id != widget.host?.id)
-                              .map((h) => h.id),
-                        ];
-                        setState(
-                          () => _jump =
-                              choices[(choices.indexOf(_jump) + 1) %
-                                  choices.length],
-                        );
-                      },
+                if (widget.hop == null)
+                  SurfaceGroup(
+                    palette: p,
+                    child: SettingsRow(
+                      title: s.connectionPath,
+                      onTap: _saving ? null : _openJumpPath,
+                      trailing: FractionallySizedBox(
+                        widthFactor: .75,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          jumpPathSummary(s, _draft(), widget.workspace.hosts),
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, color: p.accent),
+                        ),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -742,23 +899,35 @@ class _HostEditorState extends State<HostEditor> {
               children: [
                 Expanded(
                   child: ActionButton(
-                    label: s.saveOnly,
+                    label: widget.hop == null ? s.saveOnly : s.cancel,
                     fontSize: 14.5,
                     palette: p,
-                    onPressed: _saving ? null : () => _save(),
+                    onPressed: _saving
+                        ? null
+                        : widget.hop == null
+                        ? () => _save()
+                        : () => Navigator.pop(context),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: ActionButton(
-                    label: s.connect,
+                    label: widget.hop != null
+                        ? widget.hop!.original == null
+                              ? s.joinJumpPath
+                              : s.updateJumpHop
+                        : s.connect,
                     fontSize: 14.5,
                     palette: p,
                     primary: true,
-                    icon: 'terminal',
-                    onPressed: _saving || widget.onConnect == null
+                    icon: widget.hop == null ? 'terminal' : 'check',
+                    onPressed:
+                        _saving ||
+                            (widget.hop == null &&
+                                widget.onConnect == null &&
+                                widget.onConnectWithPath == null)
                         ? null
-                        : () => _save(connect: true),
+                        : () => _save(connect: widget.hop == null),
                   ),
                 ),
               ],

@@ -29,6 +29,7 @@ enum ConnectionFailure {
   cancelled,
   unsupportedKey,
   jumpHost,
+  forwardingDenied,
   channel,
   storage,
 }
@@ -62,14 +63,25 @@ class TunnelInstance {
   }();
 }
 
+typedef JumpStep = ({int index, int hopCount});
+
 abstract interface class ConnectionPrompts {
-  Future<TrustDecision?> trust(KnownHostInfo current, KnownHostInfo? previous);
-  Future<(String, bool)?> password(HostProfile host);
+  Future<TrustDecision?> trust(
+    KnownHostInfo current,
+    KnownHostInfo? previous, {
+    JumpStep? step,
+  });
+  Future<(String, bool)?> password(
+    HostProfile host, {
+    bool canRemember = true,
+    JumpStep? step,
+  });
   Future<List<String>?> challenge(
     HostProfile host,
     SSHUserInfoRequest request,
-    int round,
-  );
+    int round, {
+    JumpStep? step,
+  });
 }
 
 class SshConnection {
@@ -80,6 +92,8 @@ class SshConnection {
   ConnectionFailure? failure;
   int? socketErrorCode;
   bool everConnected = false;
+  int? failedPathIndex;
+  int pathHopCount = 0;
   SSHClient? client;
   String? hostKey;
   final List<SSHClient> _chain = [];
@@ -162,7 +176,8 @@ class SshConnections extends ChangeNotifier {
   });
   final Credentials? credentials;
   final LocalFiles? Function()? localFiles;
-  final Future<(String, bool)?> Function(PrivateKeyInfo, bool)? unlockKey;
+  final Future<(String, bool)?> Function(PrivateKeyInfo, bool, bool, JumpStep?)?
+  unlockKey;
   final KnownHosts knownHosts;
   final HostProfile? Function(String id) findHost;
   final List<SshConnection> _connections = [];
@@ -575,11 +590,12 @@ class SshConnections extends ChangeNotifier {
     SshConnection connection,
     ConnectionPrompts prompts, {
     String? password,
+    Map<String, String> hopPasswords = const {},
   }) {
     if (_disposed || !_connections.contains(connection)) return Future.value();
     if (connection.status == ConnectionStatus.connected) return Future.value();
     if (connection._attempt != null) return connection._attempt!;
-    final attempt = _connect(connection, prompts, password);
+    final attempt = _connect(connection, prompts, password, hopPasswords);
     connection._attempt = attempt;
     return attempt.whenComplete(() => connection._attempt = null);
   }
@@ -588,25 +604,26 @@ class SshConnections extends ChangeNotifier {
     SshConnection connection,
     ConnectionPrompts prompts,
     String? password,
+    Map<String, String> hopPasswords,
   ) async {
     _release(connection);
     final generation = ++connection._generation;
     connection.status = ConnectionStatus.connecting;
     connection.failure = null;
     connection.socketErrorCode = null;
+    connection.failedPathIndex = null;
     _notify();
     bool current() =>
         !_disposed &&
         _connections.contains(connection) &&
         connection._generation == generation;
     try {
-      final pending = _dial(
+      final pending = _authenticatePath(
         connection,
-        connection.host,
         prompts,
         current,
-        {},
-        password,
+        password: password,
+        hopPasswords: hopPasswords,
       );
       password = null;
       final client = await pending;
@@ -631,34 +648,116 @@ class SshConnections extends ChangeNotifier {
         const Duration(seconds: 20),
         (_) => check(connection),
       );
-    } on _ConnectionRejected catch (error) {
-      if (current()) _fail(connection, error.reason);
     } catch (error) {
-      Object cause = error;
-      if (cause is SSHAuthAbortError) cause = cause.reason ?? cause;
-      if (cause is SSHSocketError) cause = cause.error;
-      final code = cause is SocketException ? cause.osError?.errorCode : null;
-      final failure = switch (cause) {
-        SocketException() => switch ((
-          Platform.isIOS || Platform.isMacOS,
-          code,
-        )) {
-          (_, 1 || 13) => ConnectionFailure.networkPermission,
-          (true, 61) || (false, 111) => ConnectionFailure.refused,
-          (true, 51 || 65) ||
-          (false, 101 || 113) => ConnectionFailure.unreachable,
-          (true, 60) || (false, 110) => ConnectionFailure.timeout,
-          _ => ConnectionFailure.network,
-        },
-        TimeoutException() => ConnectionFailure.timeout,
-        SSHHandshakeError() ||
-        SSHInternalError() ||
-        SSHPacketError() => ConnectionFailure.handshake,
-        SSHAuthError() => ConnectionFailure.authentication,
-        _ => ConnectionFailure.network,
-      };
+      final (failure, code) = _classifyConnectionError(error);
       if (current()) _fail(connection, failure, socketErrorCode: code);
     } finally {
+      password = null;
+    }
+  }
+
+  (ConnectionFailure, int?) _classifyConnectionError(Object error) {
+    Object cause = error;
+    if (cause is SSHAuthAbortError) cause = cause.reason ?? cause;
+    if (cause is SSHSocketError) cause = cause.error;
+    final code = cause is SocketException ? cause.osError?.errorCode : null;
+    final failure = switch (cause) {
+      _ConnectionRejected(:final reason) => reason,
+      SSHChannelOpenError(code: 1) => ConnectionFailure.forwardingDenied,
+      SSHChannelOpenError(code: 2) => ConnectionFailure.unreachable,
+      SSHChannelOpenError() => ConnectionFailure.channel,
+      SocketException() => switch ((Platform.isIOS || Platform.isMacOS, code)) {
+        (_, 1 || 13) => ConnectionFailure.networkPermission,
+        (true, 61) || (false, 111) => ConnectionFailure.refused,
+        (true, 51 || 65) ||
+        (false, 101 || 113) => ConnectionFailure.unreachable,
+        (true, 60) || (false, 110) => ConnectionFailure.timeout,
+        _ => ConnectionFailure.network,
+      },
+      TimeoutException() => ConnectionFailure.timeout,
+      SSHHandshakeError() ||
+      SSHInternalError() ||
+      SSHPacketError() => ConnectionFailure.handshake,
+      SSHAuthError() => ConnectionFailure.authentication,
+      _ => ConnectionFailure.network,
+    };
+    return (failure, code);
+  }
+
+  Future<(ConnectionFailure, int?)?> testPath(
+    HostProfile host,
+    ConnectionPrompts prompts, {
+    String? password,
+    Map<String, String> hopPasswords = const {},
+    Set<String> ignoreSavedPasswords = const {},
+    required bool Function() active,
+  }) async {
+    final owner = SshConnection(host);
+    try {
+      await _authenticatePath(
+        owner,
+        prompts,
+        () => !_disposed && active(),
+        password: password,
+        hopPasswords: hopPasswords,
+        rememberPasswords: false,
+        ignoreSavedPasswords: ignoreSavedPasswords,
+      );
+      return null;
+    } catch (error) {
+      return (_classifyConnectionError(error).$1, owner.failedPathIndex);
+    } finally {
+      for (final client in owner._chain.reversed) {
+        await _closeClient(client);
+      }
+      owner._chain.clear();
+    }
+  }
+
+  Future<SSHClient> _authenticatePath(
+    SshConnection owner,
+    ConnectionPrompts prompts,
+    bool Function() current, {
+    String? password,
+    required Map<String, String> hopPasswords,
+    bool rememberPasswords = true,
+    Set<String> ignoreSavedPasswords = const {},
+  }) async {
+    final entered = Map.of(hopPasswords);
+    hopPasswords = const {};
+    final hops = resolveJumpPath(owner.host, findHost);
+    if (hops == null) {
+      throw const _ConnectionRejected(ConnectionFailure.jumpHost);
+    }
+    final path = [...hops, owner.host];
+    owner.pathHopCount = hops.length;
+    SSHClient? gateway;
+    try {
+      for (var i = 0; i < path.length; i++) {
+        if (!current()) {
+          throw const _ConnectionRejected(ConnectionFailure.cancelled);
+        }
+        final host = path[i];
+        final isTarget = i == hops.length;
+        owner.failedPathIndex = hops.isEmpty && rememberPasswords ? null : i;
+        final pending = _dial(
+          owner,
+          host,
+          prompts,
+          current,
+          gateway,
+          isTarget ? password : entered.remove(host.id),
+          isTarget: isTarget,
+          rememberPasswords: rememberPasswords,
+          useSavedPassword: !ignoreSavedPasswords.contains(host.id),
+        );
+        if (isTarget) password = null;
+        gateway = await pending;
+      }
+      owner.failedPathIndex = null;
+      return gateway!;
+    } finally {
+      entered.clear();
       password = null;
     }
   }
@@ -668,29 +767,35 @@ class SshConnections extends ChangeNotifier {
     HostProfile host,
     ConnectionPrompts prompts,
     bool Function() current,
-    Set<String> visited,
-    String? initialPassword,
-  ) async {
-    if (!visited.add(host.id)) {
-      throw const _ConnectionRejected(ConnectionFailure.jumpHost);
-    }
+    SSHClient? gateway,
+    String? initialPassword, {
+    required bool isTarget,
+    required bool rememberPasswords,
+    required bool useSavedPassword,
+  }) async {
+    final step = owner.failedPathIndex == null
+        ? null
+        : (index: owner.failedPathIndex!, hopCount: owner.pathHopCount);
     if (host.authentication == Authentication.key &&
         (credentials == null || unlockKey == null || host.keyId == null)) {
       throw const _ConnectionRejected(ConnectionFailure.unsupportedKey);
     }
     SSHSocket socket;
-    if (host.jumpHostId != null) {
-      final jump = findHost(host.jumpHostId!);
-      if (jump == null) {
-        throw const _ConnectionRejected(ConnectionFailure.jumpHost);
-      }
-      final gateway = await _dial(owner, jump, prompts, current, visited, null);
-      if (!current()) {
-        throw const _ConnectionRejected(ConnectionFailure.cancelled);
-      }
-      socket = await gateway
-          .forwardLocal(host.address, host.port)
-          .timeout(const Duration(seconds: 20));
+    if (gateway != null) {
+      final pending = gateway.forwardLocal(host.address, host.port);
+      var expired = false;
+      unawaited(
+        pending.then((channel) {
+          if (expired) channel.destroy();
+        }, onError: (Object _) {}),
+      );
+      socket = await pending.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          expired = true;
+          throw TimeoutException('Opening forwarded SSH channel');
+        },
+      );
     } else {
       socket = await SSHSocket.connect(
         host.address,
@@ -710,9 +815,16 @@ class SshConnections extends ChangeNotifier {
         identity = credentials!.identity(
           host.keyId!,
           (key, failed) async {
-            final answer = await unlockKey!(key, failed);
+            final answer = await unlockKey!(
+              key,
+              failed,
+              rememberPasswords,
+              step,
+            );
             if (answer == null) rejected = ConnectionFailure.cancelled;
-            return answer;
+            return answer == null
+                ? null
+                : (answer.$1, rememberPasswords && answer.$2);
           },
           current,
           onFailure: (failure) {
@@ -736,6 +848,7 @@ class SshConnections extends ChangeNotifier {
       identities: identity == null ? null : [identity],
       keepAliveInterval: null,
       onVerifyHostKey: (algorithm, fingerprint) async {
+        if (!current()) return false;
         final candidate = KnownHostInfo(
           address: host.address,
           port: host.port,
@@ -745,12 +858,12 @@ class SshConnections extends ChangeNotifier {
         final previous = knownHosts.find(host.address, host.port);
         if (previous?.algorithm == algorithm &&
             previous?.fingerprint == candidate.fingerprint) {
-          if (host.id == owner.host.id) {
+          if (isTarget) {
             owner.hostKey = '$algorithm:${candidate.fingerprint}';
           }
           return current();
         }
-        final decision = await prompts.trust(candidate, previous);
+        final decision = await prompts.trust(candidate, previous, step: step);
         if (!current()) return false;
         final accepted = previous == null
             ? decision == TrustDecision.once || decision == TrustDecision.save
@@ -760,7 +873,7 @@ class SshConnections extends ChangeNotifier {
           return false;
         }
         if (decision != TrustDecision.once) await knownHosts.save(candidate);
-        if (host.id == owner.host.id) {
+        if (isTarget) {
           owner.hostKey = '$algorithm:${candidate.fingerprint}';
         }
         return current();
@@ -775,7 +888,9 @@ class SshConnections extends ChangeNotifier {
               } else if (host.useEmptyPassword) {
                 answer = '';
               } else {
-                if (!usedSavedPassword && credentials != null) {
+                if (useSavedPassword &&
+                    !usedSavedPassword &&
+                    credentials != null) {
                   usedSavedPassword = true;
                   try {
                     answer = await credentials!.password(host);
@@ -786,10 +901,14 @@ class SshConnections extends ChangeNotifier {
                 }
                 try {
                   if (answer == null) {
-                    final response = await prompts.password(host);
+                    final response = await prompts.password(
+                      host,
+                      canRemember: rememberPasswords,
+                      step: step,
+                    );
                     if (!current()) return null;
                     answer = response?.$1;
-                    if (response?.$2 == true) {
+                    if (rememberPasswords && response?.$2 == true) {
                       await credentials?.savePassword(host, answer);
                     }
                   }
@@ -807,7 +926,12 @@ class SshConnections extends ChangeNotifier {
           ? (request) async {
               if (!current()) return null;
               if (request.prompts.isEmpty) return <String>[];
-              final answer = await prompts.challenge(host, request, ++round);
+              final answer = await prompts.challenge(
+                host,
+                request,
+                ++round,
+                step: step,
+              );
               if (answer == null) rejected = ConnectionFailure.cancelled;
               return current() ? answer : null;
             }

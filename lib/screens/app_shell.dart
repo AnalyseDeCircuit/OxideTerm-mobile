@@ -192,23 +192,40 @@ class _AppShellState extends State<AppShell>
     super.dispose();
   }
 
-  TerminalSession _createConnection(HostProfile host, {String? password}) {
+  TerminalSession _createConnection(
+    HostProfile host, {
+    String? password,
+    Map<String, String> hopPasswords = const {},
+  }) {
     final session = _connections.create(host);
-    unawaited(_startConnection(session.connection, password));
+    unawaited(_startConnection(session.connection, password, hopPasswords));
     return session;
   }
 
   Future<void> _startConnection(
     SshConnection connection,
-    String? secret,
-  ) async {
+    String? secret, [
+    Map<String, String> hopPasswords = const {},
+  ]) async {
     try {
       await _knownReady;
-      if (connection.host.authentication == Authentication.key) {
+      final host = connection.host;
+      if (host.authentication == Authentication.key ||
+          (resolveJumpPath(
+                host,
+                (id) =>
+                    widget.workspace.hosts.where((h) => h.id == id).firstOrNull,
+              )?.any((hop) => hop.authentication == Authentication.key) ??
+              false)) {
         await _vaultReady;
       }
       if (!mounted) return;
-      final pending = _connections.connect(connection, this, password: secret);
+      final pending = _connections.connect(
+        connection,
+        this,
+        password: secret,
+        hopPasswords: hopPasswords,
+      );
       secret = null;
       await pending;
     } catch (_) {
@@ -270,8 +287,9 @@ class _AppShellState extends State<AppShell>
   @override
   Future<TrustDecision?> trust(
     KnownHostInfo current,
-    KnownHostInfo? previous,
-  ) async {
+    KnownHostInfo? previous, {
+    JumpStep? step,
+  }) async {
     if (!mounted) return null;
     final choice = await showDesignSheet<HostTrustChoice>(
       context,
@@ -279,6 +297,7 @@ class _AppShellState extends State<AppShell>
       builder: (ctx) => HostTrustSheet(
         current: current,
         previous: previous,
+        pathStep: _stepLabel(step),
         palette: palette,
         transparency: settings.transparency,
         onChoose: (choice) => Navigator.pop(ctx, choice),
@@ -293,16 +312,27 @@ class _AppShellState extends State<AppShell>
   }
 
   @override
-  Future<(String, bool)?> password(HostProfile host) async {
+  Future<(String, bool)?> password(
+    HostProfile host, {
+    bool canRemember = true,
+    JumpStep? step,
+  }) async {
     if (!mounted) return null;
     final answer = await showDesignSheet<CredentialAnswer>(
       context,
       palette: palette,
       builder: (ctx) => CredentialSheet(
         target: host.endpoint,
+        pathStep: _stepLabel(step),
         palette: palette,
         transparency: settings.transparency,
-        canRemember: widget.workspace.hosts.any((h) => h.id == host.id),
+        canRemember:
+            canRemember &&
+            widget.workspace.hosts.any(
+              (h) =>
+                  h.id == host.id ||
+                  h.proxyChain.any((hop) => hop.id == host.id),
+            ),
         onSubmit: (answer) => Navigator.pop(ctx, answer),
       ),
     );
@@ -312,6 +342,8 @@ class _AppShellState extends State<AppShell>
   Future<(String, bool)?> _unlockPrivateKey(
     PrivateKeyInfo key,
     bool failed,
+    bool canRemember,
+    JumpStep? step,
   ) async {
     if (!mounted) return null;
     final answer = await showDesignSheet<CredentialAnswer>(
@@ -319,7 +351,9 @@ class _AppShellState extends State<AppShell>
       palette: palette,
       builder: (ctx) => CredentialSheet(
         target: key.name,
+        pathStep: _stepLabel(step),
         keyPassphrase: true,
+        canRemember: canRemember,
         algorithm: key.algorithm,
         palette: palette,
         transparency: settings.transparency,
@@ -334,8 +368,9 @@ class _AppShellState extends State<AppShell>
   Future<List<String>?> challenge(
     HostProfile host,
     SSHUserInfoRequest request,
-    int round,
-  ) async {
+    int round, {
+    JumpStep? step,
+  }) async {
     if (!mounted) return null;
     return showDesignSheet<List<String>>(
       context,
@@ -350,12 +385,19 @@ class _AppShellState extends State<AppShell>
             ChallengePrompt(prompt.promptText, echo: prompt.echo),
         ],
         round: round,
+        pathStep: _stepLabel(step),
         palette: palette,
         transparency: settings.transparency,
         onSubmit: (answers) => Navigator.pop(ctx, answers),
       ),
     );
   }
+
+  String? _stepLabel(JumpStep? step) => step == null
+      ? null
+      : step.index == step.hopCount
+      ? strings.destination
+      : strings.jumpHopNumber(step.index + 1);
 
   int _tab = 0;
   bool _searchOpen = false;
@@ -436,7 +478,11 @@ class _AppShellState extends State<AppShell>
           onCopyPublicKey: () =>
               Clipboard.setData(ClipboardData(text: _vault.publicKey(key.id))),
           affectedHosts: widget.workspace.hosts
-              .where((h) => h.keyId == key.id)
+              .where(
+                (h) =>
+                    h.keyId == key.id ||
+                    h.proxyChain.any((hop) => hop.keyId == key.id),
+              )
               .toList(),
           palette: palette,
           transparency: settings.transparency,
@@ -467,7 +513,54 @@ class _AppShellState extends State<AppShell>
             palette: palette,
             host: host,
             keys: _vault.keys,
+            credentials: _vault,
             passwordSaved: saved,
+            transparency: settings.transparency,
+            readPassword: (host) async => await _vault.password(host) != null,
+            onSaveHopPasswords: (before, hops, drafts) async {
+              for (final hop in before) {
+                if (!hops.any((current) => current.id == hop.id)) {
+                  await _vault.savePassword(hop.profile, null);
+                }
+              }
+              for (final hop in hops) {
+                final draft = drafts[hop.id];
+                if (draft == null) continue;
+                if (!draft.remember) {
+                  await _vault.savePassword(hop.profile, null);
+                } else if (draft.secret case final secret?) {
+                  await _vault.savePassword(hop.profile, secret);
+                } else if (await _vault.password(hop.profile) == null) {
+                  await _vault.savePassword(hop.profile, null);
+                }
+              }
+            },
+            onTestPath:
+                (
+                  target,
+                  password,
+                  hopPasswords,
+                  ignoreSavedPasswords,
+                  active,
+                ) async {
+                  try {
+                    await _knownReady;
+                    await _vaultReady;
+                    if (!mounted || !active()) {
+                      return (ConnectionFailure.cancelled, null);
+                    }
+                    return await _connections.testPath(
+                      target,
+                      this,
+                      password: password,
+                      hopPasswords: hopPasswords,
+                      ignoreSavedPasswords: ignoreSavedPasswords,
+                      active: active,
+                    );
+                  } catch (_) {
+                    return (ConnectionFailure.storage, null);
+                  }
+                },
             onSaveCredentials: (profile, secret, remember) async {
               if (!remember) {
                 await _vault.savePassword(profile, null);
@@ -482,9 +575,12 @@ class _AppShellState extends State<AppShell>
               }
             },
             onImportKey: _openKeyEditor,
-            onConnect: (host, password, _) => _connectHost(
-              host,
-              password.isEmpty && !host.useEmptyPassword ? null : password,
+            onConnectWithPath: (host, password, hopPasswords) => _openTerminal(
+              _createConnection(
+                host,
+                password: password,
+                hopPasswords: hopPasswords,
+              ),
             ),
             groupDock: _dock(_titles, closeRoute: true),
           ),
@@ -522,6 +618,9 @@ class _AppShellState extends State<AppShell>
             .where((rule) => rule.hostId == host.id)
             .toList();
         await _vault.savePassword(host, null);
+        for (final hop in host.proxyChain) {
+          await _vault.savePassword(hop.profile, null);
+        }
         await widget.workspace.removeHost(host.id);
         for (final rule in rules) {
           _connections.forgetInactiveTunnel(host.id, rule.id);

@@ -11,6 +11,7 @@ import 'package:oxideterm_mobile/screens/host_editor.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
 import 'package:oxideterm_mobile/settings/settings_controls.dart';
 import 'package:oxideterm_mobile/ssh/credentials.dart';
+import 'package:oxideterm_mobile/workspace/host_profile.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -22,6 +23,78 @@ void main() {
     () => SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty(),
   );
+
+  testWidgets('connection path saves only the selected host snapshot', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(391, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    final workspace = await Workspace.load();
+    addTearDown(settings.dispose);
+    addTearDown(workspace.dispose);
+    const bastion = HostProfile(
+      id: 'bastion',
+      name: 'Saved bastion',
+      address: '192.0.2.11',
+      port: 2222,
+      username: 'ops',
+      authentication: Authentication.password,
+      jumpHostId: 'do-not-inherit',
+    );
+    await workspace.saveHost(bastion);
+    final vault = Credentials();
+    addTearDown(vault.dispose);
+    await vault.savePassword(bastion, 'fixture-credential');
+    await tester.pumpWidget(
+      OxideTermApp(settings: settings, workspace: workspace),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('New connection'));
+    await tester.pumpAndSettle();
+    await tester.enterText(editorField('Address'), '192.0.2.19');
+    final editor = find.byType(HostEditor);
+    final passwordChoice = find.descendant(
+      of: editor,
+      matching: find.text('Password'),
+    );
+    await tester.ensureVisible(passwordChoice);
+    await tester.pumpAndSettle();
+    await tester.tap(passwordChoice);
+    await tester.pumpAndSettle();
+    final row = find.text('Connection path');
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add from saved hosts'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SheetFrame),
+        matching: find.text('Saved bastion'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save only'));
+    await tester.pumpAndSettle();
+    await workspace.removeHost(bastion.id);
+    final reopened = await Workspace.load();
+    addTearDown(reopened.dispose);
+    final target = reopened.hosts.single;
+    expect(target.jumpHostId, isNull);
+    final hop = target.proxyChain.single;
+    expect(hop.id, isNot(bastion.id));
+    expect(hop.profile.endpoint, 'ops@192.0.2.11:2222');
+    expect(hop.sourceHostId, bastion.id);
+    expect(resolveJumpPath(target, (_) => null)?.single.id, hop.id);
+    expect(await vault.password(hop.profile), isNull);
+  });
 
   for (final remember in [false, true]) {
     testWidgets(

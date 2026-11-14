@@ -14,6 +14,7 @@ import '../workspace/session_info.dart';
 import '../workspace/tunnel_rule.dart';
 import '../workspace/workspace.dart';
 import 'connection_sheets.dart' show sheetActions, sheetNote, sheetTitle;
+import 'jump_path_page.dart' show jumpConnectionFailure, jumpFailureText;
 
 String tunnelDetail(TunnelRule rule) => switch (rule.type) {
   TunnelType.local => '${rule.listener} → ${rule.target}',
@@ -179,7 +180,12 @@ class _TunnelsPageState extends State<TunnelsPage> {
     if (mounted &&
         connection.status == ConnectionStatus.disconnected &&
         connection.failure != ConnectionFailure.cancelled) {
-      _message(s.connectionFailed);
+      final failure = connection.failure;
+      _message(
+        failure == null
+            ? s.connectionFailed
+            : jumpConnectionFailure(s, connection, jumpFailureText(s, failure)),
+      );
     }
   }
 

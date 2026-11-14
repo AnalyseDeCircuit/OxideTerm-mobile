@@ -96,7 +96,11 @@ async def main():
             return self.round == 1 and responses == ["yes"]
 
         def connection_requested(self, dest_host, dest_port, orig_host, orig_port):
-            return dest_host == "127.0.0.1"
+            if dest_host != "127.0.0.1":
+                raise asyncssh.ChannelOpenError(
+                    asyncssh.OPEN_ADMINISTRATIVELY_PROHIBITED, "fixture forwarding denied"
+                )
+            return True
 
         def server_requested(self, listen_host, listen_port):
             return listen_host == "127.0.0.1"

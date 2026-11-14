@@ -11,6 +11,7 @@ class HostProfile {
     this.groupId,
     this.keyId,
     this.jumpHostId,
+    this.proxyChain = const [],
     this.useEmptyPassword = false,
   });
 
@@ -23,9 +24,15 @@ class HostProfile {
   final String? groupId;
   final String? keyId;
   final String? jumpHostId;
+  final List<JumpHop> proxyChain;
   final bool useEmptyPassword;
 
-  String get endpoint => '$username@$address${port == 22 ? '' : ':$port'}';
+  String get endpoint {
+    final host = address.contains(':') && !address.startsWith('[')
+        ? '[$address]'
+        : address;
+    return '$username@$host${port == 22 ? '' : ':$port'}';
+  }
 
   HostProfile withGroup(String? id) => HostProfile(
     id: this.id,
@@ -37,6 +44,7 @@ class HostProfile {
     groupId: id,
     keyId: keyId,
     jumpHostId: jumpHostId,
+    proxyChain: proxyChain,
     useEmptyPassword: useEmptyPassword,
   );
 
@@ -50,6 +58,8 @@ class HostProfile {
     'groupId': groupId,
     'keyId': keyId,
     'jumpHostId': jumpHostId,
+    if (proxyChain.isNotEmpty)
+      'proxyChain': proxyChain.map((hop) => hop.toJson()).toList(),
     'useEmptyPassword': useEmptyPassword,
   };
 
@@ -65,8 +75,106 @@ class HostProfile {
     groupId: data['groupId'] as String?,
     keyId: data['keyId'] as String?,
     jumpHostId: data['jumpHostId'] as String?,
+    proxyChain: List.unmodifiable(
+      (data['proxyChain'] as List? ?? const []).map(
+        (hop) => JumpHop.fromJson(hop as Map<String, dynamic>),
+      ),
+    ),
     useEmptyPassword: data['useEmptyPassword'] as bool,
   );
+}
+
+/// An intermediate endpoint and its own credential identity, never a nested path.
+class JumpHop {
+  const JumpHop({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.port,
+    required this.username,
+    required this.authentication,
+    this.keyId,
+    this.useEmptyPassword = false,
+    this.sourceHostId,
+  });
+
+  factory JumpHop.snapshot(HostProfile host, String id) => JumpHop(
+    id: id,
+    name: host.name,
+    address: host.address,
+    port: host.port,
+    username: host.username,
+    authentication: host.authentication,
+    keyId: host.keyId,
+    useEmptyPassword: host.useEmptyPassword,
+    sourceHostId: host.id,
+  );
+
+  final String id, name, address, username;
+  final int port;
+  final Authentication authentication;
+  final String? keyId, sourceHostId;
+  final bool useEmptyPassword;
+
+  HostProfile get profile => HostProfile(
+    id: id,
+    name: name,
+    address: address,
+    port: port,
+    username: username,
+    authentication: authentication,
+    keyId: keyId,
+    useEmptyPassword: useEmptyPassword,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'address': address,
+    'port': port,
+    'username': username,
+    'authentication': authentication.name,
+    'keyId': keyId,
+    'useEmptyPassword': useEmptyPassword,
+    if (sourceHostId != null) 'sourceHostId': sourceHostId,
+  };
+
+  factory JumpHop.fromJson(Map<String, dynamic> data) => JumpHop(
+    id: data['id'] as String,
+    name: data['name'] as String,
+    address: data['address'] as String,
+    port: data['port'] as int,
+    username: data['username'] as String,
+    authentication: Authentication.values.byName(
+      data['authentication'] as String,
+    ),
+    keyId: data['keyId'] as String?,
+    useEmptyPassword: data['useEmptyPassword'] as bool,
+    sourceHostId: data['sourceHostId'] as String?,
+  );
+}
+
+/// Resolve old live references before connecting. New snapshots never look up
+/// their source hosts and remain usable when those hosts are edited or removed.
+List<HostProfile>? resolveJumpPath(
+  HostProfile host,
+  HostProfile? Function(String) findHost,
+) {
+  final seen = {host.id};
+  final legacy = <HostProfile>[];
+  var current = host;
+  while (current.proxyChain.isEmpty && current.jumpHostId != null) {
+    final id = current.jumpHostId!;
+    if (!seen.add(id)) return null;
+    final next = findHost(id);
+    if (next == null) return null;
+    legacy.add(next);
+    current = next;
+  }
+  return [
+    for (final hop in current.proxyChain) hop.profile,
+    ...legacy.reversed,
+  ];
 }
 
 class HostGroup {

@@ -14,6 +14,7 @@ class PageHeader extends StatelessWidget {
     this.onBack,
     this.trailing,
     this.showBackIcon = true,
+    this.compactSides = false,
   });
   final String title;
   final AppPalette palette;
@@ -21,6 +22,7 @@ class PageHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final Widget? trailing;
   final bool showBackIcon;
+  final bool compactSides;
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 44),
@@ -36,7 +38,7 @@ class PageHeader extends StatelessWidget {
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
           )..layout();
-          final sideLimit = constraints.maxWidth * .3;
+          final sideLimit = constraints.maxWidth * (compactSides ? .23 : .3);
           final labeledWidth = painter.width + 16 + (showBackIcon ? 16 : 0);
           final iconOnly = showBackIcon && labeledWidth > sideLimit;
           final sideWidth = iconOnly && trailing == null

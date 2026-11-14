@@ -6,6 +6,7 @@ import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
+import 'jump_path_page.dart';
 
 class ResourceRow extends StatelessWidget {
   const ResourceRow({
@@ -276,6 +277,9 @@ class HostsBody extends StatelessWidget {
                                 ?.name ??
                             s.ungrouped,
                       s.authName(filtered[i].authentication.name),
+                      if (filtered[i].jumpHostId != null ||
+                          filtered[i].proxyChain.isNotEmpty)
+                        jumpPathSummary(s, filtered[i], hosts),
                     ].join(' · '),
                     icon: 'server',
                     palette: p,
@@ -614,8 +618,13 @@ class FilesHubBody extends StatelessWidget {
                   if (i > 0) Hairline(palette: p, start: 52),
                   ResourceRow(
                     name: shown[i].name,
-                    detail:
-                        '${shown[i].endpoint} · ${s.authName(shown[i].authentication.name)}',
+                    detail: [
+                      shown[i].endpoint,
+                      s.authName(shown[i].authentication.name),
+                      if (shown[i].jumpHostId != null ||
+                          shown[i].proxyChain.isNotEmpty)
+                        jumpPathSummary(s, shown[i], hosts),
+                    ].join(' · '),
                     icon: 'server',
                     palette: p,
                     onTap: onHost == null ? null : () => onHost!(shown[i]),

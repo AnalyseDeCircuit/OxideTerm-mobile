@@ -14,6 +14,7 @@ import '../ssh/connections.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import 'file_actions.dart';
+import 'jump_path_page.dart' show jumpConnectionFailure;
 import 'files_page.dart';
 
 SftpSessionInfo directoryInfo(
@@ -204,6 +205,7 @@ class _FilesScreenState extends State<FilesScreen> {
               ConnectionFailure.cancelled => s.connectionCancelled,
               ConnectionFailure.unsupportedKey => s.keyRequired,
               ConnectionFailure.jumpHost => s.jumpUnavailable,
+              ConnectionFailure.forwardingDenied => s.jumpForwardingDenied,
               ConnectionFailure.refused => s.connectionRefused,
               ConnectionFailure.unreachable => s.hostUnreachable,
               ConnectionFailure.networkPermission => s.networkPermissionDenied,
@@ -215,9 +217,12 @@ class _FilesScreenState extends State<FilesScreen> {
                     : s.connectionFailed,
               _ => null,
             };
-      final failure = reason != null && connection.socketErrorCode != null
+      final detail = reason != null && connection.socketErrorCode != null
           ? s.connectionSystemError(reason, connection.socketErrorCode!)
           : reason;
+      final failure = detail == null
+          ? null
+          : jumpConnectionFailure(s, connection, detail);
       return FilesPage(
         session: directoryInfo(
           context,
