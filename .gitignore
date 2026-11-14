@@ -49,6 +49,7 @@ local.properties
 *.xcuserstate
 
 # Local credentials and signing material
+/ios/Flutter/LocalSigning.xcconfig
 .env
 .env.*
 !.env.example
