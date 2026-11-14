@@ -3,8 +3,193 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xterm/src/ui/custom_text_edit.dart';
 import 'package:oxideterm_mobile/terminal/mobile_terminal.dart';
 import 'package:xterm/xterm.dart';
+import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
+import 'package:oxideterm_mobile/screens/terminal_page.dart';
+import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'page_render_test.dart' show terminal;
 
 void main() {
+  testWidgets(
+    'expanded keyboard replaces dollar and tilde with four cursor keys',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(settings.dispose);
+      final sent = <String>[];
+      final live = MobileTerminal()
+        ..inputEnabled = true
+        ..onOutput = sent.add;
+      addTearDown(live.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: TerminalPage(
+            session: terminal,
+            sessions: const [terminal],
+            liveTerminal: live,
+            expandedKeys: true,
+            palette: settings.palette,
+            transparency: .36,
+            onBack: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('~'), findsNothing);
+      expect(find.text(r'$'), findsNothing);
+      for (final mode in [false, true]) {
+        if (mode) live.write('\x1b[?1h');
+        for (final key in ['↑', '↓', '←', '→']) {
+          await tester.tap(find.text(key));
+        }
+        final prefix = mode ? '\x1bO' : '\x1b[';
+        expect(sent, ['${prefix}A', '${prefix}B', '${prefix}D', '${prefix}C']);
+        sent.clear();
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('chosen cursor shape and no-blink override remote requests', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    final live = MobileTerminal()..inputEnabled = true;
+    addTearDown(live.dispose);
+    live.write('\x1b[5 q');
+    Widget page(TerminalCursorType type, bool blink) => MaterialApp(
+      locale: const Locale('en'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      home: TerminalPage(
+        session: terminal,
+        sessions: const [terminal],
+        liveTerminal: live,
+        cursorType: type,
+        cursorBlink: blink,
+        palette: settings.palette,
+        transparency: .36,
+        onBack: () {},
+      ),
+    );
+    for (final type in TerminalCursorType.values) {
+      await tester.pumpWidget(page(type, false));
+      await tester.tap(find.byType(TerminalView));
+      await tester.pump();
+      final render = tester
+          .state<TerminalViewState>(find.byType(TerminalView))
+          .renderTerminal;
+      expect(live.cursorTypeOverride, TerminalCursorType.verticalBar);
+      expect(live.cursorBlinkMode, isTrue);
+      expect(render.cursorBlinkEnabled, isFalse);
+      final origin = render.cursorOffset;
+      final size = render.cellSize;
+      switch (type) {
+        case TerminalCursorType.block:
+          expect(
+            render,
+            paints..rect(
+              rect: origin & size,
+              color: settings.palette.colors['term-fg'],
+            ),
+          );
+        case TerminalCursorType.underline:
+          expect(
+            render,
+            paints..line(
+              p1: origin.translate(0, size.height - 1),
+              p2: origin.translate(size.width, size.height - 1),
+            ),
+          );
+        case TerminalCursorType.verticalBar:
+          expect(
+            render,
+            paints..line(p1: origin, p2: origin.translate(0, size.height)),
+          );
+      }
+    }
+    await tester.pumpWidget(page(TerminalCursorType.verticalBar, true));
+    await tester.pump();
+    final render = tester
+        .state<TerminalViewState>(find.byType(TerminalView))
+        .renderTerminal;
+    expect(render.cursorBlinkEnabled, isTrue);
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pump();
+    expect(render.cursorBlinkEnabled, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('keyboard button closes and reopens the live terminal keyboard', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    tester.view.physicalSize = const Size(391, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    final live = MobileTerminal()..inputEnabled = true;
+    addTearDown(live.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: TerminalPage(
+          session: terminal,
+          sessions: const [terminal],
+          liveTerminal: live,
+          palette: settings.palette,
+          transparency: .36,
+          onBack: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TerminalView));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    await tester.pumpAndSettle();
+    final hide = find.bySemanticsLabel('Hide keyboard');
+    expect(hide, findsOneWidget);
+    await tester.ensureVisible(hide);
+    await tester.tap(hide);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    tester.view.viewInsets = const FakeViewPadding();
+    await tester.pumpAndSettle();
+    final show = find.bySemanticsLabel('Show keyboard');
+    await tester.ensureVisible(show);
+    await tester.tap(show);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets(
     'IME commits once and Enter dual events produce one carriage return',
     (tester) async {

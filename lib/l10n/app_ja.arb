@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "カーソルの形",
+  "cursorBlock": "ブロック",
+  "cursorUnderline": "下線",
+  "cursorBar": "縦棒",
+  "cursorBlink": "カーソルの点滅",
   "connectionRefused": "接続が拒否されました。ポートと SSH サービスを確認してください。",
   "hostUnreachable": "ホストに到達できません。Wi-Fi、VPN、ネットワーク権限を確認してください。",
   "networkPermissionDenied": "システムによりネットワークへのアクセスがブロックされました。アプリのネットワーク権限を確認してください。",

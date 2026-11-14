@@ -35,12 +35,14 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     required TerminalTheme theme,
     required this._focusNode,
     required this._cursorType,
+    bool overrideTerminalCursor = false,
     required this._cursorBlinkEnabled,
     required this._cursorBlinkVisible,
     required this._alwaysShowCursor,
     this._onEditableRect,
     this._composingText,
-  }) : _painter = TerminalPainter(
+  }) : _overrideTerminalCursor = overrideTerminalCursor,
+       _painter = TerminalPainter(
          theme: theme,
          textStyle: textStyle,
          textScaler: textScaler,
@@ -127,6 +129,12 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   }
 
   TerminalCursorType _cursorType;
+  bool _overrideTerminalCursor;
+  set overrideTerminalCursor(bool value) {
+    if (value == _overrideTerminalCursor) return;
+    _overrideTerminalCursor = value;
+    markNeedsPaint();
+  }
   set cursorType(TerminalCursorType value) {
     if (value == _cursorType) return;
     _cursorType = value;
@@ -659,7 +667,9 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   }
 
   TerminalCursorType get _effectiveCursorType {
-    return _terminal.cursorTypeOverride ?? _cursorType;
+    return _overrideTerminalCursor
+        ? _cursorType
+        : _terminal.cursorTypeOverride ?? _cursorType;
   }
 
   double get _viewportHeight {

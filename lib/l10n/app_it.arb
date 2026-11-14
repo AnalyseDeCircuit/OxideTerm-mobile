@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "Forma del cursore",
+  "cursorBlock": "Blocco",
+  "cursorUnderline": "Sottolineatura",
+  "cursorBar": "Barra verticale",
+  "cursorBlink": "Cursore lampeggiante",
   "connectionRefused": "Connessione rifiutata. Controlla la porta e il servizio SSH.",
   "hostUnreachable": "Host non raggiungibile. Controlla Wi-Fi, VPN e autorizzazioni di rete.",
   "networkPermissionDenied": "Accesso alla rete bloccato dal sistema. Controlla le autorizzazioni di rete dell’app.",

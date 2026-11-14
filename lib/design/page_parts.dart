@@ -37,15 +37,22 @@ class PageHeader extends StatelessWidget {
             textScaler: MediaQuery.textScalerOf(context),
           )..layout();
           final sideLimit = constraints.maxWidth * .3;
-          final backWidth = (painter.width + 16 + (showBackIcon ? 16 : 0))
-              .clamp(0.0, sideLimit);
+          final labeledWidth = painter.width + 16 + (showBackIcon ? 16 : 0);
+          final iconOnly = showBackIcon && labeledWidth > sideLimit;
+          final sideWidth = iconOnly && trailing == null
+              ? 44.0.clamp(0.0, sideLimit)
+              : sideLimit;
+          final backWidth = (iconOnly ? 32.0 : labeledWidth).clamp(
+            0.0,
+            sideLimit,
+          );
           painter.dispose();
           return Row(
             spacing: 8,
             children: [
               if (onBack != null)
                 SizedBox(
-                  width: sideLimit,
+                  width: sideWidth,
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     heightFactor: 1,
@@ -69,7 +76,15 @@ class PageHeader extends StatelessWidget {
                                     size: 16,
                                     color: palette.secondary,
                                   ),
-                                Flexible(child: Text(label, style: backStyle)),
+                                if (!iconOnly)
+                                  Flexible(
+                                    child: Text(
+                                      label,
+                                      style: backStyle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -96,7 +111,7 @@ class PageHeader extends StatelessWidget {
               ),
               if (onBack != null)
                 SizedBox(
-                  width: sideLimit,
+                  width: sideWidth,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
                     heightFactor: 1,

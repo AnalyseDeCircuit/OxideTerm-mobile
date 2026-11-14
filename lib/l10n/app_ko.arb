@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "커서 모양",
+  "cursorBlock": "블록",
+  "cursorUnderline": "밑줄",
+  "cursorBar": "세로 막대",
+  "cursorBlink": "커서 깜박임",
   "connectionRefused": "연결이 거부되었습니다. 포트와 SSH 서비스를 확인하세요.",
   "hostUnreachable": "호스트에 연결할 수 없습니다. Wi-Fi, VPN 및 네트워크 권한을 확인하세요.",
   "networkPermissionDenied": "시스템에서 네트워크 접근을 차단했습니다. 앱의 네트워크 권한을 확인하세요.",

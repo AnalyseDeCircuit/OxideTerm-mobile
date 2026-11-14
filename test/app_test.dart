@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -7,9 +8,13 @@ import 'package:oxideterm_mobile/app.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
 import 'package:oxideterm_mobile/screens/theme_picker.dart';
+import 'package:oxideterm_mobile/screens/resource_lists.dart';
+import 'package:oxideterm_mobile/screens/connection_sheets.dart';
 import 'package:oxideterm_mobile/design/components.dart';
+import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/settings/settings_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xterm/xterm.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -19,6 +24,56 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
   });
+
+  testWidgets(
+    'cursor shape and blinking can be chosen independently and persist',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 800);
+      tester.view.devicePixelRatio = 1;
+      tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(
+        OxideTermApp(settings: settings, workspace: workspace),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      for (final choice in [
+        (TerminalCursorType.underline, 'Underline'),
+        (TerminalCursorType.verticalBar, 'Bar'),
+        (TerminalCursorType.block, 'Block'),
+      ]) {
+        await tester.ensureVisible(find.text('Cursor style'));
+        await tester.tap(find.text('Cursor style'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(choice.$2).last);
+        await tester.pumpAndSettle();
+        expect(settings.cursorType, choice.$1);
+        expect(settings.cursorBlink, isFalse);
+        final restored = (await tester.runAsync(AppSettings.load))!;
+        expect(restored.cursorType, choice.$1);
+        restored.dispose();
+      }
+      final blink = find.byWidgetPredicate(
+        (w) => w is CompactSwitch && w.label == 'Blinking cursor',
+      );
+      await tester.ensureVisible(blink);
+      await tester.tap(blink);
+      await tester.pumpAndSettle();
+      expect(settings.cursorBlink, isTrue);
+      final restored = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(restored.dispose);
+      expect(restored.cursorBlink, isTrue);
+      expect(restored.cursorType, TerminalCursorType.block);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('tab transitions animate and respect reduced motion', (
     tester,
@@ -47,8 +102,20 @@ void main() {
     final opacity = tester
         .widgetList<FadeTransition>(entering)
         .fold<double>(1, (value, fade) => value * fade.opacity.value);
-    expect(opacity, greaterThan(0));
-    expect(opacity, lessThan(1));
+    expect(opacity, 0, reason: 'The old page leaves before new text appears');
+    List<double> opacities(Finder content) => content.evaluate().map((element) {
+      var opacity = 1.0;
+      element.visitAncestorElements((ancestor) {
+        final widget = ancestor.widget;
+        if (widget is FadeTransition) opacity *= widget.opacity.value;
+        return true;
+      });
+      return opacity;
+    }).toList();
+    expect(opacities(find.byType(HostsBody)).where((v) => v > 0), hasLength(1));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(opacities(find.byType(HostsBody)), everyElement(0.0));
+    expect(opacities(find.text('Host list')).where((v) => v > 0), hasLength(1));
     // Another tap during the transition must select the new destination.
     await tester.tap(find.text('Keys'));
     await tester.pumpAndSettle();
@@ -85,6 +152,62 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'settings subpages slide on iOS, support swipe back and reduced motion',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      tester.view.physicalSize = const Size(391, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(
+        OxideTermApp(settings: settings, workspace: workspace),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      for (final item in [
+        ('Terminal font', 'font'),
+        ('Appearance', 'theme'),
+        ('Language', 'language'),
+      ]) {
+        await tester.ensureVisible(find.text(item.$1));
+        await tester.tap(find.text(item.$1));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        final header = find.byType(PageHeader);
+        expect(tester.getTopLeft(header).dx, greaterThan(0));
+        expect(
+          ModalRoute.of(tester.element(header))!.settings.name,
+          '/settings/${item.$2}',
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(header).dx, closeTo(0, .01));
+        await tester.dragFrom(const Offset(1, 200), const Offset(330, 0));
+        await tester.pumpAndSettle();
+        expect(header, findsNothing);
+      }
+      tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Terminal font'));
+      await tester.tap(find.text('Terminal font'));
+      await tester.pump();
+      expect(tester.getTopLeft(find.byType(PageHeader)).dx, closeTo(0, .01));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('decimal settings stay fully visible beside their units', (
     tester,
@@ -166,6 +289,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('host and file quick connections share the header position', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(391, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    final workspace = await Workspace.load();
+    addTearDown(settings.dispose);
+    addTearDown(workspace.dispose);
+    await tester.pumpWidget(
+      OxideTermApp(settings: settings, workspace: workspace),
+    );
+    await tester.pumpAndSettle();
+    final hostButton = find.byTooltip('Quick SSH connection');
+    final position = tester.getCenter(hostButton);
+    expect(position.dy, lessThan(44));
+    await tester.tap(hostButton);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<QuickConnectSheet>(find.byType(QuickConnectSheet)).sftp,
+      isFalse,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Files'));
+    await tester.pumpAndSettle();
+    final fileButton = find.byTooltip('Quick SFTP connection');
+    expect(fileButton, findsOneWidget);
+    expect(tester.getCenter(fileButton), position);
+    await tester.tap(fileButton);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<QuickConnectSheet>(find.byType(QuickConnectSheet)).sftp,
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('settings geometry matches the approved 391px viewport', (
     tester,
   ) async {
@@ -186,10 +351,10 @@ void main() {
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     final groups = find.byType(SurfaceGroup);
-    expect(tester.getRect(groups.at(0)), const Rect.fromLTWH(16, 52, 359, 224));
+    expect(tester.getRect(groups.at(0)), const Rect.fromLTWH(16, 52, 359, 312));
     expect(
       tester.getRect(groups.at(1)),
-      const Rect.fromLTWH(16, 292, 359, 132),
+      const Rect.fromLTWH(16, 380, 359, 132),
     );
     expect(tester.widget<Text>(find.text('外观主题')).style!.fontSize, 14.5);
     for (final row in tester.widgetList<SettingsRow>(

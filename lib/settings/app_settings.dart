@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xterm/xterm.dart';
 
 import '../design/app_palette.dart';
 
@@ -14,6 +15,8 @@ class AppSettings extends ChangeNotifier {
     this._fontSize,
     this._expandedKeys,
     this._hardwareKeyboard,
+    this._cursorType,
+    this._cursorBlink,
   );
 
   final SharedPreferencesAsync _storage;
@@ -25,6 +28,8 @@ class AppSettings extends ChangeNotifier {
   double _fontSize;
   bool _expandedKeys;
   bool _hardwareKeyboard;
+  TerminalCursorType _cursorType;
+  bool _cursorBlink;
 
   static const fonts = [
     'JetBrains Mono',
@@ -39,6 +44,8 @@ class AppSettings extends ChangeNotifier {
   double get fontSize => _fontSize;
   bool get expandedKeys => _expandedKeys;
   bool get hardwareKeyboard => _hardwareKeyboard;
+  TerminalCursorType get cursorType => _cursorType;
+  bool get cursorBlink => _cursorBlink;
 
   Locale? get locale => _locale;
   AppPalette get palette => palettes.firstWhere((item) => item.id == _themeId);
@@ -50,6 +57,7 @@ class AppSettings extends ChangeNotifier {
     final language = await storage.getString('language');
     final themeId = await storage.getString('theme') ?? 'default';
     final transparency = await storage.getDouble('glassTransparency') ?? .36;
+    final cursorType = await storage.getString('terminalCursorType');
     return AppSettings._(
       storage,
       palettes,
@@ -60,6 +68,11 @@ class AppSettings extends ChangeNotifier {
       (await storage.getDouble('terminalFontSize') ?? 13).clamp(8, 32),
       await storage.getBool('expandedKeys') ?? false,
       await storage.getBool('hardwareKeyboard') ?? false,
+      TerminalCursorType.values
+              .where((type) => type.name == cursorType)
+              .firstOrNull ??
+          TerminalCursorType.block,
+      await storage.getBool('terminalCursorBlink') ?? false,
     );
   }
 
@@ -130,6 +143,18 @@ class AppSettings extends ChangeNotifier {
   Future<void> setHardwareKeyboard(bool value) async {
     await _storage.setBool('hardwareKeyboard', value);
     _hardwareKeyboard = value;
+    notifyListeners();
+  }
+
+  Future<void> setCursorType(TerminalCursorType value) async {
+    await _storage.setString('terminalCursorType', value.name);
+    _cursorType = value;
+    notifyListeners();
+  }
+
+  Future<void> setCursorBlink(bool value) async {
+    await _storage.setBool('terminalCursorBlink', value);
+    _cursorBlink = value;
     notifyListeners();
   }
 }

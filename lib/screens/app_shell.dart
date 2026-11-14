@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
+import 'package:xterm/xterm.dart';
 
 import '../design/app_palette.dart';
 import '../design/components.dart';
@@ -327,7 +328,7 @@ class _AppShellState extends State<AppShell>
   bool _searchOpen = false;
   bool _knownHosts = false;
   String _query = '';
-  String? _settingsPage;
+  VoidCallback? _refreshSettingsPage;
   double? _dragTransparency;
   bool _saving = false;
   String? _groupFilter;
@@ -548,7 +549,9 @@ class _AppShellState extends State<AppShell>
   );
 
   Future<void> _save(Future<void> Function() operation) async {
+    if (_saving) return;
     setState(() => _saving = true);
+    _refreshSettingsPage?.call();
     try {
       await operation();
     } catch (_) {
@@ -562,6 +565,7 @@ class _AppShellState extends State<AppShell>
           _saving = false;
           _dragTransparency = null;
         });
+        _refreshSettingsPage?.call();
       }
     }
   }
@@ -572,7 +576,6 @@ class _AppShellState extends State<AppShell>
       _tab = index;
       _searchOpen = false;
       _query = '';
-      _settingsPage = null;
     });
   }
 
@@ -584,24 +587,12 @@ class _AppShellState extends State<AppShell>
       strings.keys,
       strings.settings,
     ];
-    final title = _settingsPage == 'font'
-        ? strings.terminalFont
-        : _settingsPage == 'theme'
-        ? strings.appearance
-        : _settingsPage == 'language'
-        ? strings.language
-        : titles[_tab];
+    final title = titles[_tab];
     return PopScope(
-      canPop: _settingsPage == null && _tab == 0,
+      canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
-          setState(() {
-            if (_settingsPage != null) {
-              _settingsPage = null;
-            } else {
-              _switchTab(0);
-            }
-          });
+          _switchTab(0);
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -613,7 +604,7 @@ class _AppShellState extends State<AppShell>
             child: Stack(
               children: [
                 ContentTransition(
-                  identity: '$_tab/$_settingsPage',
+                  identity: _tab,
                   child: Column(
                     children: [
                       _header(title),
@@ -624,16 +615,17 @@ class _AppShellState extends State<AppShell>
                             : const SizedBox(width: double.infinity),
                       ),
                       Expanded(
-                        child: ContentTransition(
-                          identity: _tab == 2 ? _knownHosts : _tab,
-                          child: _body(),
-                        ),
+                        child: _tab == 2
+                            ? ContentTransition(
+                                identity: _knownHosts,
+                                child: _body(),
+                              )
+                            : _body(),
                       ),
                     ],
                   ),
                 ),
-                if (_settingsPage != 'language' &&
-                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                if (MediaQuery.viewInsetsOf(context).bottom == 0)
                   DockVignette(palette: palette),
                 if (_tab == 1 &&
                     _transfers != null &&
@@ -644,8 +636,7 @@ class _AppShellState extends State<AppShell>
                     bottom: 72,
                     child: _hubTransfer(),
                   ),
-                if (_settingsPage != 'language' &&
-                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                if (MediaQuery.viewInsetsOf(context).bottom == 0)
                   PositionedDirectional(
                     start: 12,
                     end: 12,
@@ -660,135 +651,98 @@ class _AppShellState extends State<AppShell>
     );
   }
 
-  Widget _header(String title) => _settingsPage != null
-      ? PageHeader(
-          title: title,
-          palette: palette,
-          backLabel: strings.settings,
-          onBack: () => setState(() => _settingsPage = null),
-          trailing: _settingsPage == 'language'
-              ? null
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 120),
-                  child: Text(
-                    _settingsPage == 'theme'
-                        ? palette.name
-                        : '${settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.muted,
-                      fontFamily: _settingsPage == 'font'
-                          ? settings.font
-                          : null,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-        )
-      : Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              children: [
-                if (_settingsPage != null)
-                  SmallIconButton(
-                    icon: 'back',
-                    label: strings.back,
-                    onPressed: () => setState(() => _settingsPage = null),
-                  ),
-                Expanded(
-                  child: _settingsPage == null && _tab == 0
-                      ? SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              FilterChipButton(
-                                label: strings.all,
-                                selected: _groupFilter == null,
-                                palette: palette,
-                                onPressed: () => setState(() {
-                                  _query = '';
-                                  _groupFilter = null;
-                                }),
-                              ),
-                              for (final group in widget.workspace.groups)
-                                FilterChipButton(
-                                  label: group.name,
-                                  selected: _groupFilter == group.id,
-                                  palette: palette,
-                                  onPressed: () =>
-                                      setState(() => _groupFilter = group.id),
-                                ),
-                              SmallIconButton(
-                                icon: 'edit',
-                                label: strings.groups,
-                                onPressed: _openGroups,
-                              ),
-                            ],
-                          ),
-                        )
-                      : _settingsPage == null && _tab == 2
-                      ? SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              FilterChipButton(
-                                label: strings.privateKeys(_vault.keys.length),
-                                selected: !_knownHosts,
-                                palette: palette,
-                                onPressed: () =>
-                                    setState(() => _knownHosts = false),
-                              ),
-                              FilterChipButton(
-                                label: strings.knownHosts(
-                                  _known.entries.length,
-                                ),
-                                selected: _knownHosts,
-                                palette: palette,
-                                onPressed: () =>
-                                    setState(() => _knownHosts = true),
-                              ),
-                            ],
-                          ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: _settingsPage == null ? 17 : 15.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: _settingsPage == null
-                                  ? -.408
-                                  : -.279,
-                            ),
-                          ),
+  Widget _header(String title) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        children: [
+          Expanded(
+            child: _tab == 0
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        FilterChipButton(
+                          label: strings.all,
+                          selected: _groupFilter == null,
+                          palette: palette,
+                          onPressed: () => setState(() {
+                            _query = '';
+                            _groupFilter = null;
+                          }),
                         ),
-                ),
-                if (_settingsPage == null && _tab < 2)
-                  SmallIconButton(
-                    icon: _searchOpen ? 'close' : 'search',
-                    label: _searchOpen
-                        ? strings.closeSearch
-                        : _tab == 0
-                        ? strings.searchHosts
-                        : strings.searchFiles,
-                    onPressed: () => setState(() {
-                      _searchOpen = !_searchOpen;
-                      _query = '';
-                    }),
+                        for (final group in widget.workspace.groups)
+                          FilterChipButton(
+                            label: group.name,
+                            selected: _groupFilter == group.id,
+                            palette: palette,
+                            onPressed: () =>
+                                setState(() => _groupFilter = group.id),
+                          ),
+                        SmallIconButton(
+                          icon: 'edit',
+                          label: strings.groups,
+                          onPressed: _openGroups,
+                        ),
+                      ],
+                    ),
+                  )
+                : _tab == 2
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        FilterChipButton(
+                          label: strings.privateKeys(_vault.keys.length),
+                          selected: !_knownHosts,
+                          palette: palette,
+                          onPressed: () => setState(() => _knownHosts = false),
+                        ),
+                        FilterChipButton(
+                          label: strings.knownHosts(_known.entries.length),
+                          selected: _knownHosts,
+                          palette: palette,
+                          onPressed: () => setState(() => _knownHosts = true),
+                        ),
+                      ],
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.408,
+                      ),
+                    ),
                   ),
-                if (_settingsPage == null && _tab == 0)
-                  SmallIconButton(
-                    icon: 'bolt',
-                    label: strings.quickConnect,
-                    onPressed: _quickConnect,
-                  ),
-              ],
-            ),
           ),
-        );
+          if (_tab < 2)
+            SmallIconButton(
+              icon: _searchOpen ? 'close' : 'search',
+              label: _searchOpen
+                  ? strings.closeSearch
+                  : _tab == 0
+                  ? strings.searchHosts
+                  : strings.searchFiles,
+              onPressed: () => setState(() {
+                _searchOpen = !_searchOpen;
+                _query = '';
+              }),
+            ),
+          if (_tab < 2)
+            SmallIconButton(
+              icon: 'bolt',
+              label: _tab == 0 ? strings.quickConnect : strings.quickSftp,
+              onPressed: () => _quickConnect(sftp: _tab == 1),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _search() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -812,9 +766,6 @@ class _AppShellState extends State<AppShell>
   );
 
   Widget _body() {
-    if (_settingsPage == 'font') return _fontPicker();
-    if (_settingsPage == 'theme') return _themePicker();
-    if (_settingsPage == 'language') return _languagePicker();
     return switch (_tab) {
       0 => HostsBody(
         hosts: widget.workspace.hosts,
@@ -949,6 +900,46 @@ class _AppShellState extends State<AppShell>
     );
   }
 
+  String _cursorName(TerminalCursorType type) => switch (type) {
+    TerminalCursorType.block => strings.cursorBlock,
+    TerminalCursorType.underline => strings.cursorUnderline,
+    TerminalCursorType.verticalBar => strings.cursorBar,
+  };
+
+  Future<void> _pickCursor() async {
+    final type = await showDesignSheet<TerminalCursorType>(
+      context,
+      palette: palette,
+      builder: (sheetContext) => SheetFrame(
+        palette: palette,
+        transparency: settings.transparency,
+        children: [
+          sheetTitle(strings.cursorStyle, palette),
+          SurfaceGroup(
+            palette: palette,
+            child: Column(
+              children: [
+                for (final type in TerminalCursorType.values) ...[
+                  if (type != TerminalCursorType.values.first) _divider(),
+                  SettingsRow(
+                    title: _cursorName(type),
+                    trailing: settings.cursorType == type
+                        ? DesignIcon('check', color: palette.accent)
+                        : const SizedBox(width: 16),
+                    onTap: () => Navigator.pop(sheetContext, type),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (type != null && mounted) {
+      await _save(() => settings.setCursorType(type));
+    }
+  }
+
   List<Widget> _settingsRows() => [
     SurfaceGroup(
       palette: palette,
@@ -977,13 +968,13 @@ class _AppShellState extends State<AppShell>
                 Flexible(child: _value(palette.name)),
               ],
             ),
-            onTap: () => setState(() => _settingsPage = 'theme'),
+            onTap: () => _openSettingsPage('theme'),
           ),
           _divider(),
           SettingsRow(
             title: strings.terminalFont,
             trailing: _value(settings.font, fontFamily: settings.font),
-            onTap: () => setState(() => _settingsPage = 'font'),
+            onTap: () => _openSettingsPage('font'),
           ),
           _divider(),
           SettingsRow(
@@ -1013,6 +1004,24 @@ class _AppShellState extends State<AppShell>
                   _fontStep(1, strings.increaseFont),
                 ],
               ),
+            ),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.cursorStyle,
+            trailing: _value(_cursorName(settings.cursorType)),
+            onTap: _saving ? null : _pickCursor,
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.cursorBlink,
+            trailing: CompactSwitch(
+              value: settings.cursorBlink,
+              label: strings.cursorBlink,
+              palette: palette,
+              onChanged: _saving
+                  ? null
+                  : (value) => _save(() => settings.setCursorBlink(value)),
             ),
           ),
           _divider(),
@@ -1169,7 +1178,7 @@ class _AppShellState extends State<AppShell>
                   _ => strings.followSystem,
                 },
         ),
-        onTap: () => setState(() => _settingsPage = 'language'),
+        onTap: () => _openSettingsPage('language'),
       ),
     ),
   ];
@@ -1391,6 +1400,101 @@ class _AppShellState extends State<AppShell>
     );
   }
 
+  Future<void> _openSettingsPage(String page) async {
+    if (_refreshSettingsPage != null) return;
+    _refreshSettingsPage = () {};
+    Widget buildPage(BuildContext pageContext) => StatefulBuilder(
+      builder: (pageContext, setPageState) {
+        _refreshSettingsPage = () {
+          if (pageContext.mounted) setPageState(() {});
+        };
+        return ListenableBuilder(
+          listenable: settings,
+          builder: (_, _) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: palette.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+            child: Scaffold(
+              backgroundColor: palette.background,
+              body: SafeArea(
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        PageHeader(
+                          title: switch (page) {
+                            'font' => strings.terminalFont,
+                            'theme' => strings.appearance,
+                            _ => strings.language,
+                          },
+                          palette: palette,
+                          backLabel: strings.settings,
+                          onBack: () => Navigator.pop(pageContext),
+                          trailing: page == 'language'
+                              ? null
+                              : ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 120,
+                                  ),
+                                  child: Text(
+                                    page == 'theme'
+                                        ? palette.name
+                                        : '${settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: palette.muted,
+                                      fontFamily: page == 'font'
+                                          ? settings.font
+                                          : null,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                        ),
+                        Expanded(
+                          child: switch (page) {
+                            'font' => _fontPicker(),
+                            'theme' => _themePicker(),
+                            _ => _languagePicker(),
+                          },
+                        ),
+                      ],
+                    ),
+                    if (page != 'language' &&
+                        MediaQuery.viewInsetsOf(pageContext).bottom == 0) ...[
+                      DockVignette(palette: palette),
+                      PositionedDirectional(
+                        start: 12,
+                        end: 12,
+                        bottom: 16,
+                        child: _dock(_titles, closeRoute: true),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    final routeSettings = RouteSettings(name: '/settings/$page');
+    final PageRoute<void> route = MediaQuery.disableAnimationsOf(context)
+        ? PageRouteBuilder<void>(
+            settings: routeSettings,
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (ctx, _, _) => buildPage(ctx),
+          )
+        : MaterialPageRoute<void>(settings: routeSettings, builder: buildPage);
+    try {
+      await Navigator.push(context, route);
+      await route.completed;
+    } finally {
+      _refreshSettingsPage = null;
+    }
+  }
+
   Widget _themePicker() => ThemePicker(
     settings: settings,
     onSelected: _saving
@@ -1404,7 +1508,7 @@ class _AppShellState extends State<AppShell>
         transparency: _dragTransparency ?? settings.transparency,
         selectedIndex: _tab,
         knownHosts: _knownHosts,
-        showAction: !closeRoute,
+        showAction: !closeRoute && _tab != 1,
         onSelected: (index) {
           if (closeRoute) {
             Navigator.of(context).popUntil((route) => route.isFirst);

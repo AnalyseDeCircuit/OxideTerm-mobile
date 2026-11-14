@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "光标样式",
+  "cursorBlock": "方块",
+  "cursorUnderline": "下划线",
+  "cursorBar": "竖线",
+  "cursorBlink": "光标闪烁",
   "connectionRefused": "连接被拒绝，请检查端口和 SSH 服务。",
   "hostUnreachable": "无法到达主机，请检查无线网络、VPN 和网络权限。",
   "networkPermissionDenied": "网络访问被系统阻止，请检查应用的网络权限。",

@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "Kiểu con trỏ",
+  "cursorBlock": "Khối",
+  "cursorUnderline": "Gạch dưới",
+  "cursorBar": "Vạch đứng",
+  "cursorBlink": "Con trỏ nhấp nháy",
   "connectionRefused": "Kết nối bị từ chối. Hãy kiểm tra cổng và dịch vụ SSH.",
   "hostUnreachable": "Không thể truy cập máy chủ. Hãy kiểm tra Wi-Fi, VPN và quyền truy cập mạng.",
   "networkPermissionDenied": "Hệ thống đã chặn truy cập mạng. Hãy kiểm tra quyền truy cập mạng của ứng dụng.",

@@ -19,6 +19,8 @@ class TerminalPage extends StatefulWidget {
     this.terminal,
     this.liveTerminal,
     this.fontSize = 13,
+    this.cursorType = TerminalCursorType.block,
+    this.cursorBlink = false,
     this.statusMessage,
     required this.palette,
     required this.transparency,
@@ -40,6 +42,8 @@ class TerminalPage extends StatefulWidget {
   final Widget? terminal;
   final MobileTerminal? liveTerminal;
   final double fontSize;
+  final TerminalCursorType cursorType;
+  final bool cursorBlink;
   final String? statusMessage;
   final AppPalette palette;
   final double transparency;
@@ -141,6 +145,8 @@ class _TerminalPageState extends State<TerminalPage> {
       'Tab' => '\t',
       '↑' => '\x1b[A',
       '↓' => '\x1b[B',
+      '←' => '\x1b[D',
+      '→' => '\x1b[C',
       'Home' => '\x1b[H',
       'End' => '\x1b[F',
       '^C' => '\x03',
@@ -221,6 +227,10 @@ class _TerminalPageState extends State<TerminalPage> {
       keyboardType: TextInputType.text,
       deleteDetection: true,
       keyboardAppearance: p.brightness,
+      cursorType: widget.cursorType,
+      cursorBlink:
+          widget.cursorBlink && !MediaQuery.disableAnimationsOf(context),
+      overrideTerminalCursor: true,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       textStyle: TerminalStyle(
         fontFamily: monoFont(context),
@@ -504,146 +514,133 @@ class _TerminalPageState extends State<TerminalPage> {
               ],
             ),
             Positioned.fill(
-              child: ContentTransition(
-                identity: _popover,
-                duration: motionFast,
-                child: _popover == null
-                    ? const SizedBox.expand()
-                    : SessionPopover(
-                        palette: p,
-                        transparency: widget.transparency,
-                        onDismiss: () => setState(() => _popover = null),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_popover == 'sessions') ...[
-                              for (final session in widget.sessions)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: session.id == widget.session.id
-                                        ? p.selection
-                                        : null,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Row(
+              child: SessionPopover(
+                visible: _popover != null,
+                palette: p,
+                transparency: widget.transparency,
+                onDismiss: () => setState(() => _popover = null),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_popover == 'sessions') ...[
+                      for (final session in widget.sessions)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: session.id == widget.session.id
+                                ? p.selection
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              _dot(
+                                session.status == ConnectionStatus.connected,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: widget.onSwitch == null
+                                      ? null
+                                      : () {
+                                          setState(() => _popover = null);
+                                          widget.onSwitch!(session);
+                                        },
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      _dot(
-                                        session.status ==
-                                            ConnectionStatus.connected,
+                                      Text(
+                                        session.host.name,
+                                        style: const TextStyle(fontSize: 13),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: InkWell(
-                                          onTap: widget.onSwitch == null
-                                              ? null
-                                              : () {
-                                                  setState(
-                                                    () => _popover = null,
-                                                  );
-                                                  widget.onSwitch!(session);
-                                                },
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                session.host.name,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                              Text(
-                                                '${session.connectionId} · ${session.status == ConnectionStatus.connected ? session.command : s.disconnected}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontFamily: monoFont(context),
-                                                  color: p.muted,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                      Text(
+                                        '${session.connectionId} · ${session.status == ConnectionStatus.connected ? session.command : s.disconnected}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontFamily: monoFont(context),
+                                          color: p.muted,
                                         ),
-                                      ),
-                                      SmallIconButton(
-                                        icon: 'close',
-                                        label: s.closeTerminal,
-                                        onPressed: widget.onCloseSession == null
-                                            ? null
-                                            : () => widget.onCloseSession!(
-                                                session,
-                                              ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ActionButton(
-                                      label: s.newTerminal,
-                                      palette: p,
-                                      height: 36,
-                                      onPressed: widget.onNewTerminal,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: ActionButton(
-                                      label: s.newConnection,
-                                      palette: p,
-                                      height: 36,
-                                      onPressed: widget.onNewConnection,
-                                    ),
-                                  ),
-                                ],
                               ),
-                            ] else ...[
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ActionButton(
-                                      label: s.paste,
-                                      palette: p,
-                                      height: 36,
-                                      onPressed: _readClipboard,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: ActionButton(
-                                      label: s.closeTerminal,
-                                      palette: p,
-                                      height: 36,
-                                      onPressed: widget.onCloseSession == null
-                                          ? null
-                                          : () => widget.onCloseSession!(
-                                              widget.session,
-                                            ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              ActionButton(
-                                label: s.disconnectConnection,
-                                palette: p,
-                                height: 36,
-                                danger: true,
-                                filledDanger: false,
-                                onPressed: widget.onDisconnect,
+                              SmallIconButton(
+                                icon: 'close',
+                                label: s.closeTerminal,
+                                onPressed: widget.onCloseSession == null
+                                    ? null
+                                    : () => widget.onCloseSession!(session),
                               ),
                             ],
-                          ],
+                          ),
                         ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ActionButton(
+                              label: s.newTerminal,
+                              palette: p,
+                              height: 36,
+                              onPressed: widget.onNewTerminal,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ActionButton(
+                              label: s.newConnection,
+                              palette: p,
+                              height: 36,
+                              onPressed: widget.onNewConnection,
+                            ),
+                          ),
+                        ],
                       ),
+                    ] else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ActionButton(
+                              label: s.paste,
+                              palette: p,
+                              height: 36,
+                              onPressed: _readClipboard,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ActionButton(
+                              label: s.closeTerminal,
+                              palette: p,
+                              height: 36,
+                              onPressed: widget.onCloseSession == null
+                                  ? null
+                                  : () =>
+                                        widget.onCloseSession!(widget.session),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ActionButton(
+                        label: s.disconnectConnection,
+                        palette: p,
+                        height: 36,
+                        danger: true,
+                        filledDanger: false,
+                        onPressed: widget.onDisconnect,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -719,134 +716,140 @@ class _TerminalPageState extends State<TerminalPage> {
     ),
   );
 
-  Widget _keybar() => GlassSurface(
-    palette: p,
-    transparency: widget.transparency,
-    radius: 18,
-    child: ContentSizeTransition(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: const EdgeInsets.all(4.5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final base = [
-                  'Esc',
-                  'Tab',
-                  'Ctrl',
-                  'Alt',
-                ].fold<double>(0, (sum, key) => sum + _keyWidth(key));
-                final minimum =
-                    base +
-                    (widget.hardwareKeyboard
-                        ? _keyWidth(s.paste) + 16
-                        : 88 + 68 + 24);
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: widget.hardwareKeyboard
-                        ? minimum
-                        : constraints.maxWidth.clamp(minimum, double.infinity),
-                    child: Row(
-                      spacing: 4,
-                      mainAxisSize: widget.hardwareKeyboard
-                          ? MainAxisSize.min
-                          : MainAxisSize.max,
-                      children: [
-                        _key('Esc'),
-                        _key('Tab'),
-                        _key(
-                          'Ctrl',
-                          state: _ctrl,
-                          onTap: () => _setCtrl(_ctrl == 0 ? 1 : 0),
-                          onDoubleTap: () => _setCtrl(2),
-                        ),
-                        _key(
-                          'Alt',
-                          state: _alt,
-                          onTap: () => _setAlt(_alt == 0 ? 1 : 0),
-                          onDoubleTap: () => _setAlt(2),
-                        ),
-                        if (!widget.hardwareKeyboard) ...[
-                          Expanded(child: _dial()),
-                          _key(
-                            '',
-                            icon: 'rows',
-                            semantic: _expanded ? s.collapseKeys : s.expandKeys,
-                            state: _expanded ? 1 : 0,
-                            onTap: () => setState(() => _expanded = !_expanded),
-                          ),
-                          _key(
-                            '',
-                            icon: MediaQuery.viewInsetsOf(context).bottom > 0
-                                ? 'kbHide'
-                                : 'keyboard',
-                            semantic:
-                                MediaQuery.viewInsetsOf(context).bottom > 0
-                                ? s.hideKeyboard
-                                : s.showKeyboard,
-                            onTap:
-                                widget.onToggleKeyboard ??
-                                () {
-                                  if (!_canInput) return;
-                                  if (MediaQuery.viewInsetsOf(context).bottom >
-                                      0) {
-                                    _viewKey.currentState?.closeKeyboard();
-                                  } else {
-                                    _viewKey.currentState?.requestKeyboard();
-                                  }
-                                },
-                          ),
-                        ] else
-                          _key(s.paste, onTap: _readClipboard),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            if (!widget.hardwareKeyboard && _expanded) ...[
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+  Widget _keybar() {
+    // Scaffold removes the keyboard inset from its body descendants.
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return GlassSurface(
+      palette: p,
+      transparency: widget.transparency,
+      radius: 18,
+      child: ContentSizeTransition(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(4.5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final base = [
+                    'Esc',
+                    'Tab',
+                    'Ctrl',
+                    'Alt',
+                  ].fold<double>(0, (sum, key) => sum + _keyWidth(key));
+                  final minimum =
+                      base +
+                      (widget.hardwareKeyboard
+                          ? _keyWidth(s.paste) + 16
+                          : 88 + 68 + 24);
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: widget.hardwareKeyboard
+                          ? minimum
+                          : constraints.maxWidth.clamp(
+                              minimum,
+                              double.infinity,
+                            ),
                       child: Row(
                         spacing: 4,
+                        mainAxisSize: widget.hardwareKeyboard
+                            ? MainAxisSize.min
+                            : MainAxisSize.max,
                         children: [
-                          for (final key in [
-                            '↑',
-                            '↓',
-                            '|',
-                            '/',
-                            '-',
-                            '~',
-                            ':',
-                            '_',
-                            r'$',
-                            '^C',
-                            '^B',
-                            'Home',
-                            'End',
-                          ])
-                            _key(key),
+                          _key('Esc'),
+                          _key('Tab'),
+                          _key(
+                            'Ctrl',
+                            state: _ctrl,
+                            onTap: () => _setCtrl(_ctrl == 0 ? 1 : 0),
+                            onDoubleTap: () => _setCtrl(2),
+                          ),
+                          _key(
+                            'Alt',
+                            state: _alt,
+                            onTap: () => _setAlt(_alt == 0 ? 1 : 0),
+                            onDoubleTap: () => _setAlt(2),
+                          ),
+                          if (!widget.hardwareKeyboard) ...[
+                            Expanded(child: _dial()),
+                            _key(
+                              '',
+                              icon: 'rows',
+                              semantic: _expanded
+                                  ? s.collapseKeys
+                                  : s.expandKeys,
+                              state: _expanded ? 1 : 0,
+                              onTap: () =>
+                                  setState(() => _expanded = !_expanded),
+                            ),
+                            _key(
+                              '',
+                              icon: keyboardVisible ? 'kbHide' : 'keyboard',
+                              semantic: keyboardVisible
+                                  ? s.hideKeyboard
+                                  : s.showKeyboard,
+                              onTap:
+                                  widget.onToggleKeyboard ??
+                                  () {
+                                    if (!_canInput) return;
+                                    if (keyboardVisible) {
+                                      _viewKey.currentState?.closeKeyboard();
+                                    } else {
+                                      _viewKey.currentState?.requestKeyboard();
+                                    }
+                                  },
+                            ),
+                          ] else
+                            _key(s.paste, onTap: _readClipboard),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  _key(s.paste, onTap: _readClipboard),
-                ],
+                  );
+                },
               ),
+              if (!widget.hardwareKeyboard && _expanded) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          spacing: 4,
+                          children: [
+                            for (final key in [
+                              '↑',
+                              '↓',
+                              '←',
+                              '→',
+                              '|',
+                              '/',
+                              '-',
+                              ':',
+                              '_',
+                              '^C',
+                              '^B',
+                              'Home',
+                              'End',
+                            ])
+                              _key(key),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    _key(s.paste, onTap: _readClipboard),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   double _keyWidth(String value) {
     final painter = TextPainter(

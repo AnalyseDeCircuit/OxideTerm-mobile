@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "Cursorform",
+  "cursorBlock": "Block",
+  "cursorUnderline": "Unterstrich",
+  "cursorBar": "Senkrechter Strich",
+  "cursorBlink": "Blinkender Cursor",
   "connectionRefused": "Verbindung abgelehnt. Port und SSH-Dienst prüfen.",
   "hostUnreachable": "Host nicht erreichbar. WLAN, VPN und Netzwerkberechtigungen prüfen.",
   "networkPermissionDenied": "Netzwerkzugriff vom System blockiert. Netzwerkberechtigungen der App prüfen.",

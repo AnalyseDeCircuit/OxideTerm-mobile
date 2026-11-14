@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
-import '../design/motion.dart';
 import '../design/navigation_dock.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../workspace/session_info.dart';
@@ -550,139 +549,127 @@ class _FilesPageState extends State<FilesPage> {
                 child: widget.dock!,
               ),
             Positioned.fill(
-              child: ContentTransition(
-                identity: _popover,
-                duration: motionFast,
-                child: _popover == null
-                    ? const SizedBox.expand()
-                    : SessionPopover(
-                        palette: p,
-                        transparency: widget.transparency,
-                        onDismiss: () => setState(() => _popover = null),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_popover == 'sessions') ...[
-                              for (final session in widget.sessions)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: session.id == sf.id
-                                        ? p.selection
-                                        : null,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: InkWell(
-                                    onTap: widget.onSwitch == null
-                                        ? null
-                                        : () {
-                                            setState(() => _popover = null);
-                                            widget.onSwitch!(session);
-                                          },
-                                    child: Row(
-                                      children: [
-                                        _dot(
-                                          session.status ==
-                                              ConnectionStatus.connected,
+              child: SessionPopover(
+                visible: _popover != null,
+                palette: p,
+                transparency: widget.transparency,
+                onDismiss: () => setState(() => _popover = null),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_popover == 'sessions') ...[
+                      for (final session in widget.sessions)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: session.id == sf.id ? p.selection : null,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: InkWell(
+                            onTap: widget.onSwitch == null
+                                ? null
+                                : () {
+                                    setState(() => _popover = null);
+                                    widget.onSwitch!(session);
+                                  },
+                            child: Row(
+                              children: [
+                                _dot(
+                                  session.status == ConnectionStatus.connected,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        session.host.name,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                      Text(
+                                        '${session.path} · ${session.connectionId}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontFamily: monoFont(context),
+                                          color: p.muted,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                session.host.name,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                              Text(
-                                                '${session.path} · ${session.connectionId}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontFamily: monoFont(context),
-                                                  color: p.muted,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        SmallIconButton(
-                                          icon: 'close',
-                                          label: s.closeSftp,
-                                          onPressed: widget.onCloseOther == null
-                                              ? (session.id == sf.id
-                                                    ? widget.onClose
-                                                    : null)
-                                              : () => widget.onCloseOther!(
-                                                  session,
-                                                ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ActionButton(
-                                      label: s.newConnection,
-                                      palette: p,
-                                      height: 36,
-                                      onPressed: widget.onNewConnection,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: ActionButton(
-                                      label: s.allLocations,
-                                      palette: p,
-                                      height: 36,
-                                      onPressed: widget.onBack,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ] else ...[
-                              ActionButton(
-                                label: s.refresh,
-                                palette: p,
-                                height: 36,
-                                onPressed: !connected
-                                    ? null
-                                    : () {
-                                        setState(() => _popover = null);
-                                        widget.onRefresh?.call();
-                                      },
-                              ),
-                              const SizedBox(height: 4),
-                              ActionButton(
-                                label: s.closeSftp,
-                                palette: p,
-                                height: 36,
-                                onPressed: widget.onClose,
-                              ),
-                              const SizedBox(height: 4),
-                              ActionButton(
-                                label: s.disconnectConnection,
-                                palette: p,
-                                height: 36,
-                                danger: true,
-                                filledDanger: false,
-                                onPressed: widget.onDisconnect,
-                              ),
-                            ],
-                          ],
+                                SmallIconButton(
+                                  icon: 'close',
+                                  label: s.closeSftp,
+                                  onPressed: widget.onCloseOther == null
+                                      ? (session.id == sf.id
+                                            ? widget.onClose
+                                            : null)
+                                      : () => widget.onCloseOther!(session),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ActionButton(
+                              label: s.newConnection,
+                              palette: p,
+                              height: 36,
+                              onPressed: widget.onNewConnection,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ActionButton(
+                              label: s.allLocations,
+                              palette: p,
+                              height: 36,
+                              onPressed: widget.onBack,
+                            ),
+                          ),
+                        ],
                       ),
+                    ] else ...[
+                      ActionButton(
+                        label: s.refresh,
+                        palette: p,
+                        height: 36,
+                        onPressed: !connected
+                            ? null
+                            : () {
+                                setState(() => _popover = null);
+                                widget.onRefresh?.call();
+                              },
+                      ),
+                      const SizedBox(height: 4),
+                      ActionButton(
+                        label: s.closeSftp,
+                        palette: p,
+                        height: 36,
+                        onPressed: widget.onClose,
+                      ),
+                      const SizedBox(height: 4),
+                      ActionButton(
+                        label: s.disconnectConnection,
+                        palette: p,
+                        height: 36,
+                        danger: true,
+                        filledDanger: false,
+                        onPressed: widget.onDisconnect,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ],

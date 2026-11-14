@@ -1,4 +1,9 @@
 {
+  "cursorStyle": "Forme du curseur",
+  "cursorBlock": "Bloc",
+  "cursorUnderline": "Soulignement",
+  "cursorBar": "Barre verticale",
+  "cursorBlink": "Curseur clignotant",
   "connectionRefused": "Connexion refusée. Vérifiez le port et le service SSH.",
   "hostUnreachable": "Hôte inaccessible. Vérifiez le Wi-Fi, le VPN et les autorisations réseau.",
   "networkPermissionDenied": "Accès réseau bloqué par le système. Vérifiez les autorisations réseau de l’application.",

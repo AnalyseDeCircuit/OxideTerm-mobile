@@ -45,6 +45,7 @@ class TerminalView extends StatefulWidget {
     this.keyboardAppearance = Brightness.dark,
     this.cursorType = TerminalCursorType.block,
     this.cursorBlink = false,
+    this.overrideTerminalCursor = false,
     this.cursorBlinkInterval = const Duration(milliseconds: 530),
     this.alwaysShowCursor = false,
     this.deleteDetection = false,
@@ -128,6 +129,10 @@ class TerminalView extends StatefulWidget {
 
   /// Whether the cursor should blink. [false] by default to match legacy behavior.
   final bool cursorBlink;
+
+  /// Use the host's cursor shape and blink preference even when the remote
+  /// program requests a different style. Existing callers follow the program.
+  final bool overrideTerminalCursor;
 
   /// Interval used when [cursorBlink] is enabled.
   final Duration cursorBlinkInterval;
@@ -365,6 +370,7 @@ class TerminalViewState extends State<TerminalView>
       textSizeNoti.value = widget.textStyle.fontSize;
     }
     if (oldWidget.cursorBlink != widget.cursorBlink ||
+        oldWidget.overrideTerminalCursor != widget.overrideTerminalCursor ||
         oldWidget.cursorBlinkInterval != widget.cursorBlinkInterval ||
         oldWidget.alwaysShowCursor != widget.alwaysShowCursor) {
       _updateCursorBlink(resetVisible: true);
@@ -445,6 +451,7 @@ class TerminalViewState extends State<TerminalView>
                           theme: widget.theme,
                           focusNode: _focusNode,
                           cursorType: widget.cursorType,
+                          overrideTerminalCursor: widget.overrideTerminalCursor,
                           cursorBlinkEnabled: _cursorBlinkEnabled,
                           cursorBlinkVisible: cursorBlinkVisible,
                           alwaysShowCursor: widget.alwaysShowCursor,
@@ -650,7 +657,8 @@ class TerminalViewState extends State<TerminalView>
   }
 
   bool get _cursorBlinkEnabled {
-    return (widget.cursorBlink || widget.terminal.cursorBlinkMode) &&
+    return (widget.cursorBlink ||
+            (!widget.overrideTerminalCursor && widget.terminal.cursorBlinkMode)) &&
         _focusNode.hasFocus &&
         !widget.alwaysShowCursor;
   }
@@ -983,6 +991,7 @@ class _TerminalView extends LeafRenderObjectWidget {
     required this.theme,
     required this.focusNode,
     required this.cursorType,
+    required this.overrideTerminalCursor,
     required this.cursorBlinkEnabled,
     required this.cursorBlinkVisible,
     required this.alwaysShowCursor,
@@ -1012,6 +1021,8 @@ class _TerminalView extends LeafRenderObjectWidget {
 
   final TerminalCursorType cursorType;
 
+  final bool overrideTerminalCursor;
+
   final bool cursorBlinkEnabled;
 
   final bool cursorBlinkVisible;
@@ -1037,6 +1048,7 @@ class _TerminalView extends LeafRenderObjectWidget {
       theme: theme,
       focusNode: focusNode,
       cursorType: cursorType,
+      overrideTerminalCursor: overrideTerminalCursor,
       cursorBlinkEnabled: cursorBlinkEnabled,
       cursorBlinkVisible: cursorBlinkVisible,
       alwaysShowCursor: alwaysShowCursor,
@@ -1059,6 +1071,7 @@ class _TerminalView extends LeafRenderObjectWidget {
       ..theme = theme
       ..focusNode = focusNode
       ..cursorType = cursorType
+      ..overrideTerminalCursor = overrideTerminalCursor
       ..cursorBlinkEnabled = cursorBlinkEnabled
       ..cursorBlinkVisible = cursorBlinkVisible
       ..alwaysShowCursor = alwaysShowCursor

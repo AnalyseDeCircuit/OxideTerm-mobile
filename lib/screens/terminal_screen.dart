@@ -112,6 +112,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
         sessions: widget.connections.sessions.map((s) => s.info).toList(),
         liveTerminal: _active.terminal,
         fontSize: widget.settings.fontSize,
+        cursorType: widget.settings.cursorType,
+        cursorBlink: widget.settings.cursorBlink,
         palette: widget.settings.palette,
         transparency: widget.settings.transparency,
         expandedKeys: widget.settings.expandedKeys,

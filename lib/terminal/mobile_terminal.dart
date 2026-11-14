@@ -81,6 +81,8 @@ class MobileTerminal extends Terminal {
       'Tab' => TerminalKey.tab,
       '↑' => TerminalKey.arrowUp,
       '↓' => TerminalKey.arrowDown,
+      '←' => TerminalKey.arrowLeft,
+      '→' => TerminalKey.arrowRight,
       'Home' => TerminalKey.home,
       'End' => TerminalKey.end,
       _ => null,

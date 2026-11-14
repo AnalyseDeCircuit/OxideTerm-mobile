@@ -7,4 +7,7 @@ are vendored; the ServerBox application is not included.
 
 Local changes cover synchronized-output rendering, emoji cluster widths,
 IME Enter normalization, and routing all paste paths through the application's
-confirmation callback. Run the relevant upstream tests from this directory.
+confirmation callback. The host can also explicitly override remote cursor shape
+and blink requests so a user's saved cursor preferences remain effective; this
+is opt-in and existing callers still follow the remote program. Run the relevant
+upstream tests from this directory.

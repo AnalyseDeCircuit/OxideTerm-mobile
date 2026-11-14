@@ -26,8 +26,8 @@ class ContentTransition extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: motionDuration(context, duration),
-    switchInCurve: motionCurve,
-    switchOutCurve: motionCurve,
+    switchInCurve: const Interval(.5, 1, curve: motionCurve),
+    switchOutCurve: const Interval(.5, 1, curve: motionCurve),
     layoutBuilder: (current, previous) => Stack(
       alignment: Alignment.topCenter,
       children: [
