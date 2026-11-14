@@ -33,10 +33,14 @@ class TerminalSessionInfo {
     required this.command,
     required this.status,
     this.latency = '',
+    this.exited = false,
+    this.exitCode,
   });
   final String id, connectionId, command, latency;
   final HostProfile host;
   final ConnectionStatus status;
+  final bool exited;
+  final int? exitCode;
 }
 
 class PrivateKeyInfo {

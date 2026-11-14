@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:dartssh2/dartssh2.dart';
+import 'package:uuid/uuid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_palette.dart';
@@ -18,6 +22,10 @@ import 'host_menu.dart';
 import 'resource_lists.dart';
 import 'connection_sheets.dart';
 import 'key_sheets.dart';
+import '../ssh/connections.dart';
+import '../ssh/known_hosts.dart';
+import '../workspace/session_info.dart';
+import 'terminal_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.settings, required this.workspace});
@@ -28,7 +36,161 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell>
+    with WidgetsBindingObserver
+    implements ConnectionPrompts {
+  final _known = KnownHosts();
+  late final SshConnections _connections;
+  late final Future<void> _knownReady;
+
+  @override
+  void initState() {
+    super.initState();
+    _connections = SshConnections(
+      knownHosts: _known,
+      findHost: (id) =>
+          widget.workspace.hosts.where((h) => h.id == id).firstOrNull,
+    );
+    _knownReady = _known.load();
+    // Loading failure is reported when connecting rather than trusting an empty store.
+    unawaited(_knownReady.catchError((Object _) {}));
+    _connections.addListener(_refresh);
+    _known.addListener(_refresh);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _connections.checkAll();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _connections.removeListener(_refresh);
+    _connections.dispose();
+    _known.removeListener(_refresh);
+    _known.dispose();
+    super.dispose();
+  }
+
+  TerminalSession _createConnection(HostProfile host, {String? password}) {
+    final session = _connections.create(host);
+    unawaited(_startConnection(session, password));
+    return session;
+  }
+
+  Future<void> _startConnection(TerminalSession session, String? secret) async {
+    try {
+      await _knownReady;
+      if (!mounted) return;
+      final pending = _connections.connect(
+        session.connection,
+        this,
+        password: secret,
+      );
+      secret = null;
+      await pending;
+    } catch (_) {
+      _connections.disconnect(session.connection);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.saveFailed)));
+      }
+    } finally {
+      secret = null;
+    }
+  }
+
+  void _openTerminal(TerminalSession session) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => TerminalScreen(
+        connections: _connections,
+        session: session,
+        settings: settings,
+        prompts: this,
+        onNewConnection: _createConnection,
+      ),
+    ),
+  );
+
+  void _connectHost(HostProfile host, [String? secret]) =>
+      _openTerminal(_createConnection(host, password: secret));
+
+  @override
+  Future<TrustDecision?> trust(
+    KnownHostInfo current,
+    KnownHostInfo? previous,
+  ) async {
+    if (!mounted) return null;
+    final choice = await showDesignSheet<HostTrustChoice>(
+      context,
+      palette: palette,
+      builder: (ctx) => HostTrustSheet(
+        current: current,
+        previous: previous,
+        palette: palette,
+        transparency: settings.transparency,
+        onChoose: (choice) => Navigator.pop(ctx, choice),
+      ),
+    );
+    return switch (choice) {
+      HostTrustChoice.once => TrustDecision.once,
+      HostTrustChoice.save => TrustDecision.save,
+      HostTrustChoice.replace => TrustDecision.replace,
+      null => null,
+    };
+  }
+
+  @override
+  Future<String?> password(HostProfile host) async {
+    if (!mounted) return null;
+    final answer = await showDesignSheet<CredentialAnswer>(
+      context,
+      palette: palette,
+      builder: (ctx) => CredentialSheet(
+        target: host.endpoint,
+        palette: palette,
+        transparency: settings.transparency,
+        canRemember: false,
+        onSubmit: (answer) => Navigator.pop(ctx, answer),
+      ),
+    );
+    return answer?.secret;
+  }
+
+  @override
+  Future<List<String>?> challenge(
+    HostProfile host,
+    SSHUserInfoRequest request,
+    int round,
+  ) async {
+    if (!mounted) return null;
+    return showDesignSheet<List<String>>(
+      context,
+      palette: palette,
+      builder: (ctx) => KeyboardChallengeSheet(
+        title: request.name.isEmpty
+            ? strings.keyboardInteractive
+            : request.name,
+        instructions: request.instruction,
+        prompts: [
+          for (final prompt in request.prompts)
+            ChallengePrompt(prompt.promptText, echo: prompt.echo),
+        ],
+        round: round,
+        palette: palette,
+        transparency: settings.transparency,
+        onSubmit: (answers) => Navigator.pop(ctx, answers),
+      ),
+    );
+  }
+
   int _tab = 0;
   bool _searchOpen = false;
   bool _knownHosts = false;
@@ -75,6 +237,10 @@ class _AppShellState extends State<AppShell> {
         palette: palette,
         host: host,
         onImportKey: _openKeyEditor,
+        onConnect: (host, password, _) => _connectHost(
+          host,
+          password.isEmpty && !host.useEmptyPassword ? null : password,
+        ),
         groupDock: _dock(_titles, closeRoute: true),
       ),
     ),
@@ -88,6 +254,10 @@ class _AppShellState extends State<AppShell> {
       workspace: widget.workspace,
       palette: palette,
       transparency: settings.transparency,
+      onTerminal: () {
+        Navigator.pop(sheetContext);
+        _connectHost(host);
+      },
       onEdit: () {
         Navigator.pop(sheetContext);
         _openHostEditor(host);
@@ -98,10 +268,57 @@ class _AppShellState extends State<AppShell> {
   void _quickConnect({bool sftp = false}) => showDesignSheet<void>(
     context,
     palette: palette,
-    builder: (_) => QuickConnectSheet(
+    builder: (sheetContext) => QuickConnectSheet(
       palette: palette,
       transparency: settings.transparency,
       sftp: sftp,
+      onConnect: sftp
+          ? null
+          : (request) {
+              try {
+                final parts = request.uri
+                    .trim()
+                    .replaceFirst(RegExp(r'^ssh\s+'), '')
+                    .split(RegExp(r'\s+-p\s+'));
+                final uri = Uri.parse(
+                  parts.first.contains('://')
+                      ? parts.first
+                      : 'ssh://${parts.first}',
+                );
+                if (uri.scheme != 'ssh' ||
+                    uri.host.isEmpty ||
+                    parts.length > 2) {
+                  throw const FormatException();
+                }
+                final port = parts.length == 2
+                    ? int.parse(parts[1])
+                    : uri.hasPort
+                    ? uri.port
+                    : 22;
+                if (port < 1 || port > 65535) throw const FormatException();
+                final credentials = uri.userInfo.split(':');
+                final host = HostProfile(
+                  id: const Uuid().v4(),
+                  name: uri.host,
+                  address: uri.host,
+                  port: port,
+                  username: credentials.first.isEmpty
+                      ? 'root'
+                      : Uri.decodeComponent(credentials.first),
+                  authentication: request.authentication,
+                  keyId: request.keyId,
+                );
+                final secret = credentials.length > 1
+                    ? Uri.decodeComponent(credentials.sublist(1).join(':'))
+                    : null;
+                Navigator.pop(sheetContext);
+                _connectHost(host, secret);
+              } on FormatException {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(strings.addressRequired)),
+                );
+              }
+            },
     ),
   );
 
@@ -290,7 +507,9 @@ class _AppShellState extends State<AppShell> {
                                     setState(() => _knownHosts = false),
                               ),
                               FilterChipButton(
-                                label: strings.knownHosts(0),
+                                label: strings.knownHosts(
+                                  _known.entries.length,
+                                ),
                                 selected: _knownHosts,
                                 palette: palette,
                                 onPressed: () =>
@@ -370,6 +589,14 @@ class _AppShellState extends State<AppShell> {
         query: _query,
         groupId: _groupFilter,
         onManage: _manageHost,
+        sessions: _connections.sessions.map((s) => s.info).toList(),
+        onConnect: _connectHost,
+        onSession: (info) => _openTerminal(
+          _connections.sessions.firstWhere((s) => s.id == info.id),
+        ),
+        onCloseSession: (info) => _connections.closeSession(
+          _connections.sessions.firstWhere((s) => s.id == info.id),
+        ),
       ),
       1 => FilesHubBody(
         palette: palette,
@@ -379,6 +606,20 @@ class _AppShellState extends State<AppShell> {
       2 => KeysBody(
         palette: palette,
         known: _knownHosts,
+        knownHosts: _known.entries,
+        onKnownHost: (host) => showDesignSheet<void>(
+          context,
+          palette: palette,
+          builder: (ctx) => KnownHostSheet(
+            host: host,
+            palette: palette,
+            transparency: settings.transparency,
+            onRemove: () async {
+              await _known.remove(host);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+          ),
+        ),
         hosts: widget.workspace.hosts,
       ),
       _ => ListView(

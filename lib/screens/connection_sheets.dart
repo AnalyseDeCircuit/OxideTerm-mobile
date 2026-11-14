@@ -263,6 +263,7 @@ class CredentialSheet extends StatefulWidget {
     required this.transparency,
     required this.onSubmit,
     this.keyPassphrase = false,
+    this.canRemember = true,
     this.algorithm,
     this.error,
   });
@@ -270,6 +271,7 @@ class CredentialSheet extends StatefulWidget {
   final AppPalette palette;
   final double transparency;
   final bool keyPassphrase;
+  final bool canRemember;
   final String? algorithm, error;
   final ValueChanged<CredentialAnswer> onSubmit;
   @override
@@ -355,7 +357,9 @@ class _CredentialSheetState extends State<CredentialSheet> {
                         ? s.savePassphrase
                         : s.savePassword,
                     palette: p,
-                    onChanged: (v) => setState(() => _remember = v),
+                    onChanged: widget.canRemember
+                        ? (v) => setState(() => _remember = v)
+                        : null,
                   ),
                 ),
               ),

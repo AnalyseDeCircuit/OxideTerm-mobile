@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>OxideTerm</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connect to SSH servers on your local network.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
