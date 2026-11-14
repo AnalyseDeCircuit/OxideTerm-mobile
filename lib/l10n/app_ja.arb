@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "サードパーティに関する表示",
+  "searchLicenses": "コンポーネントを検索",
+  "noMatchingLicenses": "一致するライセンスがありません",
+  "clearLicenseSearch": "ライセンスの検索を消去",
   "thisDevice": "この端末",
   "connectionPath": "接続経路",
   "directConnection": "直接接続",

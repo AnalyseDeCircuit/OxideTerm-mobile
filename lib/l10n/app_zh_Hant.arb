@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "第三方聲明",
+  "searchLicenses": "搜尋元件",
+  "noMatchingLicenses": "找不到符合的授權條款",
+  "clearLicenseSearch": "清除授權搜尋",
   "thisDevice": "本機",
   "connectionPath": "連線路徑",
   "directConnection": "直連",

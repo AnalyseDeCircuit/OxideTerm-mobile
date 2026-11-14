@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "Thông báo của bên thứ ba",
+  "searchLicenses": "Tìm thành phần",
+  "noMatchingLicenses": "Không tìm thấy giấy phép phù hợp",
+  "clearLicenseSearch": "Xóa tìm kiếm giấy phép",
   "thisDevice": "Thiết bị này",
   "connectionPath": "Đường kết nối",
   "directConnection": "Trực tiếp",

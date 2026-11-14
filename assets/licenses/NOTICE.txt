@@ -1,4 +1,4 @@
-OxideTerm Mobile - bundled font notices
+OxideTerm Mobile - third-party notices
 
 JetBrains Mono NF
 Copyright 2020 The JetBrains Mono Project Authors.
@@ -60,5 +60,11 @@ Weather Icons - https://github.com/erikflowers/weather-icons.
 
 Their copyright notices and complete applicable license texts are included
 in assets/licenses/nerd-fonts/ and displayed with the app's open-source licenses.
-The package license list also includes Flutter and Dart dependencies, including
-the vendored xterm terminal package under its retained MIT license.
+
+xterm.dart (MIT)
+Copyright (c) 2020 xuty.
+OxideTerm Mobile uses the fork maintained by ServerBox author lollipopkit at
+https://github.com/lollipopkit/xterm.dart/tree/3e380e70dce3fc33e10f8bffb4b9ab97dd228272
+with local modifications. The full MIT text is retained at
+third_party/xterm/LICENSE and shown as xterm.dart (lollipopkit / ServerBox)
+in the app's open-source license list.

@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "Avisos de terceiros",
+  "searchLicenses": "Pesquisar componentes",
+  "noMatchingLicenses": "Nenhuma licença encontrada",
+  "clearLicenseSearch": "Limpar pesquisa de licenças",
   "thisDevice": "Este dispositivo",
   "connectionPath": "Percurso de ligação",
   "directConnection": "Direta",

@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "第三方声明",
+  "searchLicenses": "搜索组件",
+  "noMatchingLicenses": "未找到匹配的许可证",
+  "clearLicenseSearch": "清除许可证搜索",
   "thisDevice": "本机",
   "connectionPath": "连接路径",
   "directConnection": "直连",

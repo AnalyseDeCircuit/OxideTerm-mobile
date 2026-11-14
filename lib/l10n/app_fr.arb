@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "Mentions de tiers",
+  "searchLicenses": "Rechercher un composant",
+  "noMatchingLicenses": "Aucune licence correspondante",
+  "clearLicenseSearch": "Effacer la recherche de licences",
   "thisDevice": "Cet appareil",
   "connectionPath": "Chemin de connexion",
   "directConnection": "Direct",

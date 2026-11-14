@@ -7,6 +7,12 @@ import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 
+String _licenseName(String package, AppLocalizations s) => switch (package) {
+  'xterm' => 'xterm.dart (lollipopkit / ServerBox)',
+  'OxideTerm Mobile / Third-party notices' => s.thirdPartyNotices,
+  _ => package,
+};
+
 class AboutBody extends StatefulWidget {
   const AboutBody({super.key, required this.settings});
   final AppSettings settings;
@@ -109,12 +115,30 @@ class LicenseListPage extends StatefulWidget {
 
 class _LicenseListPageState extends State<LicenseListPage> {
   late Future<Map<String, List<LicenseEntry>>> _licenses = _load();
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<Map<String, List<LicenseEntry>>> _load() async {
     final packages = <String, List<LicenseEntry>>{};
     await for (final entry in LicenseRegistry.licenses) {
-      for (final package in entry.packages) {
-        (packages[package] ??= []).add(entry);
+      for (final label in entry.packages) {
+        // Flutter reads the unlabeled BSD notice in this plugin's
+        // multi-license file as though its copyright line were a package name.
+        if ((label == 'Copyright 2013 The Flutter Authors' ||
+                label == 'aFileChooser') &&
+            entry is LicenseEntryWithLineBreaks) {
+          const package = 'file_selector_android';
+          (packages[package] ??= []).add(
+            LicenseEntryWithLineBreaks([package], '$label\n\n${entry.text}'),
+          );
+        } else {
+          (packages[label] ??= []).add(entry);
+        }
       }
     }
     return packages;
@@ -154,34 +178,98 @@ class _LicenseListPageState extends State<LicenseListPage> {
           if (data == null) {
             return Center(child: CircularProgressIndicator(color: p.accent));
           }
-          final names = data.keys.toList()
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          final query = _search.text.trim().toLowerCase();
+          final names =
+              data.keys.where((name) {
+                final aliases = name == 'file_selector_android'
+                    ? ' aFileChooser'
+                    : '';
+                return '$name ${_licenseName(name, s)}$aliases'
+                    .toLowerCase()
+                    .contains(query);
+              }).toList()..sort(
+                (a, b) => _licenseName(
+                  a,
+                  s,
+                ).toLowerCase().compareTo(_licenseName(b, s).toLowerCase()),
+              );
+          return Column(
             children: [
-              SurfaceGroup(
-                palette: p,
-                child: Column(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: InsetGroup(
+                  palette: p,
+                  child: TextField(
+                    controller: _search,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(fontSize: 14.5),
+                    decoration: InputDecoration(
+                      hintText: s.searchLicenses,
+                      hintStyle: TextStyle(color: p.secondary),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.all(12),
+                      suffixIconConstraints: const BoxConstraints.tightFor(
+                        width: 44,
+                        height: 44,
+                      ),
+                      prefixIcon: Center(
+                        widthFactor: 1,
+                        child: DesignIcon('search', color: p.secondary),
+                      ),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : SmallIconButton(
+                              icon: 'close',
+                              label: s.clearLicenseSearch,
+                              width: 44,
+                              onPressed: () => setState(_search.clear),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  key: ValueKey(query),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   children: [
-                    for (var i = 0; i < names.length; i++) ...[
-                      if (i > 0) Hairline(palette: p),
-                      SettingsRow(
-                        title: names[i],
-                        trailing: DesignIcon(
-                          'chevron',
-                          size: 14,
-                          color: p.muted,
-                        ),
-                        onTap: () => _open(
-                          context,
-                          _LicenseTextPage(
-                            settings: widget.settings,
-                            name: names[i],
-                            entries: data[names[i]]!,
-                          ),
+                    if (names.isEmpty)
+                      EmptySurface(s.noMatchingLicenses, palette: p)
+                    else
+                      SurfaceGroup(
+                        palette: p,
+                        child: Column(
+                          children: [
+                            for (final (index, name) in names.indexed) ...[
+                              if (index > 0) Hairline(palette: p),
+                              SettingsRow(
+                                title: _licenseName(name, s),
+                                trailing: DesignIcon(
+                                  'chevron',
+                                  size: 14,
+                                  color: p.muted,
+                                ),
+                                onTap: () {
+                                  FocusScope.of(context).unfocus();
+                                  _open(
+                                    context,
+                                    _LicenseTextPage(
+                                      settings: widget.settings,
+                                      name: _licenseName(name, s),
+                                      entries: data[name]!,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),

@@ -1,4 +1,12 @@
 {
+  "thirdPartyNotices": "Third-party notices",
+  "@thirdPartyNotices": {"description": "Title for application notices and attribution for third-party components"},
+  "searchLicenses": "Search components",
+  "@searchLicenses": {"description": "Hint for filtering the open-source license list by component name"},
+  "noMatchingLicenses": "No matching licenses",
+  "@noMatchingLicenses": {"description": "Empty state for the filtered open-source license list"},
+  "clearLicenseSearch": "Clear license search",
+  "@clearLicenseSearch": {"description": "Accessibility label for clearing the license search field"},
   "thisDevice": "This device",
   "@thisDevice": {"description": "Start of a connection path: the device running the app."},
   "connectionPath": "Connection path",

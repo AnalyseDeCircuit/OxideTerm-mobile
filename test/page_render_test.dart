@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -184,6 +185,23 @@ void main() {
     rootBundle.clear();
     LicenseRegistry.reset();
     LicenseRegistry.addLicense(bundledLicenses);
+    // The widget-test binding skips Flutter's built-in license collector.
+    LicenseRegistry.addLicense(() async* {
+      final bundle = await rootBundle.load('NOTICES.Z');
+      final notices = utf8.decode(
+        gzip.decode(
+          bundle.buffer.asUint8List(bundle.offsetInBytes, bundle.lengthInBytes),
+        ),
+      );
+      for (final notice in notices.split('\n${'-' * 80}\n')) {
+        final split = notice.indexOf('\n\n');
+        if (split < 0) continue;
+        yield LicenseEntryWithLineBreaks(
+          notice.substring(0, split).split('\n'),
+          notice.substring(split + 2),
+        );
+      }
+    });
     PackageInfo.setMockInitialValues(
       appName: 'OxideTerm',
       packageName: 'com.oxideterm.oxidetermMobile',
@@ -1179,12 +1197,10 @@ void main() {
             'License index must finish loading: ${tester.widgetList<Text>(find.byType(Text)).take(8).map((text) => text.data).join(', ')}',
       );
       await capture('licenses');
-      await tester.scrollUntilVisible(
-        mesloLicense,
-        260,
-        scrollable: find.byType(Scrollable).first,
-      );
+      final licenseSearch = find.byType(TextField);
+      await tester.enterText(licenseSearch, '  MESLO ');
       await tester.pumpAndSettle();
+      expect(licenseIndex, findsNothing);
       await tester.tap(mesloLicense);
       await capture('license-meslo');
       expect(
@@ -1193,6 +1209,39 @@ void main() {
       );
       await tester.tap(find.byTooltip(messages.back));
       await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(licenseSearch).controller!.text,
+        '  MESLO ',
+      );
+      final terminalLicense = find.text('xterm.dart (lollipopkit / ServerBox)');
+      await tester.enterText(licenseSearch, 'serverbox');
+      await capture('licenses-search');
+      expect(terminalLicense, findsOneWidget);
+      expect(mesloLicense, findsNothing);
+      await tester.pumpAndSettle();
+      await tester.tap(terminalLicense);
+      await capture('license-xterm');
+      expect(find.textContaining('Copyright (c) 2020 xuty'), findsOneWidget);
+      expect(
+        find.textContaining('Permission is hereby granted'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip(messages.back));
+      await tester.pumpAndSettle();
+      await tester.enterText(licenseSearch, 'aFileChooser');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('file_selector_android'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copyright 2013 The Flutter Authors'), findsOneWidget);
+      await tester.tap(find.byTooltip(messages.back));
+      await tester.pumpAndSettle();
+      await tester.enterText(licenseSearch, 'no-license-for-this-component');
+      await tester.pumpAndSettle();
+      expect(find.text(messages.noMatchingLicenses), findsOneWidget);
+      await tester.tap(find.byTooltip(messages.clearLicenseSearch));
+      await tester.pumpAndSettle();
+      expect(licenseIndex, findsOneWidget);
+      expect(find.text(messages.thirdPartyNotices), findsOneWidget);
       await tester.tap(find.byTooltip(messages.back));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(messages.back));

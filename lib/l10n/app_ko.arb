@@ -1,4 +1,8 @@
 {
+  "thirdPartyNotices": "타사 고지",
+  "searchLicenses": "구성 요소 검색",
+  "noMatchingLicenses": "일치하는 라이선스가 없습니다",
+  "clearLicenseSearch": "라이선스 검색어 지우기",
   "thisDevice": "이 기기",
   "connectionPath": "연결 경로",
   "directConnection": "직접 연결",

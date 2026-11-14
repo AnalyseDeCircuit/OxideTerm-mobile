@@ -10,10 +10,8 @@ Stream<LicenseEntry> bundledLicenses() async* {
       'assets/fonts/Meslo/Apache-2.0.txt',
     ],
     'CaskaydiaCove NF': ['assets/fonts/CaskaydiaCove/OFL.txt'],
-    'Nerd Fonts': [
-      'assets/licenses/NOTICE.txt',
-      'assets/licenses/nerd-fonts/NerdFonts.txt',
-    ],
+    'OxideTerm Mobile / Third-party notices': ['assets/licenses/NOTICE.txt'],
+    'Nerd Fonts': ['assets/licenses/nerd-fonts/NerdFonts.txt'],
     'Nerd Fonts / Codicons': ['assets/licenses/nerd-fonts/Codicons.txt'],
     'Nerd Fonts / Font Awesome': ['assets/licenses/nerd-fonts/FontAwesome.txt'],
     'Nerd Fonts / Material Design': [
