@@ -18,6 +18,72 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  testWidgets('tab transitions animate and respect reduced motion', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    final workspace = await Workspace.load();
+    addTearDown(settings.dispose);
+    addTearDown(workspace.dispose);
+    await tester.pumpWidget(
+      OxideTermApp(settings: settings, workspace: workspace),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Files'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final entering = find.ancestor(
+      of: find.text('Host list'),
+      matching: find.byType(FadeTransition),
+    );
+    expect(entering, findsWidgets);
+    final opacity = tester
+        .widgetList<FadeTransition>(entering)
+        .fold<double>(1, (value, fade) => value * fade.opacity.value);
+    expect(opacity, greaterThan(0));
+    expect(opacity, lessThan(1));
+    // Another tap during the transition must select the new destination.
+    await tester.tap(find.text('Keys'));
+    await tester.pumpAndSettle();
+    expect(find.text('No private keys yet'), findsOneWidget);
+    expect(find.text('Host list'), findsNothing);
+    final pill = find.byType(AnimatedPositionedDirectional);
+    final track = find.ancestor(of: pill, matching: find.byType(Stack)).first;
+    Rect pillRect() => tester.getRect(pill).shift(-tester.getTopLeft(track));
+    final before = pillRect();
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final moving = pillRect();
+    await tester.pumpAndSettle();
+    final after = pillRect();
+    expect(moving.left, greaterThan(before.left));
+    expect(moving.left, lessThan(after.left));
+    expect(moving.width, greaterThan(before.width));
+    expect(moving.width, lessThan(after.width));
+    expect(
+      tester.getRect(pill).center.dx,
+      closeTo(tester.getRect(find.byTooltip('Settings')).center.dx, .01),
+    );
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hosts'));
+    await tester.pump();
+    expect(find.text('No hosts yet'), findsOneWidget);
+    expect(find.text('No private keys yet'), findsNothing);
+    expect(
+      tester.getRect(pill).center.dx,
+      closeTo(tester.getRect(find.byTooltip('Hosts')).center.dx, .01),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('decimal settings stay fully visible beside their units', (
     tester,
   ) async {

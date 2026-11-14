@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_palette.dart';
 import 'components.dart';
+import 'motion.dart';
 
 class NavigationDock extends StatelessWidget {
   const NavigationDock({
@@ -44,6 +45,8 @@ class NavigationDock extends StatelessWidget {
     final tabWidths = [
       for (var i = 0; i < titles.length; i++) _tabWidth(context, titles[i], i),
     ];
+    final tabFlex = [for (final width in tabWidths) (width * 1000).round()];
+    final totalFlex = tabFlex.reduce((a, b) => a + b);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 430),
@@ -59,82 +62,130 @@ class NavigationDock extends StatelessWidget {
                     horizontal: 4.5,
                     vertical: 4,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 2,
-                    children: [
-                      for (var i = 0; i < titles.length; i++)
-                        Flexible(
-                          flex: tabWidths[i],
-                          child: Semantics(
-                            selected: selectedIndex == i,
-                            button: true,
-                            label: titles[i],
-                            excludeSemantics: true,
-                            onTap: () => onSelected(i),
-                            child: Tooltip(
-                              message: titles[i],
-                              child: Material(
-                                color: selectedIndex == i
-                                    ? palette.selection
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(100),
-                                child: InkWell(
-                                  onTap: () => onSelected(i),
+                  child: SizedBox(
+                    width: tabWidths.reduce((a, b) => a + b) + 6,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final unit = (constraints.maxWidth - 6) / totalFlex;
+                        final start =
+                            tabFlex
+                                    .take(selectedIndex)
+                                    .fold<int>(0, (a, b) => a + b) *
+                                unit +
+                            selectedIndex * 2;
+                        return Stack(
+                          children: [
+                            AnimatedPositionedDirectional(
+                              duration: motionDuration(context, motionMedium),
+                              curve: motionCurve,
+                              start: start,
+                              top: 0,
+                              bottom: 0,
+                              width: tabFlex[selectedIndex] * unit,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: palette.selection,
                                   borderRadius: BorderRadius.circular(100),
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 36,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 8,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          DesignIcon(
-                                            [
-                                              'server',
-                                              'folder',
-                                              'key',
-                                              'sliders',
-                                            ][i],
-                                            size: 14.5,
-                                            color: selectedIndex == i
-                                                ? palette.ink
-                                                : palette.secondary,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Flexible(
-                                            child: Text(
-                                              titles[i],
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: selectedIndex == i
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w500,
-                                                color: selectedIndex == i
-                                                    ? palette.ink
-                                                    : palette.secondary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 2,
+                              children: [
+                                for (var i = 0; i < titles.length; i++)
+                                  Expanded(
+                                    flex: tabFlex[i],
+                                    child: Semantics(
+                                      selected: selectedIndex == i,
+                                      button: true,
+                                      label: titles[i],
+                                      excludeSemantics: true,
+                                      onTap: () => onSelected(i),
+                                      child: Tooltip(
+                                        message: titles[i],
+                                        child: Material(
+                                          type: MaterialType.transparency,
+                                          borderRadius: BorderRadius.circular(
+                                            100,
+                                          ),
+                                          child: PressFeedback(
+                                            child: InkWell(
+                                              onTap: () => onSelected(i),
+                                              borderRadius:
+                                                  BorderRadius.circular(100),
+                                              child: ConstrainedBox(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minHeight: 36,
+                                                    ),
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 8,
+                                                      ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      DesignIcon(
+                                                        [
+                                                          'server',
+                                                          'folder',
+                                                          'key',
+                                                          'sliders',
+                                                        ][i],
+                                                        size: 14.5,
+                                                        color:
+                                                            selectedIndex == i
+                                                            ? palette.ink
+                                                            : palette.secondary,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Flexible(
+                                                        child: Text(
+                                                          titles[i],
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                selectedIndex ==
+                                                                    i
+                                                                ? FontWeight
+                                                                      .w600
+                                                                : FontWeight
+                                                                      .w500,
+                                                            color:
+                                                                selectedIndex ==
+                                                                    i
+                                                                ? palette.ink
+                                                                : palette
+                                                                      .secondary,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -159,7 +210,7 @@ class NavigationDock extends StatelessWidget {
     );
   }
 
-  int _tabWidth(BuildContext context, String title, int index) {
+  double _tabWidth(BuildContext context, String title, int index) {
     final painter = TextPainter(
       text: TextSpan(
         text: title,
@@ -173,7 +224,7 @@ class NavigationDock extends StatelessWidget {
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
-    final width = (painter.width + 20 + 14.5 + 4).ceil();
+    final width = painter.width + 20 + 14.5 + 4;
     painter.dispose();
     return width;
   }

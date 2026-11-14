@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_palette.dart';
+import 'motion.dart';
 
 class DesignIcon extends StatelessWidget {
   const DesignIcon(this.name, {super.key, this.size = 16, this.color});
@@ -34,7 +35,7 @@ class SurfaceGroup extends StatelessWidget {
     color: palette.surface,
     borderRadius: BorderRadius.circular(20),
     clipBehavior: Clip.antiAlias,
-    child: child,
+    child: ContentSizeTransition(alignment: Alignment.topCenter, child: child),
   );
 }
 
@@ -143,21 +144,24 @@ class SmallIconButton extends StatelessWidget {
   final double iconSize;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onPressed,
-    style: IconButton.styleFrom(
-      minimumSize: Size.square(width),
-      fixedSize: Size.square(width),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      padding: EdgeInsets.zero,
-    ),
-    icon: DesignIcon(
-      icon,
-      size: iconSize,
-      color: onPressed == null
-          ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .3)
-          : Theme.of(context).colorScheme.onSurface,
+  Widget build(BuildContext context) => PressFeedback(
+    enabled: onPressed != null,
+    child: IconButton(
+      tooltip: label,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        minimumSize: Size.square(width),
+        fixedSize: Size.square(width),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+      ),
+      icon: DesignIcon(
+        icon,
+        size: iconSize,
+        color: onPressed == null
+            ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .3)
+            : Theme.of(context).colorScheme.onSurface,
+      ),
     ),
   );
 }
@@ -194,14 +198,18 @@ class FilterChipButton extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: Container(
+          child: AnimatedContainer(
+            duration: motionDuration(context),
+            curve: motionCurve,
             constraints: BoxConstraints(minHeight: height),
             padding: EdgeInsets.symmetric(
               horizontal: horizontalPadding,
               vertical: 2,
             ),
             decoration: BoxDecoration(
-              color: selected ? selectedColor ?? palette.selection : null,
+              color: selected
+                  ? selectedColor ?? palette.selection
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(100),
             ),
             child: Center(

@@ -197,6 +197,33 @@ void main() {
         await tester.pumpAndSettle();
         final error = tester.takeException();
         if (error != null) errors.add('$name: $error');
+        if (find.byType(HostEditor).evaluate().isNotEmpty) {
+          final strings = AppLocalizations.of(
+            tester.element(find.byType(HostEditor)),
+          );
+          expect(
+            tester
+                .widgetList<InlineField>(find.byType(InlineField))
+                .first
+                .label,
+            strings.name,
+          );
+          final address = find.byWidgetPredicate(
+            (w) => w is InlineField && w.label == strings.address,
+          );
+          final port = find.byWidgetPredicate(
+            (w) => w is InlineField && w.label == strings.port,
+          );
+          expect(
+            tester.getRect(port).top,
+            greaterThanOrEqualTo(tester.getRect(address).bottom),
+          );
+          expect(
+            tester.getRect(port).right,
+            closeTo(tester.getRect(address).right, .01),
+          );
+          expect(tester.widget<InlineField>(port).align, TextAlign.end);
+        }
         if (find.byType(ThemePicker).evaluate().isNotEmpty) {
           final keycaps = tester
               .widgetList<Container>(

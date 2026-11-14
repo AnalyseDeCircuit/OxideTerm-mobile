@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
+import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/settings_controls.dart';
 import '../workspace/host_profile.dart';
@@ -35,8 +36,7 @@ class HostEditor extends StatefulWidget {
 }
 
 class _HostEditorState extends State<HostEditor> {
-  final _uri = TextEditingController(),
-      _name = TextEditingController(),
+  final _name = TextEditingController(),
       _address = TextEditingController(),
       _port = TextEditingController(text: '22'),
       _user = TextEditingController(),
@@ -73,56 +73,11 @@ class _HostEditorState extends State<HostEditor> {
 
   @override
   void dispose() {
-    for (final c in [
-      _uri,
-      _name,
-      _address,
-      _port,
-      _user,
-      _password,
-      _newGroup,
-    ]) {
+    for (final c in [_name, _address, _port, _user, _password, _newGroup]) {
       c.clear();
       c.dispose();
     }
     super.dispose();
-  }
-
-  void _parseUri(String value) {
-    final parts = value
-        .trim()
-        .replaceFirst(RegExp(r'^ssh\s+'), '')
-        .split(RegExp(r'\s+-p\s+'));
-    final uri = Uri.tryParse(
-      parts[0].contains('://') ? parts[0] : 'ssh://${parts[0]}',
-    );
-    if (uri == null || uri.host.isEmpty) return;
-    try {
-      final port = parts.length > 1
-          ? parts[1]
-          : uri.hasPort
-          ? '${uri.port}'
-          : '22';
-      final userInfo = uri.userInfo.split(':');
-      final user = Uri.decodeComponent(userInfo.first);
-      final secret = userInfo.length > 1
-          ? Uri.decodeComponent(userInfo.sublist(1).join(':'))
-          : null;
-      setState(() {
-        _address.text = uri.host;
-        if (uri.userInfo.isNotEmpty) {
-          _user.text = user;
-          if (secret != null) {
-            _password.text = secret;
-            _auth = Authentication.password;
-          }
-        }
-        _port.text = port;
-      });
-    } on FormatException {
-      // A URI may be incomplete while the user is typing.
-      return;
-    }
   }
 
   Future<void> _save({bool connect = false}) async {
@@ -162,7 +117,6 @@ class _HostEditorState extends State<HostEditor> {
       if (!mounted) return;
       final password = _password.text;
       _password.clear();
-      _uri.clear();
       Navigator.pop(context);
       if (connect) widget.onConnect?.call(host, password, _savePassword);
     } catch (_) {
@@ -263,41 +217,6 @@ class _HostEditorState extends State<HostEditor> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
-                if (widget.host == null) ...[
-                  Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          'ssh',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: p.accent,
-                            fontFamily: monoFont(context),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: InlineField(
-                            controller: _uri,
-                            label: s.quickConnect,
-                            hint: s.uriHint,
-                            palette: p,
-                            mono: true,
-                            align: TextAlign.start,
-                            onChanged: _parseUri,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
                 SurfaceGroup(
                   palette: p,
                   child: Column(
@@ -314,37 +233,23 @@ class _HostEditorState extends State<HostEditor> {
                       Hairline(palette: p),
                       FieldRow(
                         label: s.address,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: InlineField(
-                                controller: _address,
-                                label: s.address,
-                                hint: s.addressHint,
-                                palette: p,
-                                mono: true,
-                              ),
-                            ),
-                            Text(':', style: TextStyle(color: p.muted)),
-                            const SizedBox(width: 4),
-                            SizedBox(
-                              width: 52,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: p.colors['ui-inset-well'],
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: InlineField(
-                                  controller: _port,
-                                  label: s.port,
-                                  palette: p,
-                                  mono: true,
-                                  align: TextAlign.center,
-                                  keyboardType: TextInputType.number,
-                                ),
-                              ),
-                            ),
-                          ],
+                        child: InlineField(
+                          controller: _address,
+                          label: s.address,
+                          hint: s.addressHint,
+                          palette: p,
+                          mono: true,
+                        ),
+                      ),
+                      Hairline(palette: p),
+                      FieldRow(
+                        label: s.port,
+                        child: InlineField(
+                          controller: _port,
+                          label: s.port,
+                          palette: p,
+                          mono: true,
+                          keyboardType: TextInputType.number,
                         ),
                       ),
                       Hairline(palette: p),
@@ -473,7 +378,9 @@ class _HostEditorState extends State<HostEditor> {
                                       _password.clear();
                                       _savePassword = false;
                                     }),
-                                    child: Container(
+                                    child: AnimatedContainer(
+                                      duration: motionDuration(context),
+                                      curve: motionCurve,
                                       constraints: const BoxConstraints(
                                         minHeight: 28,
                                       ),
@@ -484,7 +391,7 @@ class _HostEditorState extends State<HostEditor> {
                                       decoration: BoxDecoration(
                                         color: _auth == mode
                                             ? p.colors['ui-surface-2']
-                                            : null,
+                                            : Colors.transparent,
                                         borderRadius: BorderRadius.circular(
                                           100,
                                         ),
@@ -634,9 +541,7 @@ class _HostEditorState extends State<HostEditor> {
                             value: _savePassword,
                             label: s.savePassword,
                             palette: p,
-                            onChanged: widget.onConnect == null
-                                ? null
-                                : (v) => setState(() => _savePassword = v),
+                            onChanged: null,
                           ),
                         ),
                         Hairline(palette: p),

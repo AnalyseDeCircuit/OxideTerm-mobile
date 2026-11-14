@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
+import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/settings_controls.dart';
 import '../workspace/host_profile.dart';
@@ -899,7 +900,9 @@ class _QuickConnectSheetState extends State<QuickConnectSheet> {
                         ])
                           InkWell(
                             onTap: () => setState(() => _auth = mode),
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: motionDuration(context),
+                              curve: motionCurve,
                               constraints: const BoxConstraints(minHeight: 28),
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
@@ -908,7 +911,7 @@ class _QuickConnectSheetState extends State<QuickConnectSheet> {
                               decoration: BoxDecoration(
                                 color: _auth == mode
                                     ? p.colors['ui-surface-2']
-                                    : null,
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(100),
                               ),
                               child: Text(

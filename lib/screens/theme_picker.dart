@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/app_palette.dart';
 import '../design/components.dart';
+import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 
@@ -193,10 +194,21 @@ class _ThemePickerState extends State<ThemePicker> {
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          color: _preview == 0 ? palette.colors['term-bg'] : palette.background,
-          child: _previewBody(),
+        ContentSizeTransition(
+          alignment: Alignment.topCenter,
+          child: AnimatedContainer(
+            duration: motionDuration(context),
+            curve: motionCurve,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            color: _preview == 0
+                ? palette.colors['term-bg']
+                : palette.background,
+            child: ContentTransition(
+              identity: _preview,
+              duration: motionFast,
+              child: _previewBody(),
+            ),
+          ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

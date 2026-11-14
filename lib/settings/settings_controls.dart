@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_palette.dart';
+import '../design/motion.dart';
 
 class CompactSwitch extends StatelessWidget {
   const CompactSwitch({
@@ -30,7 +31,9 @@ class CompactSwitch extends StatelessWidget {
         width: 40,
         height: layoutHeight,
         child: Center(
-          child: Container(
+          child: AnimatedContainer(
+            duration: motionDuration(context),
+            curve: motionCurve,
             width: 40,
             height: 24,
             padding: const EdgeInsets.all(2),
@@ -41,9 +44,8 @@ class CompactSwitch extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
             ),
             child: AnimatedAlign(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 140),
+              duration: motionDuration(context),
+              curve: motionCurve,
               alignment: value
                   ? AlignmentDirectional.centerEnd
                   : AlignmentDirectional.centerStart,

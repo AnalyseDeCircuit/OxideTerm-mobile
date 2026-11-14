@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_palette.dart';
 import 'components.dart';
+import 'motion.dart';
 
 class PageHeader extends StatelessWidget {
   const PageHeader({
@@ -180,17 +181,11 @@ class ActionButton extends StatelessWidget {
       enabled: onPressed != null,
       child: Opacity(
         opacity: onPressed == null ? .55 : 1,
-        child: Material(
-          color: background,
-          borderRadius: BorderRadius.circular(
-            height == 44
-                ? 14
-                : height == 40
-                ? 12
-                : 10,
-          ),
-          child: InkWell(
-            onTap: onPressed,
+        child: PressFeedback(
+          enabled: onPressed != null,
+          child: Material(
+            color: background,
+            animationDuration: motionDuration(context),
             borderRadius: BorderRadius.circular(
               height == 44
                   ? 14
@@ -198,34 +193,47 @@ class ActionButton extends StatelessWidget {
                   ? 12
                   : 10,
             ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: height),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      DesignIcon(
-                        icon!,
-                        size: height == 40 ? 14 : 16,
-                        color: foreground,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: fontSize ?? (height == 44 ? 13 : 12),
-                          fontWeight: FontWeight.w600,
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(
+                height == 44
+                    ? 14
+                    : height == 40
+                    ? 12
+                    : 10,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: height),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icon != null) ...[
+                        DesignIcon(
+                          icon!,
+                          size: height == 40 ? 14 : 16,
                           color: foreground,
                         ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: fontSize ?? (height == 44 ? 13 : 12),
+                            fontWeight: FontWeight.w600,
+                            color: foreground,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -299,7 +307,9 @@ class GroupChip extends StatelessWidget {
     child: InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(100),
-      child: Container(
+      child: AnimatedContainer(
+        duration: motionDuration(context),
+        curve: motionCurve,
         constraints: const BoxConstraints(minHeight: 30),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
         decoration: BoxDecoration(
@@ -533,28 +543,31 @@ class SheetFrame extends StatelessWidget {
     radius: 34,
     child: Material(
       type: MaterialType.transparency,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16.5, 12.5, 16.5, 20.5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: palette.muted.withValues(alpha: .4),
-                  borderRadius: BorderRadius.circular(100),
+      child: ContentSizeTransition(
+        alignment: Alignment.bottomCenter,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16.5, 12.5, 16.5, 20.5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: palette.muted.withValues(alpha: .4),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
-              children[i],
+              const SizedBox(height: 10),
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                children[i],
+              ],
             ],
-          ],
+          ),
         ),
       ),
     ),
@@ -571,6 +584,10 @@ Future<T?> showDesignSheet<T>(
   useSafeArea: true,
   backgroundColor: Colors.transparent,
   barrierColor: palette.colors['scrim-bg'],
+  sheetAnimationStyle: AnimationStyle(
+    duration: motionDuration(context, motionMedium),
+    reverseDuration: motionDuration(context),
+  ),
   builder: (context) => Padding(
     padding: EdgeInsets.fromLTRB(
       8,

@@ -5,6 +5,7 @@ import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../design/navigation_dock.dart';
+import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_controls.dart';
@@ -169,12 +170,25 @@ class _AppShellState extends State<AppShell> {
           body: SafeArea(
             child: Stack(
               children: [
-                Column(
-                  children: [
-                    _header(title),
-                    if (_searchOpen) _search(),
-                    Expanded(child: _body()),
-                  ],
+                ContentTransition(
+                  identity: '$_tab/$_settingsPage',
+                  child: Column(
+                    children: [
+                      _header(title),
+                      ContentSizeTransition(
+                        alignment: Alignment.topCenter,
+                        child: _searchOpen
+                            ? _search()
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      Expanded(
+                        child: ContentTransition(
+                          identity: _tab == 2 ? _knownHosts : _tab,
+                          child: _body(),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 if (_settingsPage != 'language' &&
                     MediaQuery.viewInsetsOf(context).bottom == 0)
@@ -636,7 +650,12 @@ class _AppShellState extends State<AppShell> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            '0O 1lI | {} [] () → ≠ ~/ ',
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ\n'
+            'abcdefghijklmnopqrstuvwxyz\n'
+            '0123456789  0O 1lI 2Z 5S 8B\n'
+            r'{} [] () <> /\ | ~ @ # $ % &'
+            '\n-> => != == <= >= && ||\n'
+            '${strings.fontPreviewText}',
             style: TextStyle(
               fontFamily: settings.font,
               fontSize: settings.fontSize,
