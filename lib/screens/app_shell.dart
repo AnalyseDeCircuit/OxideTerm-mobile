@@ -577,11 +577,22 @@ class _AppShellState extends State<AppShell> {
       child: SettingsRow(
         title: strings.language,
         trailing: _value(
-          settings.locale?.languageCode == 'zh'
-              ? strings.simplifiedChinese
-              : settings.locale?.languageCode == 'en'
-              ? strings.english
-              : strings.followSystem,
+          settings.locale?.languageCode == 'zh' &&
+                  settings.locale?.scriptCode == 'Hant'
+              ? strings.traditionalChinese
+              : switch (settings.locale?.languageCode) {
+                  'zh' => strings.simplifiedChinese,
+                  'en' => strings.english,
+                  'ja' => strings.japanese,
+                  'ko' => strings.korean,
+                  'fr' => strings.french,
+                  'de' => strings.german,
+                  'it' => strings.italian,
+                  'es' => strings.spanish,
+                  'pt' => strings.portugueseBrazil,
+                  'vi' => strings.vietnamese,
+                  _ => strings.followSystem,
+                },
         ),
         onTap: () => setState(() => _settingsPage = 'language'),
       ),
@@ -758,6 +769,18 @@ class _AppShellState extends State<AppShell> {
       (null, strings.followSystem),
       (const Locale('en'), strings.english),
       (const Locale('zh'), strings.simplifiedChinese),
+      (
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        strings.traditionalChinese,
+      ),
+      (const Locale('ja'), strings.japanese),
+      (const Locale('ko'), strings.korean),
+      (const Locale('fr'), strings.french),
+      (const Locale('de'), strings.german),
+      (const Locale('it'), strings.italian),
+      (const Locale('es'), strings.spanish),
+      (const Locale('pt', 'BR'), strings.portugueseBrazil),
+      (const Locale('vi'), strings.vietnamese),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),

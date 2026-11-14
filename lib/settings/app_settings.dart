@@ -53,7 +53,7 @@ class AppSettings extends ChangeNotifier {
     return AppSettings._(
       storage,
       palettes,
-      language == 'en' || language == 'zh' ? Locale(language!) : null,
+      _decodeLocale(language),
       palettes.any((item) => item.id == themeId) ? themeId : 'default',
       transparency.clamp(0, 1),
       await storage.getString('terminalFont') ?? 'JetBrains Mono',
@@ -63,11 +63,35 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
+  static Locale? _decodeLocale(String? code) => switch (code) {
+    'en' => const Locale('en'),
+    'zh' => const Locale('zh'),
+    'zh_Hant' => const Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+    ),
+    'ja' => const Locale('ja'),
+    'ko' => const Locale('ko'),
+    'fr' => const Locale('fr'),
+    'de' => const Locale('de'),
+    'it' => const Locale('it'),
+    'es' => const Locale('es'),
+    'pt_BR' => const Locale('pt', 'BR'),
+    'vi' => const Locale('vi'),
+    _ => null,
+  };
+
+  static String _encodeLocale(Locale value) => [
+    value.languageCode,
+    if (value.scriptCode != null) value.scriptCode!,
+    if (value.countryCode != null) value.countryCode!,
+  ].join('_');
+
   Future<void> setLocale(Locale? value) async {
     if (value == null) {
       await _storage.remove('language');
     } else {
-      await _storage.setString('language', value.languageCode);
+      await _storage.setString('language', _encodeLocale(value));
     }
     _locale = value;
     notifyListeners();

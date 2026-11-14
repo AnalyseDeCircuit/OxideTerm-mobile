@@ -11,6 +11,18 @@
   "previewBackupHost": "Backup server",
   "@previewBackupHost": {"description": "Fictional backup host label shown only in theme previews"},
   "appTitle": "OxideTerm",
+  "connecting": "Connecting…",
+  "@connecting": {"description": "Connecting…"},
+  "shellExited": "Shell exited",
+  "@shellExited": {"description": "Shell exited"},
+  "connectionFailed": "Connection failed. Check the address and network.",
+  "@connectionFailed": {"description": "Connection failed. Check the address and network."},
+  "authenticationFailed": "Authentication failed. Check your credentials.",
+  "@authenticationFailed": {"description": "Authentication failed. Check your credentials."},
+  "connectionCancelled": "Connection cancelled",
+  "@connectionCancelled": {"description": "Connection cancelled"},
+  "shellFailed": "Could not start the terminal.",
+  "@shellFailed": {"description": "Could not start the terminal."},
   "@appTitle": {
     "description": "Application name."
   },
@@ -121,6 +133,42 @@
   "simplifiedChinese": "简体中文",
   "@simplifiedChinese": {
     "description": "Simplified Chinese language native name."
+  },
+  "japanese": "日本語",
+  "@japanese": {
+    "description": "Japanese language native name."
+  },
+  "korean": "한국어",
+  "@korean": {
+    "description": "Korean language native name."
+  },
+  "traditionalChinese": "繁體中文",
+  "@traditionalChinese": {
+    "description": "Traditional Chinese language native name."
+  },
+  "french": "Français",
+  "@french": {
+    "description": "French language native name."
+  },
+  "german": "Deutsch",
+  "@german": {
+    "description": "German language native name."
+  },
+  "italian": "Italiano",
+  "@italian": {
+    "description": "Italian language native name."
+  },
+  "spanish": "Español",
+  "@spanish": {
+    "description": "Spanish language native name."
+  },
+  "portugueseBrazil": "Português (Brasil)",
+  "@portugueseBrazil": {
+    "description": "Brazilian Portuguese language native name."
+  },
+  "vietnamese": "Tiếng Việt",
+  "@vietnamese": {
+    "description": "Vietnamese language native name."
   },
   "glassTransparency": "Glass transparency",
   "@glassTransparency": {
@@ -275,6 +323,10 @@
         "type": "String"
       }
     }
+  },
+  "fontPreviewText": "中文对齐 Terminal · ~/src",
+  "@fontPreviewText": {
+    "description": "CJK/Latin alignment specimen. Chinese remains as a glyph sample in all locales."
   },
   "fontNote": "{font, select, JetBrains_Mono{0O 1lI → ≠ · Desktop default} SF_Mono{0O 1lI → ≠ · iOS} Maple_Mono{0O 1lI → ≠ · CJK alignment} MesloLGM_NF{0O 1lI → ≠ · Nerd Font} Cascadia_Code{0O 1lI → ≠ · Ligatures} Menlo{0O 1lI → ≠ · Classic} other{}}",
   "@fontNote": {
