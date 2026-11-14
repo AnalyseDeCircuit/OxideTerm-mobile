@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import '../terminal/mobile_terminal.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import 'known_hosts.dart';
+import 'credentials.dart';
 
 enum ConnectionFailure {
   network,
@@ -18,13 +20,14 @@ enum ConnectionFailure {
   unsupportedKey,
   jumpHost,
   channel,
+  storage,
 }
 
 enum TrustDecision { once, save, replace }
 
 abstract interface class ConnectionPrompts {
   Future<TrustDecision?> trust(KnownHostInfo current, KnownHostInfo? previous);
-  Future<String?> password(HostProfile host);
+  Future<(String, bool)?> password(HostProfile host);
   Future<List<String>?> challenge(
     HostProfile host,
     SSHUserInfoRequest request,
@@ -96,7 +99,14 @@ class SftpSession {
 
 /// Owns transports and their consumers independently of navigation routes.
 class SshConnections extends ChangeNotifier {
-  SshConnections({required this.knownHosts, required this.findHost});
+  SshConnections({
+    required this.knownHosts,
+    required this.findHost,
+    this.credentials,
+    this.unlockKey,
+  });
+  final Credentials? credentials;
+  final Future<(String, bool)?> Function(PrivateKeyInfo, bool)? unlockKey;
   final KnownHosts knownHosts;
   final HostProfile? Function(String id) findHost;
   final List<SshConnection> _connections = [];
@@ -289,7 +299,7 @@ class SshConnections extends ChangeNotifier {
       password = null;
       final client = await pending;
       if (!current()) {
-        client.close();
+        unawaited(_closeClient(client));
         return;
       }
       connection.client = client;
@@ -331,7 +341,8 @@ class SshConnections extends ChangeNotifier {
     if (!visited.add(host.id)) {
       throw const _ConnectionRejected(ConnectionFailure.jumpHost);
     }
-    if (host.authentication == Authentication.key) {
+    if (host.authentication == Authentication.key &&
+        (credentials == null || unlockKey == null || host.keyId == null)) {
       throw const _ConnectionRejected(ConnectionFailure.unsupportedKey);
     }
     SSHSocket socket;
@@ -360,9 +371,36 @@ class SshConnections extends ChangeNotifier {
     }
     var round = 0;
     ConnectionFailure? rejected;
+    SSHIdentity? identity;
+    if (host.authentication == Authentication.key) {
+      try {
+        identity = credentials!.identity(
+          host.keyId!,
+          (key, failed) async {
+            final answer = await unlockKey!(key, failed);
+            if (answer == null) rejected = ConnectionFailure.cancelled;
+            return answer;
+          },
+          current,
+          onFailure: (failure) {
+            rejected = switch (failure) {
+              KeyMaterialFailure.cancelled => ConnectionFailure.cancelled,
+              KeyMaterialFailure.storage => ConnectionFailure.storage,
+              KeyMaterialFailure.missing => ConnectionFailure.unsupportedKey,
+              _ => ConnectionFailure.authentication,
+            };
+          },
+        );
+      } catch (_) {
+        socket.destroy();
+        throw const _ConnectionRejected(ConnectionFailure.unsupportedKey);
+      }
+    }
+    var usedSavedPassword = false;
     final client = SSHClient(
       socket,
       username: host.username,
+      identities: identity == null ? null : [identity],
       keepAliveInterval: null,
       onVerifyHostKey: (algorithm, fingerprint) async {
         final candidate = KnownHostInfo(
@@ -404,7 +442,28 @@ class SshConnections extends ChangeNotifier {
               } else if (host.useEmptyPassword) {
                 answer = '';
               } else {
-                answer = await prompts.password(host);
+                if (!usedSavedPassword && credentials != null) {
+                  usedSavedPassword = true;
+                  try {
+                    answer = await credentials!.password(host);
+                  } catch (_) {
+                    rejected = ConnectionFailure.storage;
+                    return null;
+                  }
+                }
+                try {
+                  if (answer == null) {
+                    final response = await prompts.password(host);
+                    if (!current()) return null;
+                    answer = response?.$1;
+                    if (response?.$2 == true) {
+                      await credentials?.savePassword(host, answer);
+                    }
+                  }
+                } catch (_) {
+                  rejected = ConnectionFailure.storage;
+                  return null;
+                }
               }
               if (answer == null) rejected = ConnectionFailure.cancelled;
               return current() ? answer : null;
@@ -637,10 +696,20 @@ class SshConnections extends ChangeNotifier {
       if (client != null) unawaited(client.close().catchError((Object _) {}));
     }
     for (final client in connection._chain.reversed) {
-      client.close();
+      unawaited(_closeClient(client));
     }
     connection._chain.clear();
     connection.client = null;
+  }
+
+  Future<void> _closeClient(SSHClient client) async {
+    try {
+      await client.close();
+    } on SocketException {
+      // A peer can disappear before channel-close packets are written.
+      // Still release the transport when a graceful shutdown cannot finish.
+      client.socket.destroy();
+    }
   }
 
   void _notify() {

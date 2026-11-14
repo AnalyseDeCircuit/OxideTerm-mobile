@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "Öffentlichen Schlüssel kopieren",
+  "secureStorageFailed": "Der sichere Systemspeicher ist nicht verfügbar. Bitte erneut versuchen.",
   "filePermissionDenied": "Zugriff verweigert",
   "fileMissing": "Datei oder Ordner nicht gefunden",
   "fileUnsupported": "Dieser Vorgang wird nicht unterstützt",

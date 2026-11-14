@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "Sao chép khóa công khai",
+  "secureStorageFailed": "Bộ nhớ bảo mật của hệ thống hiện không khả dụng. Vui lòng thử lại.",
   "filePermissionDenied": "Không có quyền truy cập",
   "fileMissing": "Không tìm thấy tệp hoặc thư mục",
   "fileUnsupported": "Thao tác này không được hỗ trợ",

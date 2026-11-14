@@ -1,75 +1,99 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:oxideterm_mobile/app.dart';
 import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/design/components.dart';
+import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
+import 'package:oxideterm_mobile/screens/host_editor.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/settings/settings_controls.dart';
+import 'package:oxideterm_mobile/ssh/credentials.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUp(
     () => SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty(),
   );
 
-  testWidgets('saving a host excludes the temporary login password', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(391, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    tester.binding.platformDispatcher.localesTestValue = [const Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
-    final settings = (await tester.runAsync(AppSettings.load))!;
-    final workspace = await Workspace.load();
-    addTearDown(settings.dispose);
-    addTearDown(workspace.dispose);
-    expect(workspace.hosts, isEmpty);
-    expect(workspace.groups, isEmpty);
-    await tester.pumpWidget(
-      OxideTermApp(settings: settings, workspace: workspace),
+  for (final remember in [false, true]) {
+    testWidgets(
+      'saving a host keeps its password ${remember ? 'in secure storage' : 'temporary'}',
+      (tester) async {
+        tester.view.physicalSize = const Size(391, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.binding.platformDispatcher.localesTestValue = [
+          const Locale('en'),
+        ];
+        addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+        final settings = (await tester.runAsync(AppSettings.load))!;
+        final workspace = await Workspace.load();
+        addTearDown(settings.dispose);
+        addTearDown(workspace.dispose);
+        expect(workspace.hosts, isEmpty);
+        expect(workspace.groups, isEmpty);
+        await tester.pumpWidget(
+          OxideTermApp(settings: settings, workspace: workspace),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('New connection'));
+        await tester.pumpAndSettle();
+        await tester.enterText(editorField('Address'), '192.0.2.9');
+        await tester.enterText(editorField('Port'), '2222');
+        await tester.enterText(editorField('User'), 'tester');
+        await tester.ensureVisible(find.text('Password'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Password'));
+        await tester.pumpAndSettle();
+        await tester.enterText(editorField('Password'), 'temporary-secret');
+        if (remember) {
+          final toggle = find.byWidgetPredicate(
+            (w) => w is CompactSwitch && w.label == 'Save password',
+          );
+          await tester.ensureVisible(toggle);
+          await tester.tap(toggle);
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save only'));
+        await tester.pumpAndSettle();
+        final raw = (await SharedPreferencesAsync().getString('workspace'))!;
+        final saved = (jsonDecode(raw) as Map)['hosts'] as List;
+        expect(saved.single, {
+          'id': workspace.hosts.single.id,
+          'name': '192.0.2.9',
+          'address': '192.0.2.9',
+          'port': 2222,
+          'username': 'tester',
+          'authentication': 'password',
+          'groupId': null,
+          'keyId': null,
+          'jumpHostId': null,
+          'useEmptyPassword': false,
+        });
+        expect(raw, isNot(contains('temporary-secret')));
+        final credentials = Credentials();
+        addTearDown(credentials.dispose);
+        expect(
+          await credentials.password(workspace.hosts.single),
+          remember ? 'temporary-secret' : null,
+        );
+        final restored = await Workspace.load();
+        expect(restored.hosts.single.endpoint, 'tester@192.0.2.9:2222');
+        restored.dispose();
+        expect(find.text('192.0.2.9'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('New connection'));
-    await tester.pumpAndSettle();
-    await tester.enterText(editorField('Address'), '192.0.2.9');
-    await tester.enterText(editorField('Port'), '2222');
-    await tester.enterText(editorField('User'), 'tester');
-    await tester.ensureVisible(find.text('Password'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Password'));
-    await tester.pumpAndSettle();
-    await tester.enterText(editorField('Password'), 'temporary-secret');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save only'));
-    await tester.pumpAndSettle();
-    final raw = (await SharedPreferencesAsync().getString('workspace'))!;
-    final saved = (jsonDecode(raw) as Map)['hosts'] as List;
-    expect(saved.single, {
-      'id': workspace.hosts.single.id,
-      'name': '192.0.2.9',
-      'address': '192.0.2.9',
-      'port': 2222,
-      'username': 'tester',
-      'authentication': 'password',
-      'groupId': null,
-      'keyId': null,
-      'jumpHostId': null,
-      'useEmptyPassword': false,
-    });
-    expect(raw, isNot(contains('temporary-secret')));
-    final restored = await Workspace.load();
-    expect(restored.hosts.single.endpoint, 'tester@192.0.2.9:2222');
-    restored.dispose();
-    expect(find.text('192.0.2.9'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  }
 
   testWidgets('authentication expands smoothly without losing entered fields', (
     tester,
@@ -124,6 +148,60 @@ void main() {
     expect(workspace.hosts, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'retrying a credential storage failure does not duplicate the host',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      final navigator = GlobalKey<NavigatorState>();
+      var writes = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme,
+          home: const Scaffold(),
+        ),
+      );
+      navigator.currentState!.push<void>(
+        MaterialPageRoute(
+          builder: (_) => HostEditor(
+            workspace: workspace,
+            palette: settings.palette,
+            onSaveCredentials: (_, _, _) async {
+              if (++writes == 1) throw StateError('storage unavailable');
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(editorField('Address'), '192.0.2.9');
+      await tester.ensureVisible(find.text('Password'));
+      await tester.tap(find.text('Password'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save only'));
+      await tester.pumpAndSettle();
+      final id = workspace.hosts.single.id;
+      expect(find.byType(HostEditor), findsOneWidget);
+      await tester.tap(find.text('Save only'));
+      await tester.pumpAndSettle();
+      expect(writes, 2);
+      expect(workspace.hosts.map((h) => h.id), [id]);
+      expect(find.byType(HostEditor), findsNothing);
+    },
+  );
 
   testWidgets('group rename preserves group identity and survives reload', (
     tester,

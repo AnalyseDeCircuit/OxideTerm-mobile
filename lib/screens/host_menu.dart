@@ -17,6 +17,7 @@ class HostMenuSheet extends StatefulWidget {
     required this.onEdit,
     this.onTerminal,
     this.onSftp,
+    this.onRemove,
   });
   final HostProfile host;
   final Workspace workspace;
@@ -24,6 +25,7 @@ class HostMenuSheet extends StatefulWidget {
   final double transparency;
   final VoidCallback onEdit;
   final VoidCallback? onTerminal, onSftp;
+  final Future<void> Function(HostProfile)? onRemove;
   @override
   State<HostMenuSheet> createState() => _HostMenuSheetState();
 }
@@ -186,7 +188,11 @@ class _HostMenuSheetState extends State<HostMenuSheet> {
                 onPressed: _saving
                     ? null
                     : () => _write(() async {
-                        await widget.workspace.removeHost(host.id);
+                        if (widget.onRemove != null) {
+                          await widget.onRemove!(host);
+                        } else {
+                          await widget.workspace.removeHost(host.id);
+                        }
                         if (context.mounted) Navigator.pop(context);
                       }),
               ),

@@ -22,6 +22,8 @@ class HostEditor extends StatefulWidget {
     this.onImportKey,
     this.onConnect,
     this.groupDock,
+    this.onSaveCredentials,
+    this.passwordSaved = false,
   });
   final Workspace workspace;
   final AppPalette palette;
@@ -29,6 +31,8 @@ class HostEditor extends StatefulWidget {
   final List<PrivateKeyInfo> keys;
   final VoidCallback? onImportKey;
   final Widget? groupDock;
+  final bool passwordSaved;
+  final Future<void> Function(HostProfile, String?, bool)? onSaveCredentials;
   final void Function(HostProfile host, String password, bool savePassword)?
   onConnect;
   @override
@@ -36,6 +40,7 @@ class HostEditor extends StatefulWidget {
 }
 
 class _HostEditorState extends State<HostEditor> {
+  late final _hostId = widget.host?.id ?? const Uuid().v4();
   final _name = TextEditingController(),
       _address = TextEditingController(),
       _port = TextEditingController(text: '22'),
@@ -57,6 +62,7 @@ class _HostEditorState extends State<HostEditor> {
   @override
   void initState() {
     super.initState();
+    _savePassword = widget.passwordSaved;
     final h = widget.host;
     if (h != null) {
       _name.text = h.name;
@@ -95,7 +101,7 @@ class _HostEditorState extends State<HostEditor> {
       return;
     }
     final host = HostProfile(
-      id: widget.host?.id ?? const Uuid().v4(),
+      id: _hostId,
       name: _name.text.trim().isEmpty
           ? _address.text.trim()
           : _name.text.trim(),
@@ -114,6 +120,15 @@ class _HostEditorState extends State<HostEditor> {
     });
     try {
       await widget.workspace.saveHost(host);
+      await widget.onSaveCredentials?.call(
+        host,
+        _empty
+            ? ''
+            : _password.text.isEmpty
+            ? null
+            : _password.text,
+        _auth == Authentication.password && _savePassword,
+      );
       if (!mounted) return;
       final password = _password.text;
       _password.clear();
@@ -541,7 +556,11 @@ class _HostEditorState extends State<HostEditor> {
                             value: _savePassword,
                             label: s.savePassword,
                             palette: p,
-                            onChanged: null,
+                            onChanged:
+                                widget.onSaveCredentials == null || _saving
+                                ? null
+                                : (value) =>
+                                      setState(() => _savePassword = value),
                           ),
                         ),
                         Hairline(palette: p),

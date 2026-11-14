@@ -19,7 +19,8 @@ async def main():
     secret = os.environ.get("SSH_TEST_PASSWORD") or secrets.token_urlsafe(24)
     output.parent.mkdir(parents=True, exist_ok=True)
     fixture = tempfile.TemporaryDirectory(prefix="sftp-fixture-", dir=output.parent)
-    root = Path(fixture.name)
+    root = Path(fixture.name) / "sftp"
+    root.mkdir()
     (root / "folder").mkdir()
     (root / "empty").mkdir()
     (root / "slow").mkdir()
@@ -30,6 +31,16 @@ async def main():
     (root / "folder-link").symlink_to("folder")
     (root / "binary.bin").write_bytes(bytes(range(256)))
     (root / "large.bin").write_bytes(bytes(range(256)) * (32 * 1024))
+    private_keys = []
+    accepted_keys = []
+    extra_public_key = Path(fixture.name) / "authorized-extra.pub"
+    for index, algorithm in enumerate(["ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ssh-ed25519"]):
+        key = asyncssh.generate_private_key(algorithm)
+        path = Path(fixture.name) / f"auth-key-{index}"
+        key.write_private_key(path, passphrase=secret if index == 3 else None)
+        path.chmod(0o600)
+        accepted_keys.append(key.convert_to_public())
+        private_keys.append({"path": str(path), "fingerprint": key.get_fingerprint(), "encrypted": index == 3})
 
     class FileServer(asyncssh.SFTPServer):
         async def scandir(self, path):
@@ -62,6 +73,18 @@ async def main():
 
         def kbdint_auth_supported(self):
             return self.username == "keyboard"
+
+        def public_key_auth_supported(self):
+            return self.username == "key"
+
+        def validate_public_key(self, username, key):
+            if username != "key":
+                return False
+            if key in accepted_keys:
+                return True
+            if extra_public_key.exists():
+                return key == asyncssh.read_public_key(extra_public_key)
+            return False
 
         def get_kbdint_challenge(self, username, lang, submethods):
             return ("Authentication", "", "", [("Password", False)])
@@ -145,7 +168,7 @@ async def main():
         sftp_factory=lambda channel: FileServer(channel, chroot=str(root)),
     )
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps({"port": server.get_port(), "username": "integration", "password": secret, "sftpRoot": str(root)}))
+    output.write_text(json.dumps({"port": server.get_port(), "username": "integration", "password": secret, "sftpRoot": str(root), "privateKeys": private_keys, "publicKeyFile": str(extra_public_key)}))
     output.chmod(0o600)
     print(f"Loopback SSH fixture ready on port {server.get_port()}", flush=True)
     try:

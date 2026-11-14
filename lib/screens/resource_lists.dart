@@ -361,6 +361,7 @@ class KeysBody extends StatelessWidget {
     this.hosts = const [],
     this.onKey,
     this.onKnownHost,
+    this.error,
   });
   final AppPalette palette;
   final bool known;
@@ -369,6 +370,7 @@ class KeysBody extends StatelessWidget {
   final List<HostProfile> hosts;
   final ValueChanged<PrivateKeyInfo>? onKey;
   final ValueChanged<KnownHostInfo>? onKnownHost;
+  final String? error;
   String _shortFingerprint(String value) => value.length > 26
       ? '${value.substring(0, 14)}…${value.substring(value.length - 6)}'
       : value;
@@ -378,7 +380,9 @@ class KeysBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
-        if (known ? knownHosts.isEmpty : keys.isEmpty)
+        if (error != null)
+          EmptySurface(error!, palette: palette)
+        else if (known ? knownHosts.isEmpty : keys.isEmpty)
           EmptySurface(
             known ? s.noKnownHosts : s.noPrivateKeys,
             palette: palette,

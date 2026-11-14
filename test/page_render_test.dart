@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/design/components.dart';
@@ -164,6 +165,7 @@ Future<void> loadVisualFonts() async {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadVisualFonts);
   setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);

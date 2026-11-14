@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "公開鍵をコピー",
+  "secureStorageFailed": "システムの安全なストレージを利用できません。再試行してください。",
   "filePermissionDenied": "アクセス権がありません",
   "fileMissing": "ファイルまたはディレクトリが見つかりません",
   "fileUnsupported": "この操作には対応していません",

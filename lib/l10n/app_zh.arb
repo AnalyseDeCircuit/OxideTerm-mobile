@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "复制公钥",
+  "secureStorageFailed": "系统安全存储暂不可用，请重试。",
   "filePermissionDenied": "没有访问权限",
   "fileMissing": "文件或目录不存在",
   "fileUnsupported": "当前不支持此操作",

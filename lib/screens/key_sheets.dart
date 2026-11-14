@@ -34,6 +34,7 @@ class KeyEditorSheet extends StatefulWidget {
     this.error,
     this.onMaterialChanged,
     this.onSubmit,
+    this.busy = false,
   });
   final AppPalette palette;
   final double transparency;
@@ -41,6 +42,7 @@ class KeyEditorSheet extends StatefulWidget {
   final String? algorithm, error;
   final ValueChanged<String>? onMaterialChanged;
   final ValueChanged<KeyImportRequest>? onSubmit;
+  final bool busy;
   @override
   State<KeyEditorSheet> createState() => _KeyEditorSheetState();
 }
@@ -252,14 +254,15 @@ class _KeyEditorSheetState extends State<KeyEditorSheet> {
           ActionButton(
             label: s.cancel,
             palette: p,
-            onPressed: () => Navigator.pop(context),
+            onPressed: widget.busy ? null : () => Navigator.pop(context),
           ),
           ActionButton(
             label: _generate ? s.generateAndStore : s.importAndStore,
             palette: p,
             primary: true,
             onPressed:
-                widget.onSubmit == null ||
+                widget.busy ||
+                    widget.onSubmit == null ||
                     (!_generate &&
                         (widget.status == KeyReadStatus.waiting ||
                             widget.status == KeyReadStatus.unsupported))
@@ -274,8 +277,6 @@ class _KeyEditorSheetState extends State<KeyEditorSheet> {
                         rememberPassphrase: _remember,
                       ),
                     );
-                    _material.clear();
-                    _passphrase.clear();
                   },
           ),
         ]),
@@ -293,6 +294,7 @@ class KeyDetailsSheet extends StatefulWidget {
     required this.transparency,
     this.onRename,
     this.onClearPassphrase,
+    this.onCopyPublicKey,
     this.onDelete,
   });
   final PrivateKeyInfo keyInfo;
@@ -301,6 +303,7 @@ class KeyDetailsSheet extends StatefulWidget {
   final double transparency;
   final ValueChanged<String>? onRename;
   final VoidCallback? onClearPassphrase, onDelete;
+  final VoidCallback? onCopyPublicKey;
   @override
   State<KeyDetailsSheet> createState() => _KeyDetailsSheetState();
 }
@@ -329,6 +332,12 @@ class _KeyDetailsSheetState extends State<KeyDetailsSheet> {
           fingerprint: k.fingerprint,
           palette: p,
         ),
+        if (widget.onCopyPublicKey != null)
+          TextAction(
+            s.copyPublicKey,
+            palette: p,
+            onPressed: widget.onCopyPublicKey,
+          ),
         InsetGroup(
           palette: p,
           child: Column(

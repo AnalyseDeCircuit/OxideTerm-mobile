@@ -19,6 +19,7 @@ class Prompts implements ConnectionPrompts {
   KnownHostInfo? previous;
   final List<bool> challengeEcho = [];
   Completer<String?>? passwordGate;
+  bool rememberPassword = false;
   @override
   Future<TrustDecision?> trust(
     KnownHostInfo current,
@@ -30,10 +31,10 @@ class Prompts implements ConnectionPrompts {
   }
 
   @override
-  Future<String?> password(HostProfile host) async {
+  Future<(String, bool)?> password(HostProfile host) async {
     passwords++;
-    if (passwordGate != null) return passwordGate!.future;
-    return secret;
+    final answer = passwordGate == null ? secret : await passwordGate!.future;
+    return answer == null ? null : (answer, rememberPassword);
   }
 
   @override

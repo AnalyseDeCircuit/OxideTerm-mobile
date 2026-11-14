@@ -196,6 +196,7 @@ class _FilesScreenState extends State<FilesScreen> {
       final failure = session.failure != null
           ? fileFailureText(context, session.failure!)
           : switch (connection.failure) {
+              ConnectionFailure.storage => s.secureStorageFailed,
               ConnectionFailure.authentication => s.authenticationFailed,
               ConnectionFailure.trust => s.connectionBlocked,
               ConnectionFailure.cancelled => s.connectionCancelled,

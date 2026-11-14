@@ -578,10 +578,13 @@ Future<T?> showDesignSheet<T>(
   BuildContext context, {
   required AppPalette palette,
   required WidgetBuilder builder,
+  bool dismissible = true,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  isDismissible: dismissible,
+  enableDrag: dismissible,
   backgroundColor: Colors.transparent,
   barrierColor: palette.colors['scrim-bg'],
   sheetAnimationStyle: AnimationStyle(

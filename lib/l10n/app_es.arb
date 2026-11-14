@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "Copiar clave pública",
+  "secureStorageFailed": "El almacenamiento seguro del sistema no está disponible. Inténtalo de nuevo.",
   "filePermissionDenied": "Acceso denegado",
   "fileMissing": "No se encuentra el archivo o la carpeta",
   "fileUnsupported": "Esta operación no es compatible",

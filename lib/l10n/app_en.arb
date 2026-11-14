@@ -1,4 +1,8 @@
 {
+  "copyPublicKey": "Copy public key",
+  "@copyPublicKey": {"description": "Copy an SSH public key for installation on a server"},
+  "secureStorageFailed": "System secure storage is unavailable. Please try again.",
+  "@secureStorageFailed": {"description": "System secure credential storage access failed"},
   "@filePermissionDenied": {"description": "File access permission error"},
   "@fileMissing": {"description": "Missing file or directory error"},
   "@fileUnsupported": {"description": "Operation unsupported by the server or file type"},

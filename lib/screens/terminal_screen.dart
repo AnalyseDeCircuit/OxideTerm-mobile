@@ -96,6 +96,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ConnectionFailure.unsupportedKey => s.keyRequired,
         ConnectionFailure.jumpHost => s.jumpUnavailable,
         ConnectionFailure.channel => s.shellFailed,
+        ConnectionFailure.storage => s.secureStorageFailed,
         null => null,
       };
       return TerminalPage(

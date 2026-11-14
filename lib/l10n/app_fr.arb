@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "Copier la clé publique",
+  "secureStorageFailed": "Le stockage sécurisé du système est indisponible. Réessayez.",
   "filePermissionDenied": "Accès refusé",
   "fileMissing": "Fichier ou dossier introuvable",
   "fileUnsupported": "Cette opération n’est pas prise en charge",

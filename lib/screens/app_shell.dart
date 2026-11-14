@@ -26,6 +26,8 @@ import 'host_menu.dart';
 import 'resource_lists.dart';
 import 'connection_sheets.dart';
 import 'key_sheets.dart';
+import 'managed_key_editor.dart';
+import '../ssh/credentials.dart';
 import '../ssh/connections.dart';
 import '../ssh/known_hosts.dart';
 import '../workspace/session_info.dart';
@@ -49,6 +51,9 @@ class _AppShellState extends State<AppShell>
     with WidgetsBindingObserver
     implements ConnectionPrompts {
   final _known = KnownHosts();
+  final _vault = Credentials();
+  late final Future<void> _vaultReady;
+  bool _vaultError = false;
   late final SshConnections _connections;
   late final Future<void> _knownReady;
   late final Future<void> _filesReady;
@@ -61,10 +66,20 @@ class _AppShellState extends State<AppShell>
     super.initState();
     _connections = SshConnections(
       knownHosts: _known,
+      credentials: _vault,
+      unlockKey: _unlockPrivateKey,
       findHost: (id) =>
           widget.workspace.hosts.where((h) => h.id == id).firstOrNull,
     );
     _knownReady = _known.load();
+    _vaultReady = _vault.load();
+    unawaited(
+      _vaultReady.catchError((Object _) {
+        _vaultError = true;
+        _refresh();
+      }),
+    );
+    _vault.addListener(_refresh);
     _filesReady = _loadFiles();
     // Loading failure is reported when connecting rather than trusting an empty store.
     unawaited(_knownReady.catchError((Object _) {}));
@@ -164,6 +179,8 @@ class _AppShellState extends State<AppShell>
     _localFiles?.removeListener(_refresh);
     _localFiles?.dispose();
     _connections.dispose();
+    _vault.removeListener(_refresh);
+    _vault.dispose();
     _known.removeListener(_refresh);
     _known.dispose();
     super.dispose();
@@ -181,6 +198,9 @@ class _AppShellState extends State<AppShell>
   ) async {
     try {
       await _knownReady;
+      if (connection.host.authentication == Authentication.key) {
+        await _vaultReady;
+      }
       if (!mounted) return;
       final pending = _connections.connect(connection, this, password: secret);
       secret = null;
@@ -239,7 +259,7 @@ class _AppShellState extends State<AppShell>
   }
 
   @override
-  Future<String?> password(HostProfile host) async {
+  Future<(String, bool)?> password(HostProfile host) async {
     if (!mounted) return null;
     final answer = await showDesignSheet<CredentialAnswer>(
       context,
@@ -248,11 +268,32 @@ class _AppShellState extends State<AppShell>
         target: host.endpoint,
         palette: palette,
         transparency: settings.transparency,
-        canRemember: false,
+        canRemember: widget.workspace.hosts.any((h) => h.id == host.id),
         onSubmit: (answer) => Navigator.pop(ctx, answer),
       ),
     );
-    return answer?.secret;
+    return answer == null ? null : (answer.secret, answer.remember);
+  }
+
+  Future<(String, bool)?> _unlockPrivateKey(
+    PrivateKeyInfo key,
+    bool failed,
+  ) async {
+    if (!mounted) return null;
+    final answer = await showDesignSheet<CredentialAnswer>(
+      context,
+      palette: palette,
+      builder: (ctx) => CredentialSheet(
+        target: key.name,
+        keyPassphrase: true,
+        algorithm: key.algorithm,
+        palette: palette,
+        transparency: settings.transparency,
+        error: failed ? strings.authenticationFailed : null,
+        onSubmit: (value) => Navigator.pop(ctx, value),
+      ),
+    );
+    return answer == null ? null : (answer.secret, answer.remember);
   }
 
   @override
@@ -313,29 +354,110 @@ class _AppShellState extends State<AppShell>
     ),
   );
 
-  void _openKeyEditor() => showDesignSheet<void>(
+  Future<void> _openKeyEditor() async {
+    try {
+      await _vaultReady;
+    } catch (_) {
+      _storageError();
+      return;
+    }
+    if (!mounted) return;
+    await showDesignSheet<void>(
+      context,
+      palette: palette,
+      dismissible: false,
+      builder: (_) => ManagedKeyEditor(credentials: _vault, settings: settings),
+    );
+  }
+
+  void _storageError() {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.secureStorageFailed)));
+    }
+  }
+
+  Future<void> _keyDetails(PrivateKeyInfo key) => showDesignSheet<void>(
     context,
     palette: palette,
-    builder: (_) =>
-        KeyEditorSheet(palette: palette, transparency: settings.transparency),
-  );
+    builder: (ctx) => ListenableBuilder(
+      listenable: _vault,
+      builder: (_, _) {
+        final current = _vault.keys.where((k) => k.id == key.id).firstOrNull;
+        if (current == null) return const SizedBox.shrink();
+        Future<void> write(
+          Future<void> Function() action, {
+          bool close = false,
+        }) async {
+          try {
+            await action();
+            if (close && ctx.mounted) Navigator.pop(ctx);
+          } catch (_) {
+            _storageError();
+          }
+        }
 
-  void _openHostEditor([HostProfile? host]) => Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => HostEditor(
-        workspace: widget.workspace,
-        palette: palette,
-        host: host,
-        onImportKey: _openKeyEditor,
-        onConnect: (host, password, _) => _connectHost(
-          host,
-          password.isEmpty && !host.useEmptyPassword ? null : password,
-        ),
-        groupDock: _dock(_titles, closeRoute: true),
-      ),
+        return KeyDetailsSheet(
+          keyInfo: current,
+          onCopyPublicKey: () =>
+              Clipboard.setData(ClipboardData(text: _vault.publicKey(key.id))),
+          affectedHosts: widget.workspace.hosts
+              .where((h) => h.keyId == key.id)
+              .toList(),
+          palette: palette,
+          transparency: settings.transparency,
+          onRename: (name) => write(() => _vault.rename(key.id, name)),
+          onClearPassphrase: () => write(() => _vault.clearPassphrase(key.id)),
+          onDelete: () => write(() => _vault.remove(key.id), close: true),
+        );
+      },
     ),
   );
+
+  Future<void> _openHostEditor([HostProfile? host]) async {
+    var saved = false;
+    try {
+      if (host != null) saved = await _vault.password(host) != null;
+    } catch (_) {
+      _storageError();
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ListenableBuilder(
+          listenable: _vault,
+          builder: (_, _) => HostEditor(
+            workspace: widget.workspace,
+            palette: palette,
+            host: host,
+            keys: _vault.keys,
+            passwordSaved: saved,
+            onSaveCredentials: (profile, secret, remember) async {
+              if (!remember) {
+                await _vault.savePassword(profile, null);
+              } else if (secret != null) {
+                await _vault.savePassword(profile, secret);
+              } else {
+                final saved = await _vault.password(profile);
+                if (saved == null ||
+                    (saved.isEmpty && !profile.useEmptyPassword)) {
+                  await _vault.savePassword(profile, null);
+                }
+              }
+            },
+            onImportKey: _openKeyEditor,
+            onConnect: (host, password, _) => _connectHost(
+              host,
+              password.isEmpty && !host.useEmptyPassword ? null : password,
+            ),
+            groupDock: _dock(_titles, closeRoute: true),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _manageHost(HostProfile host) => showDesignSheet<void>(
     context,
@@ -357,6 +479,10 @@ class _AppShellState extends State<AppShell>
         Navigator.pop(sheetContext);
         _openHostEditor(host);
       },
+      onRemove: (host) async {
+        await _vault.savePassword(host, null);
+        await widget.workspace.removeHost(host.id);
+      },
     ),
   );
 
@@ -367,6 +493,7 @@ class _AppShellState extends State<AppShell>
       palette: palette,
       transparency: settings.transparency,
       sftp: sftp,
+      keys: _vault.keys,
       onConnect: (request) {
         try {
           final parts = request.uri
@@ -607,7 +734,7 @@ class _AppShellState extends State<AppShell>
                           child: Row(
                             children: [
                               FilterChipButton(
-                                label: strings.privateKeys(0),
+                                label: strings.privateKeys(_vault.keys.length),
                                 selected: !_knownHosts,
                                 palette: palette,
                                 onPressed: () =>
@@ -768,6 +895,9 @@ class _AppShellState extends State<AppShell>
       ),
       2 => KeysBody(
         palette: palette,
+        keys: _vault.keys,
+        onKey: _keyDetails,
+        error: _vaultError && !_knownHosts ? strings.secureStorageFailed : null,
         known: _knownHosts,
         knownHosts: _known.entries,
         onKnownHost: (host) => showDesignSheet<void>(

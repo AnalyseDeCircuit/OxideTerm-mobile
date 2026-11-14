@@ -1,4 +1,6 @@
 {
+  "copyPublicKey": "공개 키 복사",
+  "secureStorageFailed": "시스템 보안 저장소를 사용할 수 없습니다. 다시 시도하세요.",
   "filePermissionDenied": "접근 권한이 없습니다",
   "fileMissing": "파일 또는 디렉터리를 찾을 수 없습니다",
   "fileUnsupported": "지원하지 않는 작업입니다",
