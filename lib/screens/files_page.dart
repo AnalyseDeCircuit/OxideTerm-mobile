@@ -19,23 +19,33 @@ class TransferStrip extends StatelessWidget {
     required this.transparency,
     this.onCancel,
     this.onRestart,
+    this.onResume,
+    this.onOpen,
   });
   final TransferInfo transfer;
   final bool connected;
   final AppPalette palette;
   final double transparency;
-  final VoidCallback? onCancel, onRestart;
+  final VoidCallback? onCancel, onRestart, onResume, onOpen;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context), p = palette;
     final stacked =
         MediaQuery.sizeOf(context).width < 350 ||
-        MediaQuery.textScalerOf(context).scale(1) > 1.3;
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        transfer.interrupted;
     final status = Text(
-      '${s.percent(transfer.progress)} · ${transfer.interrupted ? s.transferInterrupted : transfer.speed}',
+      '${s.percent(transfer.progress)} · ${transfer.message ?? (transfer.interrupted ? s.transferInterrupted : transfer.speed)}',
       style: TextStyle(fontSize: 12, color: p.secondary),
     );
     final actions = [
+      if (transfer.interrupted && connected && onResume != null)
+        TextAction(
+          s.resumeTransfer,
+          palette: p,
+          compact: true,
+          onPressed: onResume,
+        ),
       if (transfer.interrupted && connected)
         TextAction(
           s.restartTransfer,
@@ -44,7 +54,11 @@ class TransferStrip extends StatelessWidget {
           onPressed: onRestart,
         ),
       TextAction(
-        transfer.interrupted ? s.remove : s.cancel,
+        transfer.complete
+            ? s.close
+            : transfer.interrupted
+            ? s.remove
+            : s.cancel,
         palette: p,
         compact: true,
         onPressed: onCancel,
@@ -63,14 +77,17 @@ class TransferStrip extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${transfer.upload ? '↑' : '↓'} ${transfer.name}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: monoFont(context),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  child: InkWell(
+                    onTap: onOpen,
+                    child: Text(
+                      '${transfer.upload ? '↑' : '↓'} ${transfer.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: monoFont(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -121,6 +138,11 @@ class FilesPage extends StatefulWidget {
     this.onNewConnection,
     this.onCancelTransfer,
     this.onRestartTransfer,
+    this.onResumeTransfer,
+    this.onRefresh,
+    this.onCloseOther,
+    this.loading = false,
+    this.statusMessage,
   });
   final SftpSessionInfo session;
   final List<SftpSessionInfo> sessions;
@@ -138,6 +160,11 @@ class FilesPage extends StatefulWidget {
       onNewConnection,
       onCancelTransfer,
       onRestartTransfer;
+  final VoidCallback? onResumeTransfer;
+  final Future<void> Function()? onRefresh;
+  final ValueChanged<SftpSessionInfo>? onCloseOther;
+  final bool loading;
+  final String? statusMessage;
   @override
   State<FilesPage> createState() => _FilesPageState();
 }
@@ -152,17 +179,22 @@ class _FilesPageState extends State<FilesPage> {
         sf = widget.session;
     final connected = sf.status == ConnectionStatus.connected;
     final disconnectNote = Text(
-      s.directoryInterrupted,
+      widget.statusMessage ??
+          (sf.status == ConnectionStatus.connecting
+              ? s.connecting
+              : s.directoryInterrupted),
       style: TextStyle(fontSize: 12, color: p.colors['warn']),
     );
     final disconnectActions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         TextAction(
-          s.reconnect,
+          connected ? s.refresh : s.reconnect,
           palette: p,
           compact: true,
-          onPressed: widget.onReconnect,
+          onPressed: sf.status == ConnectionStatus.connecting
+              ? null
+              : widget.onReconnect,
         ),
         TextAction(
           s.close,
@@ -189,19 +221,29 @@ class _FilesPageState extends State<FilesPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: [
-                        InkWell(
-                          onTap: widget.onBack,
-                          child: Row(
-                            children: [
-                              DesignIcon('back', color: p.secondary),
-                              Text(
-                                s.locations,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: p.secondary,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * .28,
+                          ),
+                          child: InkWell(
+                            onTap: widget.onBack,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                DesignIcon('back', color: p.secondary),
+                                Flexible(
+                                  child: Text(
+                                    s.locations,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: p.secondary,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -234,6 +276,7 @@ class _FilesPageState extends State<FilesPage> {
                                     Flexible(
                                       child: Text(
                                         sf.host.name,
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontFamily: monoFont(context),
@@ -286,7 +329,7 @@ class _FilesPageState extends State<FilesPage> {
                     ),
                   ),
                 ),
-                if (!connected)
+                if (!connected || widget.statusMessage != null)
                   Container(
                     margin: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -368,85 +411,117 @@ class _FilesPageState extends State<FilesPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        connected
-                            ? (sf.shared ? s.reuseConnection : s.connected)
-                            : s.disconnected,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: connected ? p.accent : p.colors['warn'],
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * .45,
+                        ),
+                        child: Text(
+                          connected
+                              ? (sf.shared ? s.reuseConnection : s.connected)
+                              : sf.status == ConnectionStatus.connecting
+                              ? s.connecting
+                              : s.disconnected,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: connected ? p.accent : p.colors['warn'],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      8,
-                      16,
-                      sf.transfer == null ? 88 : 136,
-                    ),
-                    children: [
-                      if (entries.isEmpty)
-                        EmptySurface(s.noDirectoryEntries, palette: p)
-                      else
-                        SurfaceGroup(
-                          palette: p,
+                  child: RefreshIndicator(
+                    onRefresh: widget.onRefresh ?? () async {},
+                    child: ListView.builder(
+                      key: PageStorageKey('${sf.id}:${sf.path}'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        8,
+                        16,
+                        sf.transfer == null
+                            ? 88
+                            : (sf.transfer!.interrupted ? 208 : 136) +
+                                  (MediaQuery.textScalerOf(context).scale(1) -
+                                              1)
+                                          .clamp(0, 2) *
+                                      100,
+                      ),
+                      itemCount: widget.loading || entries.isEmpty
+                          ? 1
+                          : entries.length,
+                      itemBuilder: (context, i) {
+                        if (widget.loading) {
+                          return EmptySurface(s.directoryLoading, palette: p);
+                        }
+                        if (entries.isEmpty) {
+                          return widget.statusMessage == null
+                              ? EmptySurface(s.noDirectoryEntries, palette: p)
+                              : const SizedBox.shrink();
+                        }
+                        return Material(
+                          color: p.surface,
+                          clipBehavior: Clip.antiAlias,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(i == 0 ? 20 : 0),
+                            bottom: Radius.circular(
+                              i == entries.length - 1 ? 20 : 0,
+                            ),
+                          ),
                           child: Column(
                             children: [
-                              for (var i = 0; i < entries.length; i++) ...[
-                                if (i > 0) Hairline(palette: p, start: 48),
-                                ResourceRow(
-                                  name: entries[i].name,
-                                  detail:
-                                      '${entries[i].permissions} · ${entries[i].detail}',
-                                  icon: entries[i].directory
-                                      ? 'folder'
-                                      : 'file',
-                                  palette: p,
-                                  height: 52,
-                                  onTap: !connected || widget.onEntry == null
-                                      ? null
-                                      : () => widget.onEntry!(entries[i]),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (entries[i].size.isNotEmpty)
-                                        Text(
-                                          entries[i].size,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontFamily: monoFont(context),
-                                            color: p.muted,
-                                          ),
+                              if (i > 0) Hairline(palette: p, start: 48),
+                              ResourceRow(
+                                name: entries[i].name,
+                                detail:
+                                    '${entries[i].permissions} · ${entries[i].detail}',
+                                icon: entries[i].directory ? 'folder' : 'file',
+                                palette: p,
+                                height: 52,
+                                onTap: !connected || widget.onEntry == null
+                                    ? null
+                                    : () => widget.onEntry!(entries[i]),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (entries[i].size.isNotEmpty)
+                                      Text(
+                                        entries[i].size,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontFamily: monoFont(context),
+                                          color: p.muted,
                                         ),
-                                      entries[i].directory
-                                          ? DesignIcon(
-                                              'chevron',
-                                              size: 14,
-                                              color: p.muted,
-                                            )
-                                          : SmallIconButton(
-                                              icon: 'download',
-                                              label: s.download,
-                                              onPressed:
-                                                  !connected ||
-                                                      widget.onDownload == null
-                                                  ? null
-                                                  : () => widget.onDownload!(
-                                                      entries[i],
-                                                    ),
-                                            ),
-                                    ],
-                                  ),
+                                      ),
+                                    entries[i].directory ||
+                                            entries[i].symbolicLink
+                                        ? DesignIcon(
+                                            'chevron',
+                                            size: 14,
+                                            color: p.muted,
+                                          )
+                                        : SmallIconButton(
+                                            icon: 'download',
+                                            label: s.download,
+                                            onPressed:
+                                                !connected ||
+                                                    widget.onDownload == null
+                                                ? null
+                                                : () => widget.onDownload!(
+                                                    entries[i],
+                                                  ),
+                                          ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ],
                           ),
-                        ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],
@@ -463,6 +538,7 @@ class _FilesPageState extends State<FilesPage> {
                   transparency: widget.transparency,
                   onCancel: widget.onCancelTransfer,
                   onRestart: widget.onRestartTransfer,
+                  onResume: widget.onResumeTransfer,
                 ),
               ),
             if (widget.dock != null) DockVignette(palette: p),
@@ -541,9 +617,13 @@ class _FilesPageState extends State<FilesPage> {
                                         SmallIconButton(
                                           icon: 'close',
                                           label: s.closeSftp,
-                                          onPressed: session.id == sf.id
-                                              ? widget.onClose
-                                              : null,
+                                          onPressed: widget.onCloseOther == null
+                                              ? (session.id == sf.id
+                                                    ? widget.onClose
+                                                    : null)
+                                              : () => widget.onCloseOther!(
+                                                  session,
+                                                ),
                                         ),
                                       ],
                                     ),
@@ -572,6 +652,18 @@ class _FilesPageState extends State<FilesPage> {
                                 ],
                               ),
                             ] else ...[
+                              ActionButton(
+                                label: s.refresh,
+                                palette: p,
+                                height: 36,
+                                onPressed: !connected
+                                    ? null
+                                    : () {
+                                        setState(() => _popover = null);
+                                        widget.onRefresh?.call();
+                                      },
+                              ),
+                              const SizedBox(height: 4),
                               ActionButton(
                                 label: s.closeSftp,
                                 palette: p,

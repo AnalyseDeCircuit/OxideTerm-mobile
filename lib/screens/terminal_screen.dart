@@ -10,6 +10,8 @@ import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import 'connection_sheets.dart';
 import 'terminal_page.dart';
+import '../files/sftp_transfers.dart';
+import 'file_actions.dart';
 
 class TerminalScreen extends StatefulWidget {
   const TerminalScreen({
@@ -19,12 +21,14 @@ class TerminalScreen extends StatefulWidget {
     required this.settings,
     required this.prompts,
     required this.onNewConnection,
+    this.transfers,
   });
   final SshConnections connections;
   final TerminalSession session;
   final AppSettings settings;
   final ConnectionPrompts prompts;
   final TerminalSession Function(HostProfile host) onNewConnection;
+  final SftpTransfers? transfers;
   @override
   State<TerminalScreen> createState() => _TerminalScreenState();
 }
@@ -43,6 +47,16 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   Future<void> _disconnect() async {
     final connection = _active.connection;
+    if (widget.transfers != null) {
+      await confirmDisconnect(
+        context,
+        widget.connections,
+        widget.transfers!,
+        connection,
+        widget.settings,
+      );
+      return;
+    }
     await showDesignSheet<void>(
       context,
       palette: widget.settings.palette,

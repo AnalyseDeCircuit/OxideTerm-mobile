@@ -15,12 +15,14 @@ class FilePreviewSheet extends StatelessWidget {
     required this.transparency,
     this.local = false,
     this.onExport,
+    this.onDelete,
+    this.truncated = false,
   });
   final String name, size, content;
   final AppPalette palette;
   final double transparency;
-  final bool local;
-  final VoidCallback? onExport;
+  final bool local, truncated;
+  final VoidCallback? onExport, onDelete;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -47,6 +49,7 @@ class FilePreviewSheet extends StatelessWidget {
             ),
           ),
         ),
+        if (truncated) sheetNote(s.previewTruncated, palette),
         sheetActions([
           ActionButton(
             label: s.close,
@@ -61,6 +64,8 @@ class FilePreviewSheet extends StatelessWidget {
             onPressed: onExport,
           ),
         ]),
+        if (onDelete != null)
+          TextAction(s.delete, palette: palette, onPressed: onDelete),
       ],
     );
   }

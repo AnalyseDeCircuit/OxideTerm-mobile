@@ -611,7 +611,14 @@ void main() {
             onRestartTransfer: () {},
           ),
         );
-        await tester.tap(find.text(session.host.name).first);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(FilesPage),
+                matching: find.text(session.host.name),
+              )
+              .first,
+        );
         await capture('$name-sessions');
         await tester.tapAt(Offset(10, variant.$2 - 100));
         await tester.pumpAndSettle();
@@ -619,6 +626,54 @@ void main() {
           find.byTooltip(variant.$4 == 'zh' ? '连接操作' : 'Connection actions'),
         );
         await capture('$name-more');
+      }
+      for (final state in ['loading', 'error', 'resume']) {
+        var resumed = 0, restarted = 0;
+        await render(
+          'sftp-$state',
+          FilesPage(
+            session: SftpSessionInfo(
+              id: 'sf-state',
+              connectionId: 'c1',
+              host: host,
+              path: '/home',
+              status: state == 'loading'
+                  ? ConnectionStatus.connecting
+                  : ConnectionStatus.connected,
+              entries: entries,
+              transfer: state == 'resume'
+                  ? const TransferInfo(
+                      name: 'interrupted-file.bin',
+                      progress: .42,
+                      speed: '',
+                      upload: false,
+                      interrupted: true,
+                    )
+                  : null,
+            ),
+            sessions: const [],
+            palette: p,
+            transparency: .36,
+            loading: state == 'loading',
+            statusMessage: state == 'error'
+                ? (variant.$4 == 'zh' ? '没有访问权限' : 'Permission denied')
+                : null,
+            onBack: () {},
+            onReconnect: () {},
+            onCancelTransfer: () {},
+            onResumeTransfer: () => resumed++,
+            onRestartTransfer: () => restarted++,
+          ),
+        );
+        if (state == 'resume') {
+          final strings = AppLocalizations.of(
+            tester.element(find.byType(FilesPage)),
+          );
+          await tester.tap(find.text(strings.resumeTransfer));
+          await tester.tap(find.text(strings.restartTransfer));
+          expect(resumed, 1);
+          expect(restarted, 1);
+        }
       }
       for (final session in [terminal, disconnectedTerminal]) {
         final name = session == terminal ? 'terminal' : 'terminal-disconnected';

@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:uuid/uuid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
+import 'package:intl/intl.dart';
 
 import '../design/app_palette.dart';
 import '../design/components.dart';
@@ -26,6 +30,11 @@ import '../ssh/connections.dart';
 import '../ssh/known_hosts.dart';
 import '../workspace/session_info.dart';
 import 'terminal_screen.dart';
+import '../files/local_files.dart';
+import '../files/sftp_transfers.dart';
+import 'file_actions.dart';
+import 'files_screen.dart';
+import 'files_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.settings, required this.workspace});
@@ -42,6 +51,10 @@ class _AppShellState extends State<AppShell>
   final _known = KnownHosts();
   late final SshConnections _connections;
   late final Future<void> _knownReady;
+  late final Future<void> _filesReady;
+  LocalFiles? _localFiles;
+  SftpTransfers? _transfers;
+  bool _filesError = false;
 
   @override
   void initState() {
@@ -52,6 +65,7 @@ class _AppShellState extends State<AppShell>
           widget.workspace.hosts.where((h) => h.id == id).firstOrNull,
     );
     _knownReady = _known.load();
+    _filesReady = _loadFiles();
     // Loading failure is reported when connecting rather than trusting an empty store.
     unawaited(_knownReady.catchError((Object _) {}));
     _connections.addListener(_refresh);
@@ -63,6 +77,79 @@ class _AppShellState extends State<AppShell>
     if (mounted) setState(() {});
   }
 
+  Future<void> _loadFiles() async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final cache = await getTemporaryDirectory();
+      final local = LocalFiles(
+        Directory(p.join(support.path, 'files')),
+        scratch: Directory(p.join(cache.path, 'files')),
+      );
+      await local.load();
+      if (!mounted) {
+        local.dispose();
+        return;
+      }
+      _localFiles = local..addListener(_refresh);
+      _transfers = SftpTransfers(connections: _connections, localFiles: local)
+        ..addListener(_refresh);
+    } catch (_) {
+      _filesError = true;
+    }
+    _refresh();
+  }
+
+  FileActions get _fileActions =>
+      FileActions(context, settings, _transfers!, _localFiles!);
+
+  SftpSession _newSftp(
+    HostProfile host, {
+    SshConnection? reuse,
+    String? password,
+    String path = '.',
+  }) {
+    final session = _connections.createSftp(host, reuse: reuse, path: path);
+    if (reuse == null || reuse.status != ConnectionStatus.connected) {
+      unawaited(_startConnection(session.connection, password));
+    }
+    return session;
+  }
+
+  Future<void> _connectSftp(
+    HostProfile host, {
+    SshConnection? reuse,
+    String? password,
+    String path = '.',
+  }) async {
+    await _filesReady;
+    if (!mounted) return;
+    if (_filesError) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.localStorageFailed)));
+      return;
+    }
+    _openSftp(_newSftp(host, reuse: reuse, password: password, path: path));
+  }
+
+  void _openSftp(SftpSession session) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => FilesScreen(
+        connections: _connections,
+        transfers: _transfers!,
+        localFiles: _localFiles!,
+        session: session,
+        settings: settings,
+        prompts: this,
+        onNewConnection: _newSftp,
+        onTab: (index) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          _switchTab(index);
+        },
+      ),
+    ),
+  );
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _connections.checkAll();
@@ -72,6 +159,10 @@ class _AppShellState extends State<AppShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _connections.removeListener(_refresh);
+    _transfers?.removeListener(_refresh);
+    _transfers?.dispose();
+    _localFiles?.removeListener(_refresh);
+    _localFiles?.dispose();
     _connections.dispose();
     _known.removeListener(_refresh);
     _known.dispose();
@@ -80,23 +171,22 @@ class _AppShellState extends State<AppShell>
 
   TerminalSession _createConnection(HostProfile host, {String? password}) {
     final session = _connections.create(host);
-    unawaited(_startConnection(session, password));
+    unawaited(_startConnection(session.connection, password));
     return session;
   }
 
-  Future<void> _startConnection(TerminalSession session, String? secret) async {
+  Future<void> _startConnection(
+    SshConnection connection,
+    String? secret,
+  ) async {
     try {
       await _knownReady;
       if (!mounted) return;
-      final pending = _connections.connect(
-        session.connection,
-        this,
-        password: secret,
-      );
+      final pending = _connections.connect(connection, this, password: secret);
       secret = null;
       await pending;
     } catch (_) {
-      _connections.disconnect(session.connection);
+      _connections.disconnect(connection);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(strings.saveFailed)));
@@ -115,6 +205,7 @@ class _AppShellState extends State<AppShell>
         settings: settings,
         prompts: this,
         onNewConnection: _createConnection,
+        transfers: _transfers,
       ),
     ),
   );
@@ -258,6 +349,10 @@ class _AppShellState extends State<AppShell>
         Navigator.pop(sheetContext);
         _connectHost(host);
       },
+      onSftp: () {
+        Navigator.pop(sheetContext);
+        _connectSftp(host);
+      },
       onEdit: () {
         Navigator.pop(sheetContext);
         _openHostEditor(host);
@@ -272,53 +367,56 @@ class _AppShellState extends State<AppShell>
       palette: palette,
       transparency: settings.transparency,
       sftp: sftp,
-      onConnect: sftp
-          ? null
-          : (request) {
-              try {
-                final parts = request.uri
-                    .trim()
-                    .replaceFirst(RegExp(r'^ssh\s+'), '')
-                    .split(RegExp(r'\s+-p\s+'));
-                final uri = Uri.parse(
-                  parts.first.contains('://')
-                      ? parts.first
-                      : 'ssh://${parts.first}',
-                );
-                if (uri.scheme != 'ssh' ||
-                    uri.host.isEmpty ||
-                    parts.length > 2) {
-                  throw const FormatException();
-                }
-                final port = parts.length == 2
-                    ? int.parse(parts[1])
-                    : uri.hasPort
-                    ? uri.port
-                    : 22;
-                if (port < 1 || port > 65535) throw const FormatException();
-                final credentials = uri.userInfo.split(':');
-                final host = HostProfile(
-                  id: const Uuid().v4(),
-                  name: uri.host,
-                  address: uri.host,
-                  port: port,
-                  username: credentials.first.isEmpty
-                      ? 'root'
-                      : Uri.decodeComponent(credentials.first),
-                  authentication: request.authentication,
-                  keyId: request.keyId,
-                );
-                final secret = credentials.length > 1
-                    ? Uri.decodeComponent(credentials.sublist(1).join(':'))
-                    : null;
-                Navigator.pop(sheetContext);
-                _connectHost(host, secret);
-              } on FormatException {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(strings.addressRequired)),
-                );
-              }
-            },
+      onConnect: (request) {
+        try {
+          final parts = request.uri
+              .trim()
+              .replaceFirst(RegExp(r'^ssh\s+'), '')
+              .split(RegExp(r'\s+-p\s+'));
+          final uri = Uri.parse(
+            parts.first.contains('://') ? parts.first : 'ssh://${parts.first}',
+          );
+          if (!(uri.scheme == 'ssh' || (sftp && uri.scheme == 'sftp')) ||
+              uri.host.isEmpty ||
+              parts.length > 2) {
+            throw const FormatException();
+          }
+          final port = parts.length == 2
+              ? int.parse(parts[1])
+              : uri.hasPort
+              ? uri.port
+              : 22;
+          if (port < 1 || port > 65535) throw const FormatException();
+          final credentials = uri.userInfo.split(':');
+          final host = HostProfile(
+            id: const Uuid().v4(),
+            name: uri.host,
+            address: uri.host,
+            port: port,
+            username: credentials.first.isEmpty
+                ? 'root'
+                : Uri.decodeComponent(credentials.first),
+            authentication: request.authentication,
+            keyId: request.keyId,
+          );
+          final secret = credentials.length > 1
+              ? Uri.decodeComponent(credentials.sublist(1).join(':'))
+              : null;
+          Navigator.pop(sheetContext);
+          if (sftp) {
+            _connectSftp(
+              host,
+              password: secret,
+              path: uri.path.isEmpty ? '.' : Uri.decodeComponent(uri.path),
+            );
+          } else {
+            _connectHost(host, secret);
+          }
+        } on FormatException {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(strings.addressRequired)));
+        }
+      },
     ),
   );
 
@@ -410,6 +508,15 @@ class _AppShellState extends State<AppShell>
                 if (_settingsPage != 'language' &&
                     MediaQuery.viewInsetsOf(context).bottom == 0)
                   DockVignette(palette: palette),
+                if (_tab == 1 &&
+                    _transfers != null &&
+                    _transfers!.tasks.isNotEmpty)
+                  PositionedDirectional(
+                    start: 16,
+                    end: 16,
+                    bottom: 72,
+                    child: _hubTransfer(),
+                  ),
                 if (_settingsPage != 'language' &&
                     MediaQuery.viewInsetsOf(context).bottom == 0)
                   PositionedDirectional(
@@ -602,6 +709,62 @@ class _AppShellState extends State<AppShell>
         palette: palette,
         hosts: widget.workspace.hosts,
         query: _query,
+        sessions: _transfers == null
+            ? const []
+            : _connections.directories
+                  .map(
+                    (sf) =>
+                        directoryInfo(context, sf, _connections, _transfers!),
+                  )
+                  .toList(),
+        reusable: _connections.connections
+            .where(
+              (c) =>
+                  c.status == ConnectionStatus.connected &&
+                  !_connections.directories.any((sf) => sf.connection == c),
+            )
+            .map(
+              (c) => ConnectionInfo(
+                id: c.id,
+                host: c.host,
+                status: c.status,
+                path: '.',
+              ),
+            )
+            .toList(),
+        onSession: (info) => _openSftp(
+          _connections.directories.firstWhere((sf) => sf.id == info.id),
+        ),
+        onClose: (info) => _connections.closeSftp(
+          _connections.directories.firstWhere((sf) => sf.id == info.id),
+        ),
+        onReuse: (info) => _connectSftp(
+          info.host,
+          reuse: _connections.connections.firstWhere((c) => c.id == info.id),
+        ),
+        onHost: (host) => _connectSftp(host),
+        staged:
+            _localFiles?.files
+                .map(
+                  (f) => StagedFileInfo(
+                    id: f.id,
+                    name: f.name,
+                    source: f.source,
+                    size: fileSize(context, f.size),
+                    time: DateFormat.yMd(
+                      Localizations.localeOf(context).toString(),
+                    ).add_Hm().format(f.created),
+                  ),
+                )
+                .toList() ??
+            const [],
+        onStagedFile: (info) => _fileActions.localFile(
+          _localFiles!.files.firstWhere((f) => f.id == info.id),
+        ),
+        onShare: (info) => _fileActions.share(
+          _localFiles!.files.firstWhere((f) => f.id == info.id),
+        ),
+        error: _filesError ? strings.localStorageFailed : null,
       ),
       2 => KeysBody(
         palette: palette,
@@ -627,6 +790,33 @@ class _AppShellState extends State<AppShell>
         children: _settingsRows(),
       ),
     };
+  }
+
+  Widget _hubTransfer() {
+    final task = visibleTransfer(_transfers!.tasks)!;
+    return TransferStrip(
+      transfer: transferInfo(context, task)!,
+      connected: task.connection.status == ConnectionStatus.connected,
+      palette: palette,
+      transparency: settings.transparency,
+      onCancel: () => _transfers!.cancel(task),
+      onRestart: () => _transfers!.restart(task),
+      onResume: !task.canResume ? null : () => _transfers!.resume(task),
+      onOpen: () {
+        final directory = _connections.directories
+            .where((sf) => sf.connection == task.connection)
+            .firstOrNull;
+        if (directory != null) {
+          _openSftp(directory);
+        } else {
+          _connectSftp(
+            task.connection.host,
+            reuse: task.connection,
+            path: p.posix.dirname(task.remotePath),
+          );
+        }
+      },
+    );
   }
 
   List<Widget> _settingsRows() => [

@@ -103,11 +103,15 @@ class ResourceRow extends StatelessWidget {
                           ),
                           if (badge != null) ...[
                             const SizedBox(width: 8),
-                            Text(
-                              badge!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: palette.secondary,
+                            Flexible(
+                              child: Text(
+                                badge!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.secondary,
+                                ),
                               ),
                             ),
                           ],
@@ -449,6 +453,7 @@ class FilesHubBody extends StatelessWidget {
     this.staged = const [],
     this.onStagedFile,
     this.onShare,
+    this.error,
   });
   final AppPalette palette;
   final List<HostProfile> hosts;
@@ -460,9 +465,25 @@ class FilesHubBody extends StatelessWidget {
   final ValueChanged<HostProfile>? onHost;
   final List<StagedFileInfo> staged;
   final ValueChanged<StagedFileInfo>? onStagedFile, onShare;
+  final String? error;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context), p = palette;
+    final sessions = this.sessions
+        .where(
+          (sf) => '${sf.host.name} ${sf.host.endpoint} ${sf.path}'
+              .toLowerCase()
+              .contains(query.toLowerCase()),
+        )
+        .toList();
+    final reusable = this.reusable
+        .where(
+          (connection) =>
+              '${connection.host.name} ${connection.host.endpoint} ${connection.path}'
+                  .toLowerCase()
+                  .contains(query.toLowerCase()),
+        )
+        .toList();
     final shown = hosts
         .where(
           (h) =>
@@ -476,6 +497,10 @@ class FilesHubBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
+        if (error != null) ...[
+          EmptySurface(error!, palette: p),
+          const SizedBox(height: 16),
+        ],
         if (sessions.isNotEmpty) ...[
           SectionLabel(s.openSftp, palette: p, trailing: '${sessions.length}'),
           const SizedBox(height: 8),
@@ -488,7 +513,9 @@ class FilesHubBody extends StatelessWidget {
                   ResourceRow(
                     name: sessions[i].host.name,
                     detail: '${sessions[i].path} · ${sessions[i].connectionId}',
-                    badge: sessions[i].status == ConnectionStatus.disconnected
+                    badge: sessions[i].status == ConnectionStatus.connecting
+                        ? s.connecting
+                        : sessions[i].status == ConnectionStatus.disconnected
                         ? s.disconnected
                         : sessions[i].shared
                         ? s.reuseConnection
