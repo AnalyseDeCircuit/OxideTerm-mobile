@@ -126,7 +126,7 @@ async def main():
             try:
                 data = os.read(master, 65536)
                 if data:
-                    process.stdout.write(data.decode("utf-8", errors="replace"))
+                    process.stdout.write(data)
                     return
             except BlockingIOError:
                 return
@@ -138,10 +138,21 @@ async def main():
         async def read_input():
             while True:
                 try:
-                    text = await process.stdin.read(4096)
-                    if not text:
+                    data = await process.stdin.read(4096)
+                    if not data:
                         break
-                    os.write(master, text.encode("utf-8"))
+                    remaining = memoryview(data)
+                    # The nonblocking PTY can accept less than one SSH chunk.
+                    while remaining:
+                        try:
+                            remaining = remaining[os.write(master, remaining):]
+                        except BlockingIOError:
+                            writable = loop.create_future()
+                            loop.add_writer(master, lambda: not writable.done() and writable.set_result(None))
+                            try:
+                                await writable
+                            finally:
+                                loop.remove_writer(master)
                 except asyncssh.TerminalSizeChanged as event:
                     fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", event.height, event.width, 0, 0))
                 except (OSError, asyncssh.BreakReceived, asyncssh.SignalReceived):
@@ -168,6 +179,7 @@ async def main():
         server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
         process_factory=shell,
         line_editor=False,
+        encoding=None,
         sftp_factory=lambda channel: FileServer(channel, chroot=str(root)),
     )
     output.parent.mkdir(parents=True, exist_ok=True)
