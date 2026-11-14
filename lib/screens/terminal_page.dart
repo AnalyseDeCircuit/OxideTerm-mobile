@@ -33,6 +33,8 @@ class TerminalPage extends StatefulWidget {
     this.onCloseSession,
     this.onReconnect,
     this.onDisconnect,
+    this.onTunnels,
+    this.tunnelCount = 0,
     this.onNewTerminal,
     this.onNewConnection,
     this.onToggleKeyboard,
@@ -51,9 +53,11 @@ class TerminalPage extends StatefulWidget {
   final ValueChanged<String>? onInput;
   final void Function(int, int)? onMoveCursor;
   final bool expandedKeys, hardwareKeyboard;
+  final int tunnelCount;
   final ValueChanged<TerminalSessionInfo>? onSwitch, onCloseSession;
   final VoidCallback? onReconnect,
       onDisconnect,
+      onTunnels,
       onNewTerminal,
       onNewConnection,
       onToggleKeyboard;
@@ -605,6 +609,20 @@ class _TerminalPageState extends State<TerminalPage> {
                         ],
                       ),
                     ] else ...[
+                      if (widget.onTunnels != null) ...[
+                        ActionButton(
+                          label: widget.tunnelCount == 0
+                              ? s.portTunnels
+                              : '${s.portTunnels} (${widget.tunnelCount})',
+                          palette: p,
+                          height: 36,
+                          onPressed: () {
+                            setState(() => _popover = null);
+                            widget.onTunnels!();
+                          },
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       Row(
                         children: [
                           Expanded(

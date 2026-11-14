@@ -169,6 +169,7 @@ class HostsBody extends StatelessWidget {
     required this.groups,
     required this.palette,
     this.sessions = const [],
+    this.tunnels = const [],
     this.groupId,
     this.query = '',
     this.onConnect,
@@ -179,6 +180,7 @@ class HostsBody extends StatelessWidget {
   final List<HostProfile> hosts;
   final List<HostGroup> groups;
   final List<TerminalSessionInfo> sessions;
+  final List<Widget> tunnels;
   final AppPalette palette;
   final String? groupId;
   final String query;
@@ -215,6 +217,27 @@ class HostsBody extends StatelessWidget {
                 for (var i = 0; i < sessions.length; i++) ...[
                   if (i > 0) Hairline(palette: p, start: 36),
                   _session(context, sessions[i]),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (tunnels.isNotEmpty) ...[
+          SectionLabel(
+            s.activeTunnels,
+            palette: p,
+            trailing: MaterialLocalizations.of(context)
+                .formatDecimal(tunnels.length),
+          ),
+          const SizedBox(height: 8),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < tunnels.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 52),
+                  tunnels[i],
                 ],
               ],
             ),

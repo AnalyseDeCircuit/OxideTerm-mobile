@@ -17,6 +17,7 @@ class HostMenuSheet extends StatefulWidget {
     required this.onEdit,
     this.onTerminal,
     this.onSftp,
+    this.onTunnels,
     this.onRemove,
   });
   final HostProfile host;
@@ -24,7 +25,7 @@ class HostMenuSheet extends StatefulWidget {
   final AppPalette palette;
   final double transparency;
   final VoidCallback onEdit;
-  final VoidCallback? onTerminal, onSftp;
+  final VoidCallback? onTerminal, onSftp, onTunnels;
   final Future<void> Function(HostProfile)? onRemove;
   @override
   State<HostMenuSheet> createState() => _HostMenuSheetState();
@@ -155,6 +156,13 @@ class _HostMenuSheetState extends State<HostMenuSheet> {
               Text(
                 _error!,
                 style: TextStyle(fontSize: 12, color: p.colors['danger']),
+              ),
+            if (widget.onTunnels != null)
+              ActionButton(
+                label: s.portTunnels,
+                palette: p,
+                height: 40,
+                onPressed: _saving ? null : widget.onTunnels,
               ),
             sheetActions([
               ActionButton(

@@ -9,8 +9,11 @@ import 'package:uuid/uuid.dart';
 import '../terminal/mobile_terminal.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
+import '../workspace/tunnel_rule.dart';
 import 'known_hosts.dart';
 import 'credentials.dart';
+import 'local_forward.dart';
+import 'remote_forward.dart';
 
 enum ConnectionFailure {
   network,
@@ -29,6 +32,33 @@ enum ConnectionFailure {
 }
 
 enum TrustDecision { once, save, replace }
+
+enum TunnelStatus { starting, running, stopping, interrupted, failed }
+
+enum TunnelFailure { bind, occupied, target, denied, stopUnconfirmed }
+
+class TunnelInstance {
+  TunnelInstance._(this.rule);
+  final TunnelRule rule;
+  TunnelStatus status = TunnelStatus.starting;
+  TunnelFailure? failure;
+  Future<void> Function()? _closeForward;
+  Future<void>? _opening;
+  Future<void>? _closing;
+
+  bool get active =>
+      status == TunnelStatus.starting ||
+      status == TunnelStatus.running ||
+      status == TunnelStatus.stopping ||
+      failure == TunnelFailure.stopUnconfirmed;
+
+  Future<void> _close() => _closing ??= () async {
+    final closeForward = _closeForward;
+    _closeForward = null;
+    await closeForward?.call();
+    await _opening;
+  }();
+}
 
 abstract interface class ConnectionPrompts {
   Future<TrustDecision?> trust(KnownHostInfo current, KnownHostInfo? previous);
@@ -55,6 +85,12 @@ class SshConnection {
   Future<void>? _attempt;
   Timer? _heartbeat;
   bool _probing = false;
+  final _tunnels = <String, TunnelInstance>{};
+  final _temporaryRules = <String, TunnelRule>{};
+  int _tunnelViews = 0;
+  Iterable<TunnelInstance> get tunnels => _tunnels.values;
+  Iterable<TunnelRule> get temporaryRules => _temporaryRules.values;
+  TunnelInstance? tunnel(String id) => _tunnels[id];
 }
 
 class TerminalSession {
@@ -123,6 +159,253 @@ class SshConnections extends ChangeNotifier {
   List<SftpSession> get directories => List.unmodifiable(_directories);
   List<SshConnection> get connections => List.unmodifiable(_connections);
   bool _disposed = false;
+
+  SshConnection openTunnelConnection(HostProfile host) {
+    final connection = SshConnection(host)
+      ..status = ConnectionStatus.disconnected;
+    _connections.add(connection);
+    retainTunnelView(connection);
+    _notify();
+    return connection;
+  }
+
+  void retainTunnelView(SshConnection connection) => connection._tunnelViews++;
+
+  void releaseTunnelView(SshConnection connection) {
+    if (_disposed) return;
+    connection._tunnelViews--;
+    _releaseUnused(connection);
+    _notify();
+  }
+
+  void saveTemporaryTunnel(SshConnection connection, TunnelRule rule) {
+    if (connection.host.id != rule.hostId || !rule.valid) {
+      throw ArgumentError('Invalid tunnel rule');
+    }
+    connection._temporaryRules[rule.id] = rule;
+    _notify();
+  }
+
+  void removeTemporaryTunnel(SshConnection connection, String id) {
+    connection._temporaryRules.remove(id);
+    _notify();
+  }
+
+  void forgetInactiveTunnel(String hostId, String ruleId) {
+    for (final connection in _connections.toList()) {
+      final instance = connection.tunnel(ruleId);
+      if (connection.host.id == hostId &&
+          instance != null &&
+          !instance.active) {
+        connection._tunnels.remove(ruleId);
+        _releaseUnused(connection);
+      }
+    }
+    _notify();
+  }
+
+  Future<void> startTunnel(SshConnection connection, TunnelRule rule) async {
+    final client = connection.client;
+    final previous = connection.tunnel(rule.id);
+    if (_disposed ||
+        !_connections.contains(connection) ||
+        connection.status != ConnectionStatus.connected ||
+        client == null ||
+        connection.host.id != rule.hostId ||
+        !rule.valid ||
+        previous?.active == true) {
+      return;
+    }
+    final instance = TunnelInstance._(rule);
+    connection._tunnels[rule.id] = instance;
+    bool current() =>
+        !_disposed &&
+        connection.client == client &&
+        identical(connection.tunnel(rule.id), instance) &&
+        (instance.status == TunnelStatus.starting ||
+            instance.status == TunnelStatus.running);
+    void targetStatus(bool reachable) {
+      if (!current()) return;
+      final failure = reachable ? null : TunnelFailure.target;
+      if (instance.failure != failure) {
+        instance.failure = failure;
+        _notify();
+      }
+    }
+
+    Future<void> open() async {
+      try {
+        await previous?._closing?.catchError((Object _) {});
+        if (!current()) return;
+        final bind = TunnelRule.bindAddress(rule.bindHost)!;
+        switch (rule.type) {
+          case TunnelType.local:
+            final server = await ServerSocket.bind(bind, rule.bindPort);
+            if (!current()) {
+              await server.close();
+              return;
+            }
+            instance._closeForward = LocalForward(
+              client,
+              rule,
+              server,
+              targetStatus,
+              () {
+                if (!current()) return;
+                instance.status = TunnelStatus.failed;
+                instance.failure = TunnelFailure.bind;
+                unawaited(instance._close().catchError((Object _) {}));
+                _releaseUnused(connection);
+                _notify();
+              },
+            ).close;
+          case TunnelType.remote:
+            if (connection.tunnels.any(
+              (other) =>
+                  other != instance &&
+                  other.active &&
+                  other.rule.type == TunnelType.remote &&
+                  other.rule.bindPort == rule.bindPort &&
+                  TunnelRule.bindAddress(other.rule.bindHost) == bind,
+            )) {
+              instance.status = TunnelStatus.failed;
+              instance.failure = TunnelFailure.occupied;
+              return;
+            }
+            final pending = client.forwardRemote(
+              host: bind.address,
+              port: rule.bindPort,
+            );
+            // A timed-out request may still succeed on the server. Retire any
+            // late grant rather than leave a listener without an owner.
+            var timedOut = false;
+            unawaited(
+              pending.then<void>((grant) async {
+                if (timedOut && connection.client == client) {
+                  await _settleLateRemote(connection, client, grant, instance);
+                }
+              }, onError: (Object _) {}),
+            );
+            final grant = await pending.timeout(
+              const Duration(seconds: 10),
+              onTimeout: () {
+                timedOut = true;
+                throw TimeoutException('Remote forwarding request');
+              },
+            );
+            if (!current()) {
+              if (grant != null && connection.client == client) {
+                await RemoteForward(client, grant, rule, (_) {}).close();
+              }
+              return;
+            }
+            if (grant == null) {
+              instance.status = TunnelStatus.failed;
+              instance.failure = TunnelFailure.denied;
+              return;
+            }
+            instance._closeForward = RemoteForward(
+              client,
+              grant,
+              rule,
+              targetStatus,
+            ).close;
+          case TunnelType.dynamic:
+            final proxy = await client.forwardDynamic(
+              bindHost: bind.address,
+              bindPort: rule.bindPort,
+            );
+            if (!current()) {
+              await proxy.close();
+              return;
+            }
+            instance._closeForward = proxy.close;
+        }
+        instance.status = TunnelStatus.running;
+      } catch (error) {
+        if (rule.type == TunnelType.remote &&
+            connection.client == client &&
+            (error is TimeoutException ||
+                instance.status == TunnelStatus.stopping)) {
+          instance.status = TunnelStatus.failed;
+          instance.failure = TunnelFailure.stopUnconfirmed;
+          return;
+        }
+        if (current()) {
+          instance.status = TunnelStatus.failed;
+          instance.failure =
+              (error is SocketException &&
+                      (error.osError?.errorCode == 48 ||
+                          error.osError?.errorCode == 98)) ||
+                  _connections.any(
+                    (c) => c.tunnels.any(
+                      (other) =>
+                          other.status == TunnelStatus.running &&
+                          other.rule.type != TunnelType.remote &&
+                          other.rule.bindPort == rule.bindPort &&
+                          TunnelRule.bindAddress(other.rule.bindHost) ==
+                              TunnelRule.bindAddress(rule.bindHost),
+                    ),
+                  )
+              ? TunnelFailure.occupied
+              : TunnelFailure.bind;
+        }
+      } finally {
+        _releaseUnused(connection);
+        _notify();
+      }
+    }
+
+    instance._opening = open();
+    _notify();
+    await instance._opening;
+  }
+
+  Future<void> _settleLateRemote(
+    SshConnection connection,
+    SSHClient client,
+    SSHRemoteForward? grant,
+    TunnelInstance instance,
+  ) async {
+    try {
+      if (grant != null) {
+        await RemoteForward(client, grant, instance.rule, (_) {}).close();
+      }
+      if (connection.client == client &&
+          identical(connection.tunnel(instance.rule.id), instance)) {
+        instance.failure = TunnelFailure.denied;
+        _releaseUnused(connection);
+        _notify();
+      }
+    } catch (_) {
+      // The connection still owns an unconfirmed listener; only disconnect is safe.
+    }
+  }
+
+  Future<void> stopTunnel(SshConnection connection, String id) async {
+    final instance = connection.tunnel(id);
+    if (instance == null || instance.failure == TunnelFailure.stopUnconfirmed) {
+      return;
+    }
+    final client = connection.client;
+    instance.status = TunnelStatus.stopping;
+    _notify();
+    try {
+      await instance._close();
+    } catch (_) {
+      if (connection.client != null && connection.client == client) {
+        instance.status = TunnelStatus.failed;
+        instance.failure = TunnelFailure.stopUnconfirmed;
+      }
+    } finally {
+      if (identical(connection.tunnel(id), instance) &&
+          instance.failure != TunnelFailure.stopUnconfirmed) {
+        connection._tunnels.remove(id);
+      }
+      _releaseUnused(connection);
+      _notify();
+    }
+  }
 
   SftpSession createSftp(
     HostProfile host, {
@@ -249,13 +532,20 @@ class SshConnections extends ChangeNotifier {
   }
 
   void _releaseUnused(SshConnection connection) {
+    if (!_connections.contains(connection)) return;
     if (_sessions.any((s) => s.connection == connection) ||
         _directories.any((s) => s.connection == connection) ||
-        _transfers.containsValue(connection)) {
+        _transfers.containsValue(connection) ||
+        connection._tunnelViews > 0 ||
+        connection.tunnels.any((tunnel) => tunnel.active)) {
       return;
     }
-    disconnect(connection);
-    _connections.remove(connection);
+    if (connection.status != ConnectionStatus.disconnected) {
+      disconnect(connection);
+    }
+    if (!connection.tunnels.any((t) => t.status == TunnelStatus.interrupted)) {
+      _connections.remove(connection);
+    }
   }
 
   TerminalSession create(HostProfile host) {
@@ -273,6 +563,7 @@ class SshConnections extends ChangeNotifier {
     String? password,
   }) {
     if (_disposed || !_connections.contains(connection)) return Future.value();
+    if (connection.status == ConnectionStatus.connected) return Future.value();
     if (connection._attempt != null) return connection._attempt!;
     final attempt = _connect(connection, prompts, password);
     connection._attempt = attempt;
@@ -717,6 +1008,13 @@ class SshConnections extends ChangeNotifier {
   void _release(SshConnection connection) {
     connection._heartbeat?.cancel();
     connection._heartbeat = null;
+    for (final instance in connection.tunnels.where(
+      (tunnel) => tunnel.active,
+    )) {
+      instance.status = TunnelStatus.interrupted;
+      instance.failure = null;
+      unawaited(instance._close().catchError((Object _) {}));
+    }
     for (final session in _sessions.where((s) => s.connection == connection)) {
       _closeChannel(session);
     }

@@ -134,6 +134,8 @@ class FilesPage extends StatefulWidget {
     this.onClose,
     this.onReconnect,
     this.onDisconnect,
+    this.onTunnels,
+    this.tunnelCount = 0,
     this.onNewConnection,
     this.onCancelTransfer,
     this.onRestartTransfer,
@@ -152,10 +154,12 @@ class FilesPage extends StatefulWidget {
   final ValueChanged<SftpSessionInfo>? onSwitch;
   final ValueChanged<String>? onNavigate;
   final ValueChanged<RemoteEntry>? onEntry, onDownload;
+  final int tunnelCount;
   final VoidCallback? onUpload,
       onClose,
       onReconnect,
       onDisconnect,
+      onTunnels,
       onNewConnection,
       onCancelTransfer,
       onRestartTransfer;
@@ -640,6 +644,20 @@ class _FilesPageState extends State<FilesPage> {
                         ],
                       ),
                     ] else ...[
+                      if (widget.onTunnels != null) ...[
+                        ActionButton(
+                          label: widget.tunnelCount == 0
+                              ? s.portTunnels
+                              : '${s.portTunnels} (${widget.tunnelCount})',
+                          palette: p,
+                          height: 36,
+                          onPressed: () {
+                            setState(() => _popover = null);
+                            widget.onTunnels!();
+                          },
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       ActionButton(
                         label: s.refresh,
                         palette: p,

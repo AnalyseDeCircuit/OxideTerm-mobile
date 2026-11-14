@@ -89,6 +89,7 @@ class FilesScreen extends StatefulWidget {
     required this.prompts,
     required this.onTab,
     required this.onNewConnection,
+    this.onTunnels,
   });
   final SshConnections connections;
   final SftpTransfers transfers;
@@ -98,6 +99,7 @@ class FilesScreen extends StatefulWidget {
   final ConnectionPrompts prompts;
   final ValueChanged<int> onTab;
   final SftpSession Function(HostProfile host) onNewConnection;
+  final ValueChanged<SshConnection>? onTunnels;
   @override
   State<FilesScreen> createState() => _FilesScreenState();
 }
@@ -273,6 +275,10 @@ class _FilesScreenState extends State<FilesScreen> {
           connection,
           widget.settings,
         ),
+        tunnelCount: connection.tunnels.where((t) => t.active).length,
+        onTunnels: widget.onTunnels == null
+            ? null
+            : () => widget.onTunnels!(connection),
         onNewConnection: () =>
             setState(() => _active = widget.onNewConnection(connection.host)),
         onCancelTransfer: task == null

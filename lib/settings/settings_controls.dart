@@ -12,12 +12,14 @@ class CompactSwitch extends StatelessWidget {
     required this.palette,
     required this.onChanged,
     this.layoutHeight = 44,
+    this.activeColor,
   });
   final bool value;
   final String label;
   final AppPalette palette;
   final ValueChanged<bool>? onChanged;
   final double layoutHeight;
+  final Color? activeColor;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -39,7 +41,7 @@ class CompactSwitch extends StatelessWidget {
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: value
-                  ? palette.colors['ok']
+                  ? activeColor ?? palette.colors['ok']
                   : palette.colors['switch-off'],
               borderRadius: BorderRadius.circular(24),
             ),

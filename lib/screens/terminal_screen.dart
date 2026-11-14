@@ -2,13 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../ssh/connections.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
-import 'connection_sheets.dart';
 import 'terminal_page.dart';
 import '../files/sftp_transfers.dart';
 import 'file_actions.dart';
@@ -22,6 +20,7 @@ class TerminalScreen extends StatefulWidget {
     required this.prompts,
     required this.onNewConnection,
     this.transfers,
+    this.onTunnels,
   });
   final SshConnections connections;
   final TerminalSession session;
@@ -29,6 +28,7 @@ class TerminalScreen extends StatefulWidget {
   final ConnectionPrompts prompts;
   final TerminalSession Function(HostProfile host) onNewConnection;
   final SftpTransfers? transfers;
+  final ValueChanged<SshConnection>? onTunnels;
   @override
   State<TerminalScreen> createState() => _TerminalScreenState();
 }
@@ -45,41 +45,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
     }
   }
 
-  Future<void> _disconnect() async {
-    final connection = _active.connection;
-    if (widget.transfers != null) {
-      await confirmDisconnect(
-        context,
-        widget.connections,
-        widget.transfers!,
-        connection,
-        widget.settings,
-      );
-      return;
-    }
-    await showDesignSheet<void>(
-      context,
-      palette: widget.settings.palette,
-      builder: (sheetContext) => DisconnectSheet(
-        name: connection.host.name,
-        connectionId: connection.id,
-        terminals: [
-          for (final s in widget.connections.sessions.where(
-            (s) => s.connection == connection,
-          ))
-            s.connection.host.name,
-        ],
-        directories: const [],
-        transfers: const [],
-        palette: widget.settings.palette,
-        transparency: widget.settings.transparency,
-        onDisconnect: () {
-          Navigator.pop(sheetContext);
-          widget.connections.disconnect(connection);
-        },
-      ),
-    );
-  }
+  Future<void> _disconnect() => confirmDisconnect(
+    context,
+    widget.connections,
+    widget.transfers,
+    _active.connection,
+    widget.settings,
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -136,6 +108,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
           }
         },
         onDisconnect: _disconnect,
+        tunnelCount: connection.tunnels.where((t) => t.active).length,
+        onTunnels: widget.onTunnels == null
+            ? null
+            : () => widget.onTunnels!(connection),
         onNewTerminal: connection.status != ConnectionStatus.connected
             ? null
             : () async {

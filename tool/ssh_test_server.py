@@ -98,6 +98,9 @@ async def main():
         def connection_requested(self, dest_host, dest_port, orig_host, orig_port):
             return dest_host == "127.0.0.1"
 
+        def server_requested(self, listen_host, listen_port):
+            return listen_host == "127.0.0.1"
+
     async def shell(process):
         if process.command == "fixture-drop-transport":
             process.channel.get_connection().abort()

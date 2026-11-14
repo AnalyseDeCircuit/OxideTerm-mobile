@@ -722,12 +722,13 @@ class DisconnectSheet extends StatelessWidget {
     required this.terminals,
     required this.directories,
     required this.transfers,
+    this.tunnels = const [],
     required this.palette,
     required this.transparency,
     required this.onDisconnect,
   });
   final String name, connectionId;
-  final List<String> terminals, directories, transfers;
+  final List<String> terminals, directories, transfers, tunnels;
   final AppPalette palette;
   final double transparency;
   final VoidCallback onDisconnect;
@@ -758,31 +759,31 @@ class DisconnectSheet extends StatelessWidget {
               for (final item in [
                 (s.terminalSessions, terminals),
                 (s.sftpDirectories, directories),
-                (s.activeTransfers, transfers),
+                if (transfers.isNotEmpty) (s.activeTransfers, transfers),
+                if (tunnels.isNotEmpty) (s.portTunnels, tunnels),
               ])
-                if (item.$1 != s.activeTransfers || transfers.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Text(
-                          item.$1,
-                          style: TextStyle(fontSize: 12, color: p.secondary),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            item.$2.isEmpty ? s.none : item.$2.join('、'),
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Text(
+                        item.$1,
+                        style: TextStyle(fontSize: 12, color: p.secondary),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item.$2.isEmpty ? s.none : item.$2.join('、'),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                ),
             ],
           ),
         ),

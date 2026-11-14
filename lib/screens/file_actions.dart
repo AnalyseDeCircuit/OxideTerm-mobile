@@ -49,7 +49,7 @@ FileTransfer? visibleTransfer(Iterable<FileTransfer> tasks) =>
 Future<void> confirmDisconnect(
   BuildContext context,
   SshConnections connections,
-  SftpTransfers transfers,
+  SftpTransfers? transfers,
   SshConnection connection,
   AppSettings settings,
 ) => showDesignSheet<void>(
@@ -66,9 +66,15 @@ Future<void> confirmDisconnect(
         .where((s) => s.connection == connection)
         .map((s) => s.path)
         .toList(),
-    transfers: transfers.tasks
-        .where((t) => t.connection == connection && t.active)
-        .map((t) => t.name)
+    transfers:
+        transfers?.tasks
+            .where((t) => t.connection == connection && t.active)
+            .map((t) => t.name)
+            .toList() ??
+        const [],
+    tunnels: connection.tunnels
+        .where((instance) => instance.active)
+        .map((instance) => instance.rule.label)
         .toList(),
     palette: settings.palette,
     transparency: settings.transparency,

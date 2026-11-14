@@ -25,9 +25,13 @@ import 'package:oxideterm_mobile/screens/resource_lists.dart';
 import 'package:oxideterm_mobile/screens/terminal_page.dart';
 import 'package:oxideterm_mobile/screens/session_popover.dart';
 import 'package:oxideterm_mobile/screens/theme_picker.dart';
+import 'package:oxideterm_mobile/screens/tunnels_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/ssh/connections.dart';
+import 'package:oxideterm_mobile/ssh/known_hosts.dart';
 import 'package:oxideterm_mobile/workspace/host_profile.dart';
 import 'package:oxideterm_mobile/workspace/session_info.dart';
+import 'package:oxideterm_mobile/workspace/tunnel_rule.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -452,6 +456,86 @@ void main() {
           ],
         ),
       );
+      final known = KnownHosts();
+      final connections = SshConnections(
+        knownHosts: known,
+        findHost: (_) => host,
+      );
+      addTearDown(known.dispose);
+      addTearDown(connections.dispose);
+      await workspace.saveTunnel(
+        const TunnelRule(
+          id: 'render-local',
+          hostId: 'h1',
+          name: 'API',
+          type: TunnelType.local,
+          bindHost: '127.0.0.1',
+          bindPort: 8080,
+          targetHost: '127.0.0.1',
+          targetPort: 80,
+        ),
+      );
+      await render(
+        'tunnels',
+        TunnelsPage(
+          host: host,
+          workspace: workspace,
+          connections: connections,
+          settings: settings,
+          connect: (_) async => fail('Saving a rule must not connect'),
+          disconnect: (_, _) async => fail('No active connection'),
+        ),
+      );
+      tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.tap(find.byTooltip(messages.newTunnel));
+      await capture('tunnel-local');
+      await tester.tap(find.text('${messages.tunnelRemote} R'));
+      await capture('tunnel-remote');
+      expect(find.text(messages.serverListener), findsOneWidget);
+      await tester.tap(find.text('${messages.tunnelDynamic} D'));
+      await capture('tunnel-socks');
+      expect(find.text(messages.targetAddress), findsNothing);
+      expect(find.text(messages.allowExternalTunnel), findsNothing);
+      final bindPort = find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is InlineField && widget.label == messages.bindPort,
+        ),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(bindPort);
+      await tester.enterText(bindPort, '1081');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(messages.saveOnly));
+      await tester.pumpAndSettle();
+      expect(connections.connections, isEmpty);
+      final saved = await Workspace.load();
+      addTearDown(saved.dispose);
+      expect(
+        saved.tunnelRules.map(
+          (rule) => (rule.id, rule.type, rule.listener, rule.targetHost),
+        ),
+        unorderedEquals([
+          ('render-local', TunnelType.local, '127.0.0.1:8080', '127.0.0.1'),
+          (
+            workspace.tunnelRules
+                .singleWhere((r) => r.type == TunnelType.dynamic)
+                .id,
+            TunnelType.dynamic,
+            '127.0.0.1:1081',
+            '',
+          ),
+        ]),
+      );
+      await tester.tap(find.text('127.0.0.1:1081'));
+      await capture('tunnel-actions');
+      Navigator.of(tester.element(find.byType(TunnelsPage))).pop();
+      await tester.pumpAndSettle();
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue();
       await render(
         'hosts',
         body(

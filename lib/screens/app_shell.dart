@@ -39,6 +39,7 @@ import '../files/sftp_transfers.dart';
 import 'file_actions.dart';
 import 'files_screen.dart';
 import 'files_page.dart';
+import 'tunnels_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.settings, required this.workspace});
@@ -159,6 +160,8 @@ class _AppShellState extends State<AppShell>
         settings: settings,
         prompts: this,
         onNewConnection: _newSftp,
+        onTunnels: (connection) =>
+            _openTunnels(connection.host, connection, strings.files),
         onTab: (index) {
           Navigator.of(context).popUntil((route) => route.isFirst);
           _switchTab(index);
@@ -227,6 +230,8 @@ class _AppShellState extends State<AppShell>
         settings: settings,
         prompts: this,
         onNewConnection: _createConnection,
+        onTunnels: (connection) =>
+            _openTunnels(connection.host, connection, strings.terminal),
         transfers: _transfers,
       ),
     ),
@@ -234,6 +239,32 @@ class _AppShellState extends State<AppShell>
 
   void _connectHost(HostProfile host, [String? secret]) =>
       _openTerminal(_createConnection(host, password: secret));
+
+  void _openTunnels(
+    HostProfile host, [
+    SshConnection? connection,
+    String? backLabel,
+  ]) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => TunnelsPage(
+        host: host,
+        connection: connection,
+        workspace: widget.workspace,
+        connections: _connections,
+        settings: settings,
+        backLabel: backLabel,
+        connect: (connection) => _startConnection(connection, null),
+        disconnect: (context, connection) => confirmDisconnect(
+          context,
+          _connections,
+          _transfers,
+          connection,
+          settings,
+        ),
+      ),
+    ),
+  );
 
   @override
   Future<TrustDecision?> trust(
@@ -477,13 +508,23 @@ class _AppShellState extends State<AppShell>
         Navigator.pop(sheetContext);
         _connectSftp(host);
       },
+      onTunnels: () {
+        Navigator.pop(sheetContext);
+        _openTunnels(host);
+      },
       onEdit: () {
         Navigator.pop(sheetContext);
         _openHostEditor(host);
       },
       onRemove: (host) async {
+        final rules = widget.workspace.tunnelRules
+            .where((rule) => rule.hostId == host.id)
+            .toList();
         await _vault.savePassword(host, null);
         await widget.workspace.removeHost(host.id);
+        for (final rule in rules) {
+          _connections.forgetInactiveTunnel(host.id, rule.id);
+        }
       },
     ),
   );
@@ -776,6 +817,25 @@ class _AppShellState extends State<AppShell>
         groupId: _groupFilter,
         onManage: _manageHost,
         sessions: _connections.sessions.map((s) => s.info).toList(),
+        tunnels: [
+          for (final connection in _connections.connections)
+            for (final tunnel in connection.tunnels)
+              if (tunnel.active || tunnel.status == TunnelStatus.interrupted)
+                ResourceRow(
+                  name: tunnel.rule.label,
+                  detail: tunnelDetail(tunnel.rule),
+                  badge: connection.host.name,
+                  icon: 'server',
+                  palette: palette,
+                  height: 58,
+                  active: tunnel.status == TunnelStatus.running,
+                  warning:
+                      tunnel.status != TunnelStatus.running ||
+                      tunnel.failure != null,
+                  onTap: () =>
+                      _openTunnels(connection.host, connection, strings.hosts),
+                ),
+        ],
         onConnect: _connectHost,
         onSession: (info) => _openTerminal(
           _connections.sessions.firstWhere((s) => s.id == info.id),
