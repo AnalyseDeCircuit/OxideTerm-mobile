@@ -87,7 +87,8 @@
 - 工作区可能有用户未提交的改动；保留并绕开无关内容。
 - 未经明确授权，不提交、推送、创建标签或拉取请求。需要暂存时只选择当前任务路径，不使用 `git add .` 或 `git add -A`。
 - 不使用 `git reset --hard`、`git checkout --` 等覆盖工作区的破坏性操作，不用 `git clean -fdx` 清空本地资料。
-- `deliverables/`、`docs/archive/`、`design/archive/`、`design/web-v0-archive/` 和 `.local/` 是本地留存区，不纳入 Git，也不得在整理或清理时删除。其他忽略路径以当前 `.gitignore` 为准，不擅自取消用户的忽略规则。
+- `docs/`、`design/spec/`、`deliverables/`、`design/archive/`、`design/web-v0-archive/` 和 `.local/` 是本地留存区，不纳入 Git，也不得在整理或清理时删除。其他忽略路径以当前 `.gitignore` 为准，不擅自取消用户的忽略规则。
+- 根目录 `README.md` 面向使用者介绍项目、主要功能与使用方式；开发进度、调研、设计参数和验证记录保存在本地 `docs/` 或 `.local/`，不写进项目介绍。第三方许可证与来源说明应随相关源码保留。
 - 构建产物、缓存、本机配置与签名材料不纳入版本管理；应用的 `pubspec.lock` 应纳入版本管理。
 - 忽略不等于备份；生成文件不能替代需要维护的源码，也不因文件已被忽略就视为可删除。
 

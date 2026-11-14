@@ -1,6 +1,8 @@
 # Local archives and generated handoff artifacts (keep on disk)
 /deliverables/
 /docs/archive/
+/docs/
+/design/spec/
 /design/archive/
 /design/web-v0-archive/
 /.local/
@@ -64,3 +66,5 @@ node_modules/
 docs/RESEARCH.md
 docs/CARBON_CHANGE_REQUEST.md
 design/web/README.md
+design/spec/README.md
+/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md
