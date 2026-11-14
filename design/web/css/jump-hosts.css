@@ -1,0 +1,457 @@
+/* ---------------------------------------------------------
+ * SSH Jump Host / Ordered Multi-Hop Route Chain
+ * --------------------------------------------------------- */
+.soft-badge.ok,
+.ink-ok {
+  color: var(--ok);
+}
+
+.row-value-inline {
+  min-width: 0;
+  max-width: 68%;
+}
+
+.row-value-trunc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-chain-group {
+  border: 0.5px solid var(--lg-border);
+}
+
+.route-node-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-xs);
+  min-height: 54px;
+  padding: 0 var(--space-xs) 0 12px;
+}
+
+.route-node-row + .route-node-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 44px;
+  right: 0;
+  height: 0.5px;
+  background: var(--ui-hairline);
+}
+
+.route-node-row.is-failed {
+  background: color-mix(in oklch, var(--danger) 8%, transparent);
+}
+
+.route-rail {
+  position: relative;
+  width: 24px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.route-rail::before,
+.route-rail::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.5px;
+  background: var(--ui-hairline);
+}
+
+.route-rail::before {
+  top: 0;
+  bottom: 50%;
+}
+
+.route-rail::after {
+  top: 50%;
+  bottom: 0;
+}
+
+.route-node-row.is-origin .route-rail::before,
+.route-rail.is-last::after {
+  display: none;
+}
+
+.route-dot {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 640;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.route-dot svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+}
+
+.route-node-row.is-origin {
+  min-height: 44px;
+}
+
+.route-dot.origin {
+  color: var(--ui-ink-secondary);
+}
+
+.route-dot.hop {
+  background: var(--accent-soft);
+  border-color: var(--accent-rim);
+  color: var(--accent);
+}
+
+.route-dot.target {
+  background: var(--ui-surface-2);
+  border-color: var(--accent-rim);
+  color: var(--accent);
+}
+
+.route-dot.ok {
+  background: color-mix(in oklch, var(--ok) 15%, var(--ui-surface-2));
+  border-color: color-mix(in oklch, var(--ok) 45%, var(--lg-border));
+  color: var(--ok);
+}
+
+.route-dot.danger {
+  background: var(--danger-soft);
+  border-color: color-mix(in oklch, var(--danger) 48%, var(--lg-border));
+  color: var(--danger);
+}
+
+.route-node-body,
+.route-hop-tap {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 4px 9px 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+}
+
+.route-hop-tap {
+  cursor: pointer;
+  white-space: normal;
+}
+
+.route-error-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-xs);
+  padding: 8px 4px 8px 2px;
+}
+
+.route-error-main .route-node-body {
+  padding: 0;
+  flex: 1 1 168px;
+}
+
+.route-error-main .mini-pill-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ui-ink);
+}
+
+.route-node-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.route-node-title strong {
+  font-size: var(--fs-sm);
+  font-weight: 590;
+  color: var(--ui-ink);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.route-node-sub {
+  font-size: var(--fs-xs);
+  line-height: 1.38;
+  color: var(--ui-ink-tertiary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  row-gap: 1px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.route-node-sub.ink-danger {
+  color: var(--danger);
+}
+
+.route-ep-text {
+  font-family: var(--font-mono);
+  color: var(--ui-ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.route-meta-sep,
+.route-auth-text {
+  color: var(--ui-ink-tertiary);
+}
+
+.route-node-err {
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.hop-more-btn {
+  align-self: center;
+}
+
+.hop-more-btn::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.hop-detail-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.jump-add-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.jump-add-btn {
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: var(--r-ctrl);
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink);
+  font-size: var(--fs-xs);
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.jump-add-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+  flex-shrink: 0;
+}
+
+.hop-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.hop-pick-list::-webkit-scrollbar {
+  display: none;
+}
+
+.hop-pick-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.hop-pick-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hop-pick-main strong {
+  font-size: var(--fs-sm);
+  font-weight: 590;
+  color: var(--ui-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hop-pick-main small {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hop-pick-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.hop-pick-right svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+}
+
+.chain-step-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--ui-inset-well);
+  border: 0.5px solid var(--ui-hairline);
+}
+
+.chain-step-arrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ui-ink-tertiary);
+}
+
+.chain-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 560;
+  color: var(--ui-ink-tertiary);
+  background: var(--ui-surface);
+}
+
+.chain-step-pill b {
+  font-weight: 620;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chain-step-pill.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.chain-step-pill.is-done {
+  color: var(--ok);
+}
+
+.chain-step-pill.is-failed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.chain-result-list {
+  max-height: 196px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.chain-result-list::-webkit-scrollbar {
+  display: none;
+}
+
+.chain-result-item {
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.chain-result-item.is-failed {
+  color: var(--danger);
+}
+
+.chain-result-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.chain-result-left strong {
+  font-size: var(--fs-xs);
+  font-weight: 590;
+  color: var(--ui-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chain-result-left small {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ui-ink-tertiary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sheet-btn-row.triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 356px) {
+  .jump-add-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sheet-action-grid.cols-4 .sheet-action-btn {
+    gap: 3px;
+    padding: 0 4px;
+  }
+}

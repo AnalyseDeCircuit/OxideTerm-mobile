@@ -1,0 +1,420 @@
+/* ---------------------------------------------------------
+ * SSH Tunnels (List, Form Direction Flow, Actions & Motion)
+ * --------------------------------------------------------- */
+@keyframes tunnel-fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tunnel-screen-enter {
+  animation: tunnel-fade-slide var(--dur-fast) var(--ease-out);
+}
+
+.tunnel-scope-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tunnel-clean-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 58px;
+  padding: 8px var(--space-md);
+}
+
+.tunnel-clean-row + .tunnel-clean-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 54px;
+  right: 0;
+  height: 0.5px;
+  background: var(--ui-hairline);
+}
+
+.tunnel-clean-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tunnel-glyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 640;
+}
+
+.tunnel-glyph.is-running {
+  background: color-mix(in oklch, var(--ok) 15%, var(--ui-surface-2));
+  border-color: color-mix(in oklch, var(--ok) 38%, transparent);
+  color: var(--ok);
+}
+
+.tunnel-glyph.is-warn {
+  background: color-mix(in oklch, var(--warn) 15%, var(--ui-surface-2));
+  border-color: color-mix(in oklch, var(--warn) 38%, transparent);
+  color: var(--warn);
+}
+
+.tunnel-glyph.is-danger {
+  background: var(--danger-soft);
+  border-color: color-mix(in oklch, var(--danger) 38%, transparent);
+  color: var(--danger);
+}
+
+.tunnel-clean-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tunnel-clean-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tunnel-clean-title strong {
+  font-size: var(--fs-md);
+  font-weight: 590;
+  letter-spacing: -0.018em;
+  color: var(--ui-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tunnel-clean-title svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--ui-ink-tertiary);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+}
+
+.tunnel-clean-sub {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--ui-ink-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tunnel-meta-line {
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--ui-ink-tertiary);
+}
+
+.tunnel-meta-line.is-error {
+  color: var(--danger);
+}
+
+.tunnel-meta-line.is-warn {
+  color: var(--warn);
+}
+
+.ios-switch.tunnel-switch.is-ok {
+  background: var(--ok);
+}
+
+.ios-switch.tunnel-switch.is-starting {
+  background: var(--warn);
+  opacity: 0.78;
+}
+
+.tunnel-action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink-secondary);
+  font-size: var(--fs-xs);
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.tunnel-action-pill svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+}
+
+.tunnel-action-pill.primary {
+  background: var(--accent-soft);
+  border-color: var(--accent-rim);
+  color: var(--accent);
+}
+
+.tunnel-action-pill.danger {
+  color: var(--danger);
+}
+
+.tunnel-action-pill:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.tunnel-flow-strip {
+  padding: 10px 12px;
+  border-radius: var(--r-group);
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+}
+
+.tunnel-diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.tunnel-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+.tunnel-node-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--ui-surface);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink-secondary);
+}
+
+.tunnel-node-icon.is-source {
+  background: var(--accent-soft);
+  border-color: var(--accent-rim);
+  color: var(--accent);
+}
+
+.tunnel-node-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+}
+
+.tunnel-node-role {
+  font-size: var(--fs-xs);
+  font-weight: 520;
+  color: var(--ui-ink-tertiary);
+  line-height: 1.25;
+}
+
+.tunnel-node-ep {
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ui-ink);
+  word-break: break-all;
+}
+
+.tunnel-wire {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 30px;
+}
+
+.tunnel-wire-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 2px;
+  border-radius: 999px;
+  background: var(--ui-hairline);
+  overflow: hidden;
+}
+
+.tunnel-pulse {
+  position: absolute;
+  top: 0;
+  width: 22px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.tunnel-diagram.is-ltr .tunnel-pulse.p1 {
+  animation: tunnel-pulse-ltr 3.2s linear infinite;
+}
+
+.tunnel-diagram.is-ltr .tunnel-pulse.p2 {
+  animation: tunnel-pulse-ltr 3.2s linear -1.6s infinite;
+}
+
+.tunnel-diagram.is-rtl .tunnel-pulse.p1 {
+  animation: tunnel-pulse-rtl 3.2s linear infinite;
+}
+
+.tunnel-diagram.is-rtl .tunnel-pulse.p2 {
+  animation: tunnel-pulse-rtl 3.2s linear -1.6s infinite;
+}
+
+@keyframes tunnel-pulse-ltr {
+  0% {
+    left: -24px;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes tunnel-pulse-rtl {
+  0% {
+    left: 100%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: -24px;
+    opacity: 0;
+  }
+}
+
+.tunnel-wire-badge {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ui-surface);
+  border: 0.5px solid var(--lg-border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 620;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.tunnel-wire-badge svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+}
+
+.tunnel-notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 8px 12px;
+  border-radius: var(--r-ctrl);
+  background: color-mix(in oklch, var(--warn) 12%, var(--ui-inset-well));
+  border: 0.5px solid var(--lg-border);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.tunnel-inline-note {
+  padding: 8px var(--space-md) 10px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ui-ink-tertiary);
+}
+
+.tunnel-inline-note.warn {
+  color: var(--warn);
+}
+
+.tunnel-pick-conn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tunnel-pick-conn-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--lg-border);
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tunnel-pick-conn-btn small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+  font-family: var(--font-mono);
+}

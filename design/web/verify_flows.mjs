@@ -1,8 +1,7 @@
-import fs from 'node:fs';
 import vm from 'node:vm';
+import { readPrototypeSources } from './source-files.mjs';
 
-const appJs = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const { scripts, html } = readPrototypeSources();
 
 // Minimal DOM shim for event delegation and querySelector
 class MockElement {
@@ -84,8 +83,10 @@ const ctx = vm.createContext({
 });
 
 // Expose state only inside this VM; the browser app has no test-only interface.
-const wrapped = `${appJs}
-;globalThis.__test = {
+for (const { file, source } of scripts) {
+  vm.runInContext(source, ctx, { filename: file });
+}
+vm.runInContext(`globalThis.__test = {
   getState: () => ({ hosts, knownHosts, sshKeys, connections, sessions, sftpSessions, devices, hostGroups, tunnelRules, tunnelInstances }),
   closeTerminalSession,
   markConnectionDisconnected,
@@ -94,9 +95,7 @@ const wrapped = `${appJs}
   makeFormFromHost,
   makeDefaultForm,
   resetAll
-};`;
-
-vm.runInContext(wrapped, ctx);
+};`, ctx);
 
 const t = ctx.__test;
 const assert = (cond, msg) => {
@@ -123,7 +122,7 @@ function test(name, run) {
   try { run(); console.log('PASS '+name); } catch(e) { failures++; console.error('FAIL '+name+': '+e.message); }
 }
 test('removed features stay absent and new hosts have no selected sample key',()=>{
-  assert(!/自动接入\s*tmux|重连\s*tmux|Secure Enclave|Face ID|导入桌面\s*\.oxide|oxideimport/i.test(appJs),'removed features must stay absent');
+  assert(!scripts.some(({source}) => /自动接入\s*tmux|重连\s*tmux|Secure Enclave|Face ID|导入桌面\s*\.oxide|oxideimport/i.test(source)),'removed features must stay absent');
   assert(html.includes('data-scenario="term-disconnect"'),'disconnect scenario remains accessible');
   assert(t.makeDefaultForm().keyId==='','new hosts must not preselect a sample key');
   const form=t.makeFormFromHost(state().hosts.find(h=>h.id===5));
@@ -280,4 +279,332 @@ test('tunnel connection ownership, disconnect, manual restart, and delete confir
   click({confirmDeleteTunnel:'tun-1'});
   assert(!state().tunnelRules.some(r=>r.id==='tun-1') && !state().tunnelInstances.some(ti=>ti.ruleId==='tun-1'),'confirmed delete stops and removes rule');
 });
+
+const hopInput = (field, value) => event('input', { hopField: field }, value, '[data-hop-field]');
+
+test('multi-hop creation mixes saved snapshot (single-hop only, no password echo) and custom IPv6 hop, reorders, removes, saves, and reopens identically', () => {
+  const initialHostCount = state().hosts.length;
+  action('open-new-form');
+  input('name', 'core-ledger-db');
+  input('host', '10.99.0.5');
+  input('port', '2220');
+  input('user', 'ledger');
+  click({ selectFormKey: 'k1' });
+
+  action('open-jump-chain');
+  assert(device().route === 'jump-chain', 'opens jump chain editor');
+  assert(!grid.innerHTML.includes('发起第一跳 TCP 与 SSH 握手') && !grid.innerHTML.includes('不经过跳板机转发'), '0-hop chain omits redundant explanatory subtitles');
+  action('open-pick-saved-hop');
+  assert(device().sheet?.type === 'hoppick', 'opens saved host picker sheet');
+  // Host #8 itself has a 2-hop proxyChain and saved password: picking #8 must add ONLY #8 itself and never echo plaintext password
+  click({ pickSavedHop: '8' });
+  assert(device().form.proxyChain.length === 1, 'picking multi-hop host adds only that single node');
+  assert(device().form.proxyChain[0].host === '10.0.12.88' && device().form.proxyChain[0].password === '' && device().form.proxyChain[0].ephemeralPassword === '', 'snapshot copies endpoint without echoing password');
+
+  // Add custom inline IPv6 hop with separate port
+  action('open-new-custom-hop');
+  assert(device().route === 'hop-form', 'opens custom hop form');
+  hopInput('name', 'ipv6-edge');
+  hopInput('host', '[2001:db8::a1]');
+  hopInput('port', '70000');
+  action('confirm-hop-form');
+  assert(device().route === 'hop-form' && device().hopForm.portError.includes('65535'), 'invalid hop port blocks confirm');
+  hopInput('port', '2222');
+  hopInput('user', 'bastion');
+  click({ hopAuth: 'password' });
+  click({ action: 'set-hop-password-entry', ask: 'true' });
+  action('confirm-hop-form');
+  assert(device().route === 'jump-chain' && device().form.proxyChain.length === 2, 'custom IPv6 hop added to chain');
+  assert(state().hosts.length === initialHostCount, 'custom hop is not forced into saved hosts list');
+
+  // Open hop menu and reorder custom IPv6 hop to Hop 1, then add & remove a temporary 3rd hop via hopmenu
+  click({ hopMenu: '1' });
+  assert(device().sheet?.type === 'hopmenu' && device().sheet?.hopIdx === 1, 'opens hopmenu sheet for Hop 2');
+  click({ hopMove: '-1', hopIdx: '1' });
+  assert(device().sheet === null && device().form.proxyChain[0].host === '2001:db8::a1' && device().form.proxyChain[1].host === '10.0.12.88', 'reorder via hopmenu updates sequence and closes sheet');
+  action('open-pick-saved-hop');
+  click({ pickSavedHop: '1' });
+  assert(device().form.proxyChain.length === 3, 'third hop appended');
+  click({ hopMenu: '2' });
+  assert(device().sheet?.type === 'hopmenu' && device().sheet?.hopIdx === 2, 'opens hopmenu sheet for Hop 3');
+  click({ hopRemove: '2' });
+  assert(device().sheet === null && device().form.proxyChain.length === 2, 'remove via hopmenu removes hop and closes sheet');
+
+  action('close-jump-chain');
+  action('save-host-only');
+  assert(device().route === 'hosts' && state().hosts.length === initialHostCount + 1, 'saves new multi-hop target host');
+  const created = state().hosts[0];
+  assert(created.jumpHostId === null && Array.isArray(created.proxyChain) && created.proxyChain.length === 2, 'persists ordered SavedProxyHop[]');
+
+  // Reopen and verify exact sequence, separate ports, users, and auth types
+  click({ editHost: String(created.id) });
+  assert(device().form.proxyChain.length === 2, 'reopened form restores 2 hops');
+  assert(device().form.proxyChain[0].host === '2001:db8::a1' && device().form.proxyChain[0].port === '2222' && device().form.proxyChain[0].user === 'bastion' && device().form.proxyChain[0].auth === 'password', 'Hop 1 restored identically');
+  assert(device().form.proxyChain[1].host === '10.0.12.88' && device().form.proxyChain[1].port === '22' && device().form.proxyChain[1].keepExistingPassword === true, 'Hop 2 restored identically');
+});
+
+test('empty saved hosts picker renders empty state and switches cleanly to custom hop', () => {
+  for (const id of state().hosts.map((h) => h.id)) {
+    click({ deleteHost: String(id) });
+  }
+  assert(state().hosts.length === 0, 'all saved hosts removed');
+  action('open-new-form');
+  action('open-jump-chain');
+  action('open-pick-saved-hop');
+  assert(device().sheet?.type === 'hoppick' && grid.innerHTML.includes('暂无可作为跳点的已保存主机'), 'empty saved hosts state shown');
+  action('switch-hoppick-to-custom');
+  assert(device().sheet === null && device().route === 'hop-form', 'switches directly to custom hop form');
+});
+
+test('SavedProxyHop snapshot stays isolated when origin host is renamed/edited/deleted, while legacy jumpHostId blocks broken/self/cycle references without direct fallback', () => {
+  // Modify and then delete Host #2 (hk-edge-gw)
+  click({ editHost: '2' });
+  input('name', 'mutated-gw');
+  input('host', '198.51.100.99');
+  input('port', '2200');
+  action('save-host-only');
+  const h8AfterEdit = state().hosts.find((h) => h.id === 8);
+  assert(h8AfterEdit.proxyChain[0].host === '203.0.113.8' && h8AfterEdit.proxyChain[0].port === 22022 && h8AfterEdit.proxyChain[0].name === 'hk-edge-gw', 'editing origin host #2 does not mutateSavedProxyHop on #8');
+
+  click({ deleteHost: '2' });
+  assert(h8AfterEdit.proxyChain[0].host === '203.0.113.8', 'deleting origin host #2 leaves #8 SavedProxyHop intact');
+  click({ connectHost: '8' });
+  assert(state().connections.some((c) => c.hostId === 8 && c.state === 'connected' && c.viaChain.length === 2), '#8 still connects through its self-contained 2-hop snapshot');
+
+  // Legacy Host #3 (jumpHostId: 2, proxyChain: null): close existing conn-3 first, then try connecting #3
+  click({ execDisconnectConn: 'conn-3' });
+  const connCountBefore = state().connections.length;
+  click({ connectHost: '3' });
+  assert(device().sheet?.type === 'jumperror' && state().connections.length === connCountBefore, 'missing legacy jumpHostId blocks connect instead of falling back to direct');
+  click({ editHostChain: '3' });
+  assert(device().route === 'jump-chain' && device().form.legacyJumpError?.errorType === 'missing', 'repair action opens jump-chain with missing-hop alert');
+  action('close-jump-chain');
+  action('save-host-only');
+  assert(device().route === 'form' && device().form.jumpError.includes('已删除'), 'cannot silently save broken legacy jump without explicit resolution');
+  action('open-jump-chain');
+  action('clear-legacy-jump-error');
+  action('close-jump-chain');
+  action('save-host-only');
+  assert(device().route === 'hosts' && state().hosts.find((h) => h.id === 3).jumpHostId === null, 'explicit switch to direct resolves broken legacy jump');
+
+  // Legacy self-reference and cycle checks
+  const h1 = state().hosts.find((h) => h.id === 1);
+  const h6 = state().hosts.find((h) => h.id === 6);
+  click({ execDisconnectConn: 'conn-1' });
+  h1.proxyChain = null;
+  h1.jumpHostId = 1;
+  click({ connectHost: '1' });
+  assert(device().sheet?.type === 'jumperror' && device().sheet.errorInfo.errorType === 'self', 'self-referencing jumpHostId is blocked');
+  action('close-overlay');
+  h1.jumpHostId = 6;
+  h6.proxyChain = null;
+  h6.jumpHostId = 1;
+  click({ connectHost: '1' });
+  assert(device().sheet?.type === 'jumperror' && device().sheet.errorInfo.errorType === 'cycle', 'cyclic jumpHostId chain is blocked');
+});
+
+test('sequential per-hop trust & auth, hop-scoped password persistence, and cancel stopping downstream hops', () => {
+  action('open-new-form');
+  input('name', 'deep-vault');
+  input('host', '10.77.0.9');
+  input('port', '22');
+  input('user', 'vault');
+  click({ authMode: 'password' });
+  click({ action: 'set-password-entry', ask: 'true' });
+
+  action('open-jump-chain');
+  // Hop 1: untrusted + password (ask)
+  action('open-new-custom-hop');
+  hopInput('name', 'hop1-entry');
+  hopInput('host', '198.51.100.11');
+  hopInput('port', '22');
+  hopInput('user', 'jump1');
+  click({ hopAuth: 'password' });
+  click({ action: 'set-hop-password-entry', ask: 'true' });
+  action('confirm-hop-form');
+
+  // Hop 2: untrusted + 2-round KBI
+  action('open-new-custom-hop');
+  hopInput('name', 'hop2-otp');
+  hopInput('host', '198.51.100.12');
+  hopInput('port', '2222');
+  hopInput('user', 'jump2');
+  click({ hopAuth: 'kbd' });
+  action('confirm-hop-form');
+  action('close-jump-chain');
+
+  action('save-and-connect');
+  const savedVault = state().hosts[0];
+  // Step 1: Hop 1 TOFU
+  assert(device().sheet?.type === 'tofu' && device().sheet.stepTag.includes('第 1/3 步 · 第 1 跳'), 'prompts TOFU for Hop 1 first');
+  // Cancel on Hop 1 must halt immediately without touching Hop 2 or Target
+  action('close-overlay');
+  assert(!state().knownHosts.some((k) => k.host === '198.51.100.12' || k.host === '10.77.0.9'), 'cancel on Hop 1 never reaches Hop 2 or Target');
+  assert(!state().connections.some((c) => c.hostId === savedVault.id), 'cancel creates no connection');
+
+  // Retry connect and walk all 3 steps sequentially
+  click({ connectHost: String(savedVault.id) });
+  click({ tofuChoice: 'save' });
+  assert(device().sheet?.type === 'pwprompt' && device().sheet.isHop === true && device().sheet.stepTag.includes('第 1 跳'), 'prompts password for Hop 1');
+  action('toggle-conn-save-pw');
+  sheetInput('[data-conn-password-input]', {}, 'hop1-secret');
+  action('confirm-conn-password');
+  assert(savedVault.proxyChain[0].hasSavedPassword === true && savedVault.hasSavedPassword === false, 'saving Hop 1 password scopes strictly to Hop 1, leaving target untouched');
+
+  // Step 2: Hop 2 TOFU + 2-round KBI
+  assert(device().sheet?.type === 'tofu' && device().sheet.stepTag.includes('第 2/3 步 · 第 2 跳'), 'advances to Hop 2 TOFU');
+  click({ tofuChoice: 'save' });
+  assert(device().sheet?.type === 'kbi' && device().sheet.stepTag.includes('第 2 跳'), 'prompts KBI for Hop 2');
+  sheetInput('[data-kbi-input]', { kbiInput: 'v0' }, 'ldap-ok');
+  action('submit-kbi-round');
+  sheetInput('[data-kbi-input]', { kbiInput: 'code' }, '654321');
+  action('submit-kbi-round');
+
+  // Step 3: Target TOFU + Target password (not saved)
+  assert(device().sheet?.type === 'tofu' && device().sheet.stepTag.includes('第 3/3 步 · 目标主机'), 'advances to Target TOFU');
+  click({ tofuChoice: 'save' });
+  assert(device().sheet?.type === 'pwprompt' && device().sheet.isHop === false, 'prompts password for Target');
+  sheetInput('[data-conn-password-input]', {}, 'target-secret');
+  action('confirm-conn-password');
+
+  const conn = state().connections.find((c) => c.hostId === savedVault.id);
+  assert(conn && conn.state === 'connected' && conn.viaChain.length === 2 && conn.viaChain[0].name === 'hop1-entry' && conn.viaChain[1].name === 'hop2-otp', 'creates live connection with ordered 2-hop viaChain');
+});
+
+test('pinpoints unreachable, auth failure, forwarding denied, and fingerprint mismatch per node while preserving form draft', () => {
+  // Prepare knownHosts for deterministic test hops so we isolate exact failure categories
+  click({ editHost: '8' });
+  action('open-jump-chain');
+
+  // 1) 2nd-hop unreachable (:2299) -> Hop 1 passes, Hop 2 fails with 到不了这一跳, Target stays pending
+  click({ editHop: '1' });
+  hopInput('port', '2299');
+  action('confirm-hop-form');
+  action('test-form-connection');
+  assert(device().sheet?.type === 'chainresult' && device().sheet.failKind === 'unreachable' && device().sheet.failCategory === '到不了这一跳', 'pinpoints 到不了这一跳');
+  assert(device().sheet.failedHopIndex === 1 && device().sheet.steps[0].state === 'done' && device().sheet.steps[1].state === 'failed' && device().sheet.steps[2].state === 'pending', 'Hop 1 done, Hop 2 failed, Target pending');
+  click({ editFailedHop: '1', failedHostId: '8' });
+  assert(device().route === 'hop-form' && device().hopForm.editingHopIdx === 1 && device().form.proxyChain.length === 2, 'edit-failed-hop opens Hop 2 with full chain draft intact');
+
+  // 2) 2nd-hop server auth rejected (user = baduser) -> 这一跳认证失败
+  hopInput('port', '2222');
+  hopInput('user', 'baduser');
+  action('confirm-hop-form');
+  action('test-form-connection');
+  assert(device().sheet?.type === 'chainresult' && device().sheet.failKind === 'auth' && device().sheet.failCategory === '这一跳认证失败' && device().sheet.failedHopIndex === 1, 'pinpoints 2nd-hop 这一跳认证失败');
+  assert(device().sheet.steps[2].state === 'pending', 'Target never runs when Hop 2 auth fails');
+  action('close-overlay');
+
+  // 3) 1st-hop forwarding denied (host contains nofwd) -> 这一跳无法通往下一处
+  click({ editHop: '1' });
+  hopInput('user', 'ops');
+  action('confirm-hop-form');
+  click({ editHop: '0' });
+  hopInput('host', 'nofwd.bastion.internal');
+  action('confirm-hop-form');
+  action('test-form-connection');
+  click({ tofuChoice: 'once' });
+  assert(device().sheet?.type === 'chainresult' && device().sheet.failKind === 'forward' && device().sheet.failCategory === '这一跳无法通往下一处' && device().sheet.failedHopIndex === 0, 'pinpoints Hop 1 这一跳无法通往下一处');
+  assert(device().sheet.steps[1].state === 'pending' && device().sheet.steps[2].state === 'pending', 'Hop 2 and Target never run when Hop 1 refuses direct-tcpip');
+  action('close-overlay');
+
+  // 4) Target failure after 2 valid hops -> Hop 1 & Hop 2 done, Target fails with 这一跳认证失败
+  click({ editHop: '0' });
+  hopInput('host', '203.0.113.8');
+  action('confirm-hop-form');
+  action('close-jump-chain');
+  input('user', 'baduser');
+  action('test-form-connection');
+  assert(device().sheet?.type === 'chainresult' && device().sheet.failCategory === '这一跳认证失败' && device().sheet.failedHopIndex === -1, 'pinpoints Target auth failure');
+  assert(device().sheet.steps[0].state === 'done' && device().sheet.steps[1].state === 'done' && device().sheet.steps[2].state === 'failed', 'both hops passed before Target failed');
+  click({ action: 'edit-failed-target', failedHostId: '8' });
+  assert(device().route === 'form' && device().form.proxyChain.length === 2, 'edit-failed-target returns to form preserving 2-hop chain');
+
+  // 5) Hop fingerprint mismatch blocks at that hop
+  const kh = state().knownHosts.find((k) => k.host === '10.12.0.2' && k.port === 2222);
+  kh.fp = 'SHA256:0000000000000000000000000000000000000000000';
+  input('user', 'researcher');
+  action('test-form-connection');
+  assert(device().sheet?.type === 'mismatch' && device().sheet.stepTag.includes('第 2/3 步 · 第 2 跳'), 'fingerprint mismatch on Hop 2 blocks at Hop 2');
+  action('close-overlay');
+});
+
+test('lightweight test-connection verifies full multi-hop trust and auth without opening terminal or creating online connection', () => {
+  const beforeConns = state().connections.length;
+  const beforeTerms = state().sessions.length;
+  click({ editHost: '8' });
+  // Remove Hop 2 from knownHosts so we prove test-connection still enforces host trust!
+  const khIdx = state().knownHosts.findIndex((k) => k.host === '10.12.0.2' && k.port === 2222);
+  if (khIdx >= 0) state().knownHosts.splice(khIdx, 1);
+
+  action('test-form-connection');
+  assert(device().sheet?.type === 'tofu' && device().sheet.stepTag.includes('第 2 跳'), 'test-connection never bypasses known_hosts verification');
+  click({ tofuChoice: 'once' });
+  assert(device().sheet?.type === 'chainresult' && device().sheet.ok === true && device().sheet.isTest === true, 'test-connection reports pass sheet');
+  assert(device().sheet.steps.length === 3 && device().sheet.steps.every((s) => s.state === 'done'), 'all 3 steps verified');
+  assert(state().connections.length === beforeConns && state().sessions.length === beforeTerms && device().route === 'form', 'creates zero live connections or terminal sessions');
+
+  // Testing a changed hop must not update credentials on the old endpoint.
+  action('close-overlay');
+  const savedHop = state().hosts.find((h) => h.id === 8).proxyChain[0];
+  click({ editHop: '0' });
+  hopInput('host', 'bastion.example.test');
+  click({ hopAuth: 'password' });
+  click({ action: 'set-hop-password-entry', ask: 'false' });
+  hopInput('password', 'fixture-pass');
+  action('toggle-hop-save-password');
+  action('confirm-hop-form');
+  action('test-form-connection');
+  assert(device().sheet?.type === 'tofu', 'the unsaved endpoint needs its own trust decision');
+  click({ tofuChoice: 'once' });
+  click({ tofuChoice: 'once' });
+  assert(device().sheet?.type === 'chainresult' && device().sheet.ok, 'the unsaved path still tests successfully');
+  assert(savedHop.host === '203.0.113.8' && savedHop.authType === 'key' && !savedHop.hasSavedPassword, 'the password for the draft endpoint does not change the saved hop');
+});
+
+test('SSH, SFTP, and Port Forwarding share target multi-hop connection without borrowing jump host session, and upstream jump drop requires manual tunnel/transfer restart', () => {
+  // Open standalone session directly to jump host #2 (hk-edge-gw)
+  click({ connectHost: '2' });
+  const jumpStandaloneConn = state().connections.find((c) => c.hostId === 2 && c.state === 'connected');
+  assert(jumpStandaloneConn, 'standalone connection to jump host #2 established');
+
+  // Open SFTP to multi-hop host #8 (whose Hop 1 is 203.0.113.8:22022)
+  click({ openSftpHost: '8' });
+  const targetConn = state().connections.find((c) => c.hostId === 8 && c.state === 'connected');
+  assert(targetConn && targetConn.connId !== jumpStandaloneConn.connId && targetConn.viaChain.length === 2, 'target SFTP establishes its own 2-hop connection and never borrows standalone jump connection');
+  const sf8 = state().sftpSessions.find((s) => s.hostId === 8 && s.connId === targetConn.connId);
+  assert(sf8, 'SFTP attached to target multi-hop connection');
+  sf8.transfer = { dir: '↓', name: 'weights.safetensors', pct: 55, speed: '12.4 MB/s', interrupted: false };
+
+  // Open SSH terminal and a tunnel on #8 -> both reuse targetConn!
+  const connCountBeforeTerm = state().connections.length;
+  click({ connectHost: '8' });
+  assert(state().connections.length === connCountBeforeTerm, 'SSH terminal reuses live target multi-hop connection');
+  const term8 = state().sessions.find((s) => s.hostId === 8 && s.connId === targetConn.connId);
+  assert(term8, 'terminal attached to targetConn');
+
+  click({ openConnTunnels: targetConn.connId, openHostTunnels: '8' });
+  action('new-tunnel-rule');
+  const tunInput = (f, v) => event('input', { tunnelField: f }, v, '[data-tunnel-field]');
+  tunInput('name', 'TensorBoard');
+  tunInput('bindPort', '6006');
+  tunInput('targetPort', '6006');
+  action('save-tunnel-start');
+  const tunInst = state().tunnelInstances.find((ti) => ti.connId === targetConn.connId);
+  t.settleStartingTunnel(tunInst.instId, state().tunnelRules.find((r) => r.id === tunInst.ruleId));
+  assert(tunInst.state === 'running', 'tunnel runs over multi-hop targetConn');
+
+  // Simulate upstream jump host drop from terminal
+  click({ enterSession: String(term8.sid) });
+  action('sim-jump-disconnect');
+  assert(targetConn.state === 'disconnected' && targetConn.disconnectReason.includes('hk-edge-gw'), 'upstream jump drop disconnects targetConn with jump attribution');
+  assert(jumpStandaloneConn.state === 'connected', 'independent standalone jump connection is separate runtime instance');
+  assert(tunInst.state === 'disconnected' && sf8.transfer.interrupted === true, 'downstream tunnel stops and active SFTP transfer marks interrupted');
+
+  // Reconnect targetConn -> re-runs chain, keeps tunnel & transfer unresumed until explicit user action
+  click({ reconnectConn: targetConn.connId });
+  assert(targetConn.state === 'connected' && targetConn.disconnectReason === '', 'targetConn reconnected through 2-hop chain');
+  assert(tunInst.state === 'disconnected' && sf8.transfer.interrupted === true, 'reconnect does not auto-resume tunnel or SFTP transfer');
+});
+
 if(failures)process.exitCode=1;

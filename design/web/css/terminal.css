@@ -1,0 +1,529 @@
+/* ---------------------------------------------------------
+ * Terminal Screen + Vernier Optical Scrubbing Dial + Dual-Row Keybar
+ * --------------------------------------------------------- */
+.term-topbar {
+  height: 40px;
+  padding: 0 var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  background-color: color-mix(in oklch, var(--term-bg) var(--glass-chrome-alpha), transparent);
+  border-bottom: 0.5px solid var(--ui-hairline);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  flex-shrink: 0;
+  z-index: 12;
+}
+
+.term-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--term-muted);
+  position: relative;
+}
+
+.term-icon-btn.active {
+  color: var(--term-fg);
+  background: var(--ui-hover);
+}
+
+.term-icon-btn svg {
+  width: 15.5px;
+  height: 15.5px;
+}
+
+.term-session-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 216px;
+  background: var(--ui-hover);
+}
+
+.term-session-pill strong {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-counter {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--term-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.session-counter svg {
+  width: 11px;
+  height: 11px;
+}
+
+.term-right-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.term-state-bar {
+  min-height: 36px;
+  padding: var(--space-2xs) var(--space-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: var(--fs-xs);
+  background: color-mix(in oklch, var(--warn) 10%, var(--term-bg));
+  border-bottom: 0.5px solid color-mix(in oklch, var(--warn) 26%, transparent);
+  color: var(--term-yellow);
+  flex-shrink: 0;
+}
+
+.inline-btn-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.mini-pill-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 560;
+  background: var(--lg-pill-on);
+  color: var(--term-fg);
+}
+
+.term-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-sm) var(--space-md);
+  font-family: var(--font-mono);
+  font-size: var(--fs-term);
+  line-height: 1.52;
+  color: var(--term-fg);
+  scrollbar-width: none;
+  position: relative;
+}
+.term-canvas::-webkit-scrollbar {
+  display: none;
+}
+
+.term-line {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.term-line.pre {
+  white-space: pre;
+  overflow-x: hidden;
+}
+
+.term-line + .term-cmd-gap {
+  margin-top: var(--space-xs);
+}
+
+.t-green { color: var(--term-green); }
+.t-cyan { color: var(--term-cyan); }
+.t-blue { color: var(--term-blue); }
+.t-amber { color: var(--term-yellow); }
+.t-red { color: var(--term-red); }
+.t-purple { color: var(--term-magenta); }
+.t-muted { color: var(--term-muted); }
+
+.term-prompt-wrap {
+  margin-top: var(--space-xs);
+  position: relative;
+  cursor: text;
+}
+
+.term-rendered-cmd {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.term-block-caret {
+  display: inline-block;
+  background: var(--term-cursor);
+  color: var(--term-cursor-ink);
+  font-weight: 650;
+  min-width: 0.62ch;
+  border-radius: 2px;
+}
+
+.term-hidden-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+}
+
+/* TUI (nvim + tmux) Mode */
+.tui-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  font-size: var(--fs-term);
+  line-height: 1.48;
+  user-select: none;
+}
+
+.tui-editor {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-xs) 0;
+}
+
+.tui-row {
+  display: flex;
+  padding: 0 var(--space-sm);
+}
+
+.tui-row.active-line {
+  background: var(--term-line-hi);
+}
+
+.tui-ln {
+  width: 24px;
+  color: var(--term-gutter);
+  text-align: right;
+  margin-right: var(--space-sm);
+  flex-shrink: 0;
+}
+
+.tui-code {
+  white-space: pre;
+  overflow: hidden;
+}
+
+.tui-nvim-bar {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-sm);
+  background: var(--ui-hover);
+  font-size: var(--fs-xs);
+  flex-shrink: 0;
+}
+
+.nvim-mode {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  background: var(--term-cursor);
+  color: var(--term-cursor-ink);
+}
+
+.nvim-mode.insert {
+  background: var(--term-green);
+  color: var(--mode-insert-ink);
+}
+
+.tui-tmux-bar {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-sm);
+  border-top: 0.5px solid var(--ui-hairline);
+  color: var(--term-muted);
+  font-size: var(--fs-xs);
+  flex-shrink: 0;
+}
+
+.tui-tmux-active {
+  color: var(--term-fg);
+  font-weight: 600;
+}
+
+/* Bracketed Multi-Line Paste Guard */
+.paste-guard {
+  margin: 0 var(--space-xs) var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--r-bar);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+}
+
+.paste-guard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-secondary);
+}
+
+.paste-guard pre {
+  margin: 0;
+  padding: var(--space-xs);
+  border-radius: 10px;
+  background: var(--ui-inset-well);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--term-fg);
+  white-space: pre-wrap;
+}
+
+/* ---------------------------------------------------------
+ * Concentric Dual-Row Key Bar + Vernier Optical Cursor Dial
+ * --------------------------------------------------------- */
+.term-keybar {
+  margin: 0 var(--space-xs) var(--space-lg);
+  padding: var(--space-2xs);
+  border-radius: var(--r-bar);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  flex-shrink: 0;
+  z-index: 14;
+}
+
+.kb-expanded .term-keybar {
+  margin: var(--space-2xs) var(--space-xs) var(--space-xs);
+}
+
+.hw-keyboard .term-keybar {
+  width: max-content;
+  max-width: calc(100% - 20px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.keybar-row {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.key-group-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.key-group-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.k-btn {
+  height: 32px;
+  min-width: 34px;
+  padding: 0 var(--space-xs);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 540;
+  color: var(--term-fg);
+  background: var(--lg-key);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  flex-shrink: 0;
+  user-select: none;
+  position: relative;
+}
+
+.k-btn.armed {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.k-btn.locked {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  font-weight: 660;
+}
+
+.k-btn svg {
+  width: 14.5px;
+  height: 14.5px;
+}
+
+/* Flat Vernier Optical Dial */
+.vernier-dial {
+  flex: 1;
+  min-width: 88px;
+  height: 32px;
+  padding: 0 var(--space-2xs);
+  border-radius: 10px;
+  background-color: var(--lg-key);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--term-muted);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.vernier-scale {
+  flex: 1;
+  height: 14px;
+  margin: 0 2px;
+  position: relative;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      currentColor 0px,
+      currentColor 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  background-position-x: var(--dial-pos, 0px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--ui-ink) 22%, var(--ui-ink) 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--ui-ink) 22%, var(--ui-ink) 78%, transparent 100%);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.vernier-dial::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 0.75px);
+  top: 8px;
+  bottom: 8px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.75;
+  pointer-events: none;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.vernier-dial.scrubbing {
+  background-color: var(--accent-soft);
+}
+
+.vernier-dial.scrubbing .vernier-scale {
+  opacity: 0.95;
+  color: var(--term-fg);
+}
+
+.vernier-dial.scrubbing::after {
+  opacity: 1;
+  transform: scaleY(1.25);
+}
+
+.scrub-step-btn {
+  width: 24px;
+  height: 28px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--term-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  z-index: 2;
+}
+
+/* System Soft Keyboard */
+.sys-keyboard {
+  height: 204px;
+  padding: var(--space-xs) 4px 20px;
+  background: var(--kb-bg);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  z-index: 14;
+  user-select: none;
+}
+
+.sys-kb-row {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 2px;
+}
+
+.sys-kb-row.row-mid {
+  padding: 0 var(--space-md);
+}
+
+.sys-key {
+  flex: 1;
+  height: 38px;
+  border-radius: var(--r-key);
+  background: var(--kb-key);
+  color: var(--ui-ink);
+  font-size: var(--fs-lg);
+  font-weight: 410;
+  display: grid;
+  place-items: center;
+}
+
+.sys-key.fn {
+  flex: 1.32;
+  background: var(--kb-key-fn);
+  font-size: var(--fs-xs);
+  font-weight: 510;
+}
+
+.sys-key.space {
+  flex: 4.6;
+  font-size: var(--fs-sm);
+  font-weight: 430;
+  letter-spacing: 0.01em;
+  color: var(--ui-ink-secondary);
+  touch-action: none;
+  cursor: ew-resize;
+  position: relative;
+  overflow: hidden;
+}
+
+.sys-key.space.scrubbing {
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--accent-soft) 0px,
+    var(--accent-soft) 1px,
+    transparent 1px,
+    transparent 8px
+  );
+  background-position-x: var(--dial-pos, 0px);
+}
+
+.sys-key.enter {
+  flex: 1.85;
+  background: var(--kb-key-fn);
+  color: var(--ui-ink);
+  font-size: var(--fs-sm);
+  font-weight: 520;
+}

@@ -1,0 +1,23 @@
+/* ---------------------------------------------------------
+ * Responsive Floor down to 320px (Gate 34 & Gate 50)
+ * --------------------------------------------------------- */
+@media (max-width: 760px) {
+  .gallery-bar {
+    padding: var(--space-xs) var(--space-sm);
+  }
+  .stage-main {
+    padding: var(--space-sm) var(--space-sm) var(--space-2xl);
+  }
+  .devices-grid,
+  .devices-grid.focus-mode,
+  body.frameless-mode .devices-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

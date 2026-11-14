@@ -1,0 +1,215 @@
+/* ---------------------------------------------------------
+ * SFTP File Browser + Compositor-Only Progress Strip (Gate 14)
+ * --------------------------------------------------------- */
+.crumb-bar {
+  height: 36px;
+  margin: var(--space-2xs) var(--space-md) var(--space-2xs);
+  padding: 0 var(--space-sm);
+  border-radius: var(--r-ctrl);
+  background: var(--ui-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+.crumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.crumbs button {
+  color: var(--ui-ink-tertiary);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.crumbs button:last-child {
+  color: var(--ui-ink);
+  font-weight: 580;
+}
+
+.crumbs span {
+  color: var(--ui-ink-tertiary);
+  opacity: 0.45;
+}
+
+.dotfile-pill {
+  height: 24px;
+  padding: 0 var(--space-xs);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+}
+
+.dotfile-pill.ui-font {
+  font-family: var(--font-ui);
+}
+
+.dotfile-pill.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.file-item {
+  min-height: 52px;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  position: relative;
+}
+
+.file-item + .file-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 48px;
+  right: 0;
+  height: 0.5px;
+  background: var(--ui-hairline);
+}
+
+.file-main-tap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: left;
+}
+
+.file-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.file-icon.is-file {
+  color: var(--ui-ink-tertiary);
+}
+
+.file-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.file-info strong {
+  font-size: var(--fs-base);
+  font-weight: 540;
+  letter-spacing: -0.012em;
+  color: var(--ui-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-info small {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+}
+
+.file-size-col {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+  flex-shrink: 0;
+}
+
+.sftp-mount-pill {
+  height: 32px;
+  padding: 0 var(--space-sm);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 196px;
+}
+
+.sftp-mount-pill strong {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ui-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sftp-mount-pill svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ui-ink-tertiary);
+}
+
+.transfer-lens {
+  position: absolute;
+  left: var(--space-md);
+  right: var(--space-md);
+  bottom: 72px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: 16px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.transfer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: var(--fs-xs);
+}
+
+.transfer-top strong {
+  font-family: var(--font-mono);
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--ui-ink-secondary);
+  flex-shrink: 0;
+}
+
+.progress-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ui-hairline);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(var(--prog, 0));
+  transition: transform var(--dur-med) var(--ease-out);
+}

@@ -1,0 +1,129 @@
+/* Hallmark · style-sheet: OxideTerm Mobile v3.8
+ * Zero raw hex/rgb literals · OKLCH token inheritance · @media (hover: hover) gated · 44px touch hit floor · Compositor-only motion
+ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--stage-bg);
+  color: var(--stage-ink);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition:
+    background-color var(--dur-med) var(--ease-out),
+    color var(--dur-med) var(--ease-out);
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+button:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+button:disabled,
+input:disabled,
+[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline-color: var(--accent);
+}
+
+svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------------------------------------------------------
+ * Token Utility Classes (33 Desktop Theme Swatches, Font Stacks, Text Colors)
+ * --------------------------------------------------------- */
+.swatch-default { background: var(--t-default-accent); }
+.swatch-oxide { background: var(--t-oxide-accent); }
+.swatch-magnetite { background: var(--t-magnetite-accent); }
+.swatch-silver-oxide { background: var(--t-silver-oxide-accent); }
+.swatch-hematite { background: var(--t-hematite-accent); }
+.swatch-cobalt { background: var(--t-cobalt-accent); }
+.swatch-azurite { background: var(--t-azurite-accent); }
+.swatch-verdigris { background: var(--t-verdigris-accent); }
+.swatch-malachite { background: var(--t-malachite-accent); }
+.swatch-chromium-oxide { background: var(--t-chromium-oxide-accent); }
+.swatch-ochre { background: var(--t-ochre-accent); }
+.swatch-cuprite { background: var(--t-cuprite-accent); }
+.swatch-bismuth { background: var(--t-bismuth-accent); }
+.swatch-paper-oxide { background: var(--t-paper-oxide-bg); box-shadow: inset 0 0 0 1.5px var(--t-paper-oxide-accent); }
+.swatch-github-dark { background: var(--t-github-dark-accent); }
+.swatch-one-dark { background: var(--t-one-dark-accent); }
+.swatch-tokyo-night { background: var(--t-tokyo-night-accent); }
+.swatch-catppuccin-mocha { background: var(--t-catppuccin-mocha-accent); }
+.swatch-nord { background: var(--t-nord-accent); }
+.swatch-dracula { background: var(--t-dracula-accent); }
+.swatch-rose-pine { background: var(--t-rose-pine-accent); }
+.swatch-kanagawa { background: var(--t-kanagawa-accent); }
+.swatch-gruvbox-dark { background: var(--t-gruvbox-dark-accent); }
+.swatch-monokai { background: var(--t-monokai-accent); }
+.swatch-solarized-dark { background: var(--t-solarized-dark-accent); }
+.swatch-synthwave-84 { background: var(--t-synthwave-84-accent); }
+.swatch-fairy-floss { background: var(--t-fairy-floss-accent); }
+.swatch-sakura { background: var(--t-sakura-accent); }
+.swatch-code-light { background: var(--t-code-light-bg); box-shadow: inset 0 0 0 1.5px var(--t-code-light-accent); }
+.swatch-solarized-light { background: var(--t-solarized-light-bg); box-shadow: inset 0 0 0 1.5px var(--t-solarized-light-accent); }
+.swatch-spring-green { background: var(--t-spring-green-bg); box-shadow: inset 0 0 0 1.5px var(--t-spring-green-accent); }
+.swatch-spring-rice { background: var(--t-spring-rice-bg); box-shadow: inset 0 0 0 1.5px var(--t-spring-rice-accent); }
+.swatch-hot-pink { background: var(--t-hot-pink-bg); box-shadow: inset 0 0 0 1.5px var(--t-hot-pink-accent); }
+
+.font-opt-jetbrains { font-family: var(--font-opt-jetbrains); }
+.font-opt-sfmono { font-family: var(--font-opt-sfmono); }
+.font-opt-maple { font-family: var(--font-opt-maple); }
+.font-opt-meslo { font-family: var(--font-opt-meslo); }
+.font-opt-cascadia { font-family: var(--font-opt-cascadia); }
+.font-opt-menlo { font-family: var(--font-opt-menlo); }
+
+.ink-primary { color: var(--ui-ink); }
+.ink-secondary { color: var(--ui-ink-secondary); }
+.ink-tertiary { color: var(--ui-ink-tertiary); }
+.ink-danger { color: var(--danger); }
+.mono-inline { font-family: var(--font-mono); }

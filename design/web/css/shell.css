@@ -1,0 +1,568 @@
+/* ---------------------------------------------------------
+ * Flat Optical Liquid Glass (Thin Frosted Sheet, Zero 3D Bevel/Sheen)
+ * --------------------------------------------------------- */
+.lg-lens,
+.lg-lens-elevated {
+  position: relative;
+  background-color: color-mix(in oklch, var(--ui-surface) var(--glass-fill-alpha), transparent);
+  background-clip: padding-box;
+  border: 0.5px solid var(--lg-border);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+}
+
+.lg-lens-elevated {
+  background-color: color-mix(in oklch, var(--ui-surface-2) var(--glass-elev-alpha), transparent);
+}
+
+/* Frameless Top-Bar Utility Glyph Buttons (Zero Outer Box) */
+.lg-orb-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ui-ink-secondary);
+  position: relative;
+}
+
+.lg-orb-btn svg {
+  width: 16.5px;
+  height: 16.5px;
+  stroke-width: 1.9;
+}
+
+/* ---------------------------------------------------------
+ * Top Navigation & Filter Chrome
+ * --------------------------------------------------------- */
+.nav-row {
+  height: 44px;
+  padding: 0 var(--space-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.page-title-inline {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  letter-spacing: -0.024em;
+  color: var(--ui-ink);
+}
+
+.page-title-sub {
+  font-size: var(--fs-md);
+  font-weight: 620;
+  letter-spacing: -0.018em;
+  color: var(--ui-ink);
+}
+
+.filter-capsule {
+  display: inline-flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin-left: -4px;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.filter-capsule::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-capsule button {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 510;
+  color: var(--ui-ink-tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex-shrink: 0;
+}
+
+.filter-capsule button.active {
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  font-weight: 600;
+}
+
+.filter-capsule button.group-edit-chip {
+  padding: 0 9px;
+  color: var(--accent);
+  border: 0.5px dashed var(--accent-rim);
+  margin-left: 2px;
+}
+
+.filter-capsule button.group-edit-chip svg {
+  width: 12px;
+  height: 12px;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+}
+
+/* 44px Recessed Search Well */
+.inline-search {
+  margin: var(--space-2xs) var(--space-md) var(--space-xs);
+  height: 44px;
+  padding: 0 var(--space-sm);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+}
+
+.inline-search:focus-within {
+  outline-color: var(--accent);
+}
+
+.inline-search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ui-ink-tertiary);
+}
+
+.inline-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: var(--fs-sm);
+  color: var(--ui-ink);
+}
+
+.inline-search input::placeholder {
+  color: var(--ui-ink-tertiary);
+}
+
+.text-btn {
+  min-height: 32px;
+  font-size: var(--fs-sm);
+  font-weight: 560;
+  color: var(--ui-ink);
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--r-key);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.text-btn.accent {
+  color: var(--accent);
+}
+
+.text-btn.muted {
+  color: var(--ui-ink-secondary);
+  font-weight: 480;
+}
+
+.text-btn.danger {
+  color: var(--danger);
+}
+
+.nav-back-btn {
+  margin-left: -8px;
+}
+
+/* ---------------------------------------------------------
+ * Scroll Body + Surface Groups + Differentiated Live Sessions
+ * --------------------------------------------------------- */
+.scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: var(--space-xs) var(--space-md) 88px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.scroll-body::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-body.with-transfer {
+  padding-bottom: 136px;
+}
+
+.scroll-body.form-scroll {
+  padding-bottom: var(--space-md);
+}
+
+.dock-vignette {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 80px;
+  background: linear-gradient(
+    to top,
+    var(--ui-bg) 12%,
+    color-mix(in oklch, var(--ui-bg) 72%, transparent) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 12;
+}
+
+.section-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.section-eyebrow {
+  padding: 0 var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  font-weight: 540;
+  color: var(--ui-ink-tertiary);
+  letter-spacing: 0.01em;
+}
+
+.surface-group {
+  background: var(--ui-surface);
+  border-radius: var(--r-group);
+  overflow: hidden;
+}
+
+/* Differentiated Elevated Surface for Live Terminal Sessions (Minor #3) */
+.active-sessions-group {
+  background: var(--ui-surface-2);
+  border: 0.5px solid var(--ui-hairline);
+  border-radius: var(--r-group);
+  overflow: hidden;
+}
+
+.empty-state-box {
+  padding: var(--space-xl) var(--space-md);
+  text-align: center;
+  color: var(--ui-ink-tertiary);
+  font-size: var(--fs-sm);
+}
+
+.live-row {
+  min-height: 44px;
+  padding: 0 var(--space-xs) 0 var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  position: relative;
+}
+
+.live-row + .live-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 36px;
+  right: 0;
+  height: 0.5px;
+  background: var(--ui-hairline);
+}
+
+.live-row-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: left;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex-shrink: 0;
+}
+
+.status-dot.warn {
+  background: var(--warn);
+}
+
+.status-dot.danger {
+  background: var(--danger);
+}
+
+.status-dot.idle {
+  background: var(--ui-ink-tertiary);
+  opacity: 0.45;
+}
+
+.live-name {
+  font-size: var(--fs-base);
+  font-weight: 590;
+  letter-spacing: -0.015em;
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+
+.live-cmd {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-rtt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-secondary);
+  flex-shrink: 0;
+}
+
+.quiet-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ui-ink-tertiary);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.quiet-close-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Host Row */
+.host-row {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  gap: var(--space-xs);
+  position: relative;
+}
+
+.host-row + .host-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 52px;
+  right: 0;
+  height: 0.5px;
+  background: var(--ui-hairline);
+}
+
+.host-row-tap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: left;
+}
+
+.host-glyph {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-key);
+  display: grid;
+  place-items: center;
+  color: var(--ui-ink-tertiary);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.host-glyph.is-active {
+  color: var(--ui-ink);
+}
+
+.host-glyph.is-active::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--ui-surface);
+}
+
+.host-glyph.is-warn {
+  color: var(--warn);
+}
+
+.host-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.host-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.host-title-line strong {
+  font-size: var(--fs-md);
+  font-weight: 590;
+  color: var(--ui-ink);
+  letter-spacing: -0.018em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-title-line strong.mono-endpoint {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.soft-badge {
+  font-size: var(--fs-xs);
+  font-weight: 520;
+  color: var(--ui-ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.soft-badge.warn {
+  color: var(--warn);
+}
+
+.soft-badge.accent {
+  color: var(--accent);
+}
+
+.soft-badge.muted {
+  color: var(--ui-ink-tertiary);
+}
+
+.host-sub-line {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ui-ink-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-trailing-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ui-ink-tertiary);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.row-trailing-btn svg {
+  width: 15.5px;
+  height: 15.5px;
+}
+
+.row-chevron {
+  color: var(--ui-ink-tertiary);
+  opacity: 0.55;
+  padding-right: var(--space-2xs);
+  flex-shrink: 0;
+}
+
+.row-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------------------------------------------------
+ * Flat Optical Liquid Glass 4-Tab Bottom Dock + Contextual Orb
+ * --------------------------------------------------------- */
+.floating-dock-wrap {
+  position: absolute;
+  left: var(--space-sm);
+  right: var(--space-sm);
+  bottom: var(--space-md);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  pointer-events: none;
+}
+
+.dock-capsule {
+  pointer-events: auto;
+  height: 44px;
+  padding: var(--space-2xs);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dock-tab {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 530;
+  color: var(--ui-ink-secondary);
+}
+
+.dock-tab svg {
+  width: 14.5px;
+  height: 14.5px;
+}
+
+.dock-tab.active {
+  color: var(--ui-ink);
+  background: var(--lg-pill-on);
+  font-weight: 600;
+}
+
+.dock-fab {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ui-ink);
+  flex-shrink: 0;
+}
+
+.dock-fab svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.85;
+}

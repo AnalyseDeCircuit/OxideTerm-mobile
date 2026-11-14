@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {readPrototypeSources} from '../design/web/source-files.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const directory = path.join(root, 'design/spec');
 const sheets = JSON.parse(fs.readFileSync(path.join(directory, 'styles.json'), 'utf8'));
 const measurements = JSON.parse(fs.readFileSync(path.join(directory, 'measurements.json'), 'utf8'));
-const app = fs.readFileSync(path.join(root, 'design/web/app.js'), 'utf8');
+const {scripts, styles} = readPrototypeSources();
 const lines = [
   '# 全量设计参数', '',
   '本文件由原稿浏览器样式表导出数据生成，按原来的规则顺序保留每项属性、条件、伪类、伪元素和重要性。实现说明见 [复刻规范](README.md)。', '',
@@ -34,22 +35,28 @@ for (const sheet of sheets) {
   lines.push(`## ${sheet.file}`, '');
   render(sheet.rules);
 }
-for (const file of ['tokens.css', 'style.css']) {
-  const css = fs.readFileSync(path.join(root, 'design/web', file), 'utf8');
-  for (const [,variable] of css.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
-    if (!declared.has(variable)) throw new Error(`Unexported design variable: ${variable}`);
+if (sheets.map(({file}) => file).join('\n') !== styles.map(({file}) => file).join('\n')) {
+  throw new Error('Re-export styles.json from the current browser stylesheets before rebuilding the reference.');
+}
+for (const {file, source} of styles) {
+  for (const [,variable] of source.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
+    if (!declared.has(variable)) throw new Error(`Unexported design variable: ${variable} in ${file}`);
   }
 }
-lines.push('## 页面与弹层源码索引', '', '| 页面函数 | 原稿行号 |', '| --- | ---: |');
-for (const match of app.matchAll(/^function (render\w+)\(/gm)) {
-  lines.push(`| \`${match[1]}\` | ${app.slice(0, match.index).split('\n').length} |`);
+lines.push('## 页面与弹层源码索引', '', '| 页面函数 | 原稿位置 |', '| --- | --- |');
+for (const {file, source} of scripts) {
+  for (const match of source.matchAll(/^function (render\w+)\(/gm)) {
+    lines.push(`| \`${match[1]}\` | \`${file}:${source.slice(0, match.index).split('\n').length}\` |`);
+  }
 }
-lines.push('', '### 弹层分支', '', '| 分支 | 原稿行号 |', '| --- | ---: |');
+lines.push('', '### 弹层分支', '', '| 分支 | 原稿位置 |', '| --- | --- |');
 const branches = new Set();
-for (const match of app.matchAll(/sh\.type === '([^']+)'/g)) {
-  if (branches.has(match[1])) continue;
-  branches.add(match[1]);
-  lines.push(`| \`${match[1]}\` | ${app.slice(0, match.index).split('\n').length} |`);
+for (const {file, source} of scripts) {
+  for (const match of source.matchAll(/sh\.type === '([^']+)'/g)) {
+    if (branches.has(match[1])) continue;
+    branches.add(match[1]);
+    lines.push(`| \`${match[1]}\` | \`${file}:${source.slice(0, match.index).split('\n').length}\` |`);
+  }
 }
 lines.push('', '## 实测场景索引', '', '| 场景 | 已记录元素数 |', '| --- | ---: |');
 for (const [name, elements] of Object.entries(measurements.states)) {

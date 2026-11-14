@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const source = fs.readFileSync(path.join(root, 'design/web/app.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'design/web/js/catalog.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'design/web/tokens.css'), 'utf8');
 
 // Convert the approved OKLCH tokens to the sRGB colors used by Flutter.
