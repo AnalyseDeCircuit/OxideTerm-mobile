@@ -21,6 +21,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   pinenacl: ^0.6.0
   crypto: ^3.0.7
+  xml: ^7.0.1
   file_selector: ^1.1.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1

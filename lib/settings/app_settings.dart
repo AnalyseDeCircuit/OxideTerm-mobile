@@ -1,8 +1,14 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import 'package:xterm/xterm.dart';
 
 import '../design/app_palette.dart';
+import 'terminal_background_file.dart';
 
 class AppSettings extends ChangeNotifier {
   AppSettings._(
@@ -17,6 +23,8 @@ class AppSettings extends ChangeNotifier {
     this._hardwareKeyboard,
     this._cursorType,
     this._cursorBlink,
+    this._terminalBackground,
+    this._terminalBackgroundStrength,
   );
 
   final SharedPreferencesAsync _storage;
@@ -30,6 +38,11 @@ class AppSettings extends ChangeNotifier {
   bool _hardwareKeyboard;
   TerminalCursorType _cursorType;
   bool _cursorBlink;
+  File? _terminalBackground;
+  double _terminalBackgroundStrength;
+
+  static const _backgroundKey = 'terminalBackgroundImage';
+  static const _strengthKey = 'terminalBackgroundStrength';
 
   static const fonts = [
     'JetBrains Mono',
@@ -48,6 +61,8 @@ class AppSettings extends ChangeNotifier {
   bool get hardwareKeyboard => _hardwareKeyboard;
   TerminalCursorType get cursorType => _cursorType;
   bool get cursorBlink => _cursorBlink;
+  File? get terminalBackground => _terminalBackground;
+  double get terminalBackgroundStrength => _terminalBackgroundStrength;
 
   Locale? get locale => _locale;
   AppPalette get palette => palettes.firstWhere((item) => item.id == _themeId);
@@ -61,6 +76,12 @@ class AppSettings extends ChangeNotifier {
     final transparency = await storage.getDouble('glassTransparency') ?? .36;
     final cursorType = await storage.getString('terminalCursorType');
     final font = await storage.getString('terminalFont');
+    final imageId = await storage.getString(_backgroundKey);
+    File? image;
+    if (imageId != null && Uuid.isValidUUID(fromString: imageId)) {
+      final file = await terminalBackgroundFile(imageId);
+      if (await file.exists()) image = file;
+    }
     return AppSettings._(
       storage,
       palettes,
@@ -76,6 +97,8 @@ class AppSettings extends ChangeNotifier {
               .firstOrNull ??
           TerminalCursorType.block,
       await storage.getBool('terminalCursorBlink') ?? false,
+      image,
+      (await storage.getDouble(_strengthKey) ?? .6).clamp(0, 1),
     );
   }
 
@@ -158,6 +181,37 @@ class AppSettings extends ChangeNotifier {
   Future<void> setCursorBlink(bool value) async {
     await _storage.setBool('terminalCursorBlink', value);
     _cursorBlink = value;
+    notifyListeners();
+  }
+
+  Future<void> setTerminalBackground(XFile? source) async {
+    final previous = _terminalBackground;
+    final next = source == null ? null : await importTerminalBackground(source);
+    try {
+      if (next == null) {
+        await _storage.remove(_backgroundKey);
+      } else {
+        await _storage.setString(
+          _backgroundKey,
+          p.basenameWithoutExtension(next.path),
+        );
+      }
+    } on Exception {
+      await next?.delete();
+      rethrow;
+    }
+    _terminalBackground = next;
+    notifyListeners();
+    if (previous != null) {
+      await FileImage(previous).evict();
+      if (await previous.exists()) await previous.delete();
+    }
+  }
+
+  Future<void> setTerminalBackgroundStrength(double value) async {
+    final strength = value.clamp(0.0, 1.0);
+    await _storage.setDouble(_strengthKey, strength);
+    _terminalBackgroundStrength = strength;
     notifyListeners();
   }
 }

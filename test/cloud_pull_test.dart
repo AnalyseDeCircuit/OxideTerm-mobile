@@ -69,9 +69,12 @@ void main() {
       final endpoint = 'http://127.0.0.1:${server.port}/storage';
       Future<List<SshImportCandidate>> preview(String password) =>
           pullCloudRecords(
-            endpoint: endpoint,
-            namespace: 'preview space',
-            token: 'fixture-token',
+            source: CloudSource(
+              provider: CloudProvider.httpJson,
+              endpoint: endpoint,
+              namespace: 'preview space',
+              token: 'fixture-token',
+            ),
             password: password,
             resourceKinds: const [sshSyncResource],
             mapRecords: mapSshImportCandidates,

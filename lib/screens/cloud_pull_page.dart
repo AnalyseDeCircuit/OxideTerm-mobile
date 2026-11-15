@@ -8,6 +8,7 @@ import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../workspace/workspace.dart';
+import 'connection_sheets.dart' show sheetTitle;
 
 class CloudPullBody extends StatefulWidget {
   const CloudPullBody({
@@ -26,25 +27,24 @@ class CloudPullBody extends StatefulWidget {
 }
 
 class _CloudPullBodyState extends State<CloudPullBody> {
-  final _endpoint = TextEditingController();
-  final _namespace = TextEditingController();
-  final _token = TextEditingController();
-  final _password = TextEditingController();
+  final _fields = {
+    for (final field in _SourceField.values) field: TextEditingController(),
+  };
+  final _revealed = <_SourceField>{};
   final _selection = <String>{};
+  CloudProvider _provider = CloudProvider.httpJson;
+  CloudAuth _auth = CloudAuth.token;
   List<SshImportCandidate>? _preview;
   CloudPullFailure? _failure;
   bool _busy = false;
   bool _saveFailed = false;
-  bool _showToken = false;
-  bool _showPassword = false;
   int _lastAddedCount = 0;
 
   @override
   void dispose() {
-    _endpoint.dispose();
-    _namespace.dispose();
-    _token.dispose();
-    _password.dispose();
+    for (final controller in _fields.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -61,11 +61,25 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _lastAddedCount = 0;
     });
     try {
+      String value(_SourceField field) => _fields[field]!.text.trim();
       final preview = await pullCloudRecords(
-        endpoint: _endpoint.text,
-        namespace: _namespace.text,
-        token: _token.text.trim(),
-        password: _password.text,
+        source: CloudSource(
+          provider: _provider,
+          namespace: value(_SourceField.namespace),
+          endpoint: value(_SourceField.endpoint),
+          token: _usesHttpAuth && _auth == CloudAuth.basic
+              ? _fields[_SourceField.token]!.text
+              : value(_SourceField.token),
+          auth: _auth,
+          username: value(_SourceField.username),
+          repository: value(_SourceField.repository),
+          branch: value(_SourceField.branch),
+          bucket: value(_SourceField.bucket),
+          region: value(_SourceField.region),
+          accessKey: value(_SourceField.accessKey),
+          sessionToken: value(_SourceField.sessionToken),
+        ),
+        password: _fields[_SourceField.password]!.text,
         resourceKinds: const [sshSyncResource],
         mapRecords: mapSshImportCandidates,
       );
@@ -74,10 +88,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       setState(() {
         _preview = preview;
         _selection.clear();
-        _token.clear();
-        _password.clear();
-        _showToken = false;
-        _showPassword = false;
+        _clearCredentials();
       });
     } on CloudPullFailure catch (error) {
       if (mounted) setState(() => _failure = error);
@@ -123,8 +134,101 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _failure = null;
       _saveFailed = false;
       _lastAddedCount = 0;
-      _showToken = false;
-      _showPassword = false;
+      _revealed.clear();
+    });
+  }
+
+  bool get _usesHttpAuth =>
+      _provider == CloudProvider.httpJson || _provider == CloudProvider.webDav;
+
+  void _clearCredentials() {
+    for (final field in const [
+      _SourceField.username,
+      _SourceField.accessKey,
+      _SourceField.token,
+      _SourceField.sessionToken,
+      _SourceField.password,
+    ]) {
+      _fields[field]!.clear();
+    }
+    _revealed.clear();
+  }
+
+  Future<T?> _pick<T>(
+    AppPalette p,
+    String title,
+    T current,
+    List<T> options,
+    String Function(T) label,
+  ) {
+    FocusScope.of(context).unfocus();
+    return showDesignSheet<T>(
+      context,
+      palette: p,
+      builder: (context) => SheetFrame(
+        palette: p,
+        transparency: widget.settings.transparency,
+        children: [
+          sheetTitle(title, p),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (final value in options) ...[
+                  if (value != options.first) Hairline(palette: p),
+                  SettingsRow(
+                    title: label(value),
+                    trailing: value == current
+                        ? DesignIcon('check', color: p.accent)
+                        : const SizedBox(width: 16),
+                    onTap: () => Navigator.pop(context, value),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickProvider(AppPalette p, AppLocalizations s) async {
+    final provider = await _pick(
+      p,
+      s.cloudProvider,
+      _provider,
+      CloudProvider.values,
+      _providerName,
+    );
+    if (!mounted || provider == null || provider == _provider) return;
+    setState(() {
+      for (final controller in _fields.values) {
+        controller.clear();
+      }
+      _revealed.clear();
+      _failure = null;
+      _provider = provider;
+      _auth = provider == CloudProvider.webDav
+          ? CloudAuth.basic
+          : CloudAuth.token;
+    });
+  }
+
+  Future<void> _pickAuth(AppPalette p, AppLocalizations s) async {
+    final auth = await _pick(
+      p,
+      s.authentication,
+      _auth,
+      CloudAuth.values,
+      (mode) => _authName(s, mode),
+    );
+    if (!mounted || auth == null || auth == _auth) return;
+    setState(() {
+      _fields[_SourceField.token]!.clear();
+      _fields[_SourceField.username]!.clear();
+      _revealed.remove(_SourceField.token);
+      _failure = null;
+      _auth = auth;
     });
   }
 
@@ -161,6 +265,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       null => null,
     };
 
+    final rows = _sourceRows(p, s);
     return [
       SectionLabel(s.cloudSourceTitle, palette: p),
       const SizedBox(height: 6),
@@ -168,62 +273,23 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         palette: p,
         child: Column(
           children: [
-            FieldRow(
-              label: s.cloudServerUrl,
-              child: InlineField(
-                controller: _endpoint,
-                label: s.cloudServerUrl,
-                hint: 'https://sync.example.com',
-                palette: p,
-                mono: true,
-                enabled: !_busy,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => _clearFormError(),
-              ),
-            ),
-            Hairline(palette: p),
-            FieldRow(
-              label: s.cloudNamespace,
-              child: InlineField(
-                controller: _namespace,
-                label: s.cloudNamespace,
-                hint: s.cloudNamespaceHint,
-                palette: p,
-                mono: true,
-                enabled: !_busy,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => _clearFormError(),
-              ),
-            ),
-            Hairline(palette: p),
-            _secretFieldRow(
-              p: p,
-              s: s,
-              label: s.cloudToken,
-              controller: _token,
-              revealed: _showToken,
-              textInputAction: TextInputAction.next,
-              onToggle: () => setState(() => _showToken = !_showToken),
-            ),
-            Hairline(palette: p),
-            _secretFieldRow(
-              p: p,
-              s: s,
-              label: s.cloudPassword,
-              controller: _password,
-              revealed: _showPassword,
-              textInputAction: TextInputAction.done,
-              onToggle: () => setState(() => _showPassword = !_showPassword),
-              onSubmitted: _busy ? null : (_) => _load(),
-            ),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i != 0) Hairline(palette: p),
+              rows[i],
+            ],
           ],
         ),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
         child: Text(
-          s.cloudReadOnlyNote,
+          [
+            if (_provider == CloudProvider.oneDrive ||
+                _provider == CloudProvider.googleDrive ||
+                _provider == CloudProvider.dropbox)
+              s.cloudSameAppNote,
+            s.cloudReadOnlyNote,
+          ].join('\n'),
           style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
         ),
       ),
@@ -258,10 +324,125 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     ];
   }
 
+  List<Widget> _sourceRows(AppPalette p, AppLocalizations s) {
+    Widget field(
+      _SourceField field,
+      String label, {
+      String? hint,
+      TextInputType keyboardType = TextInputType.text,
+    }) => FieldRow(
+      label: label,
+      child: InlineField(
+        controller: _fields[field]!,
+        label: label,
+        hint: hint ?? s.cloudSecretHint,
+        palette: p,
+        mono: true,
+        enabled: !_busy,
+        keyboardType: keyboardType,
+        textInputAction: TextInputAction.next,
+        onChanged: (_) => _clearFormError(),
+      ),
+    );
+    Widget secret(_SourceField field, String label, {bool optional = false}) {
+      return _secretFieldRow(
+        p: p,
+        s: s,
+        label: label,
+        controller: _fields[field]!,
+        hint: optional ? s.cloudOptional : s.cloudSecretHint,
+        revealed: _revealed.contains(field),
+        textInputAction: field == _SourceField.password
+            ? TextInputAction.done
+            : TextInputAction.next,
+        onToggle: () => setState(() {
+          if (!_revealed.remove(field)) _revealed.add(field);
+        }),
+        onSubmitted: !_busy && field == _SourceField.password
+            ? (_) => _load()
+            : null,
+      );
+    }
+
+    Widget picker(String title, String value, VoidCallback onTap) =>
+        SettingsRow(
+          title: title,
+          onTap: _busy ? null : onTap,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(color: p.muted),
+                ),
+              ),
+              const SizedBox(width: 6),
+              DesignIcon('chevron', size: 14, color: p.muted),
+            ],
+          ),
+        );
+    return [
+      picker(
+        s.cloudProvider,
+        _providerName(_provider),
+        () => _pickProvider(p, s),
+      ),
+      if (_usesHttpAuth ||
+          _provider == CloudProvider.s3 ||
+          _provider == CloudProvider.git)
+        field(
+          _SourceField.endpoint,
+          _provider == CloudProvider.git ? s.cloudApiUrl : s.cloudServerUrl,
+          hint: switch (_provider) {
+            CloudProvider.git => 'https://api.github.com',
+            CloudProvider.webDav => 'https://dav.example.com',
+            CloudProvider.s3 => 'https://s3.example.com',
+            _ => 'https://sync.example.com',
+          },
+          keyboardType: TextInputType.url,
+        ),
+      if (_provider == CloudProvider.git || _provider == CloudProvider.gist)
+        field(
+          _SourceField.repository,
+          _provider == CloudProvider.git ? s.cloudRepository : s.cloudGistId,
+          hint: _provider == CloudProvider.git ? 'owner/repo' : null,
+        ),
+      if (_provider == CloudProvider.git)
+        field(_SourceField.branch, s.cloudBranch, hint: 'main'),
+      if (_provider == CloudProvider.s3) ...[
+        field(_SourceField.bucket, s.cloudBucket),
+        field(_SourceField.region, s.cloudRegion, hint: 'auto'),
+      ],
+      field(
+        _SourceField.namespace,
+        s.cloudNamespace,
+        hint: s.cloudNamespaceHint,
+      ),
+      if (_usesHttpAuth)
+        picker(s.authentication, _authName(s, _auth), () => _pickAuth(p, s)),
+      if (_usesHttpAuth && _auth == CloudAuth.basic)
+        field(_SourceField.username, s.username),
+      if (_provider == CloudProvider.s3) ...[
+        field(_SourceField.accessKey, s.cloudAccessKey),
+        secret(_SourceField.token, s.cloudSecretKey),
+        secret(_SourceField.sessionToken, s.cloudSessionToken, optional: true),
+      ] else if (!_usesHttpAuth || _auth != CloudAuth.none)
+        secret(
+          _SourceField.token,
+          _usesHttpAuth && _auth == CloudAuth.basic ? s.password : s.cloudToken,
+          optional: _provider == CloudProvider.git,
+        ),
+      secret(_SourceField.password, s.cloudPassword),
+    ];
+  }
+
   Widget _secretFieldRow({
     required AppPalette p,
     required AppLocalizations s,
     required String label,
+    required String hint,
     required TextEditingController controller,
     required bool revealed,
     required TextInputAction textInputAction,
@@ -275,7 +456,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           child: InlineField(
             controller: controller,
             label: label,
-            hint: s.cloudSecretHint,
+            hint: hint,
             palette: p,
             mono: true,
             obscure: !revealed,
@@ -636,3 +817,34 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     ),
   );
 }
+
+enum _SourceField {
+  endpoint,
+  namespace,
+  token,
+  password,
+  username,
+  repository,
+  branch,
+  bucket,
+  region,
+  accessKey,
+  sessionToken,
+}
+
+String _providerName(CloudProvider provider) => switch (provider) {
+  CloudProvider.httpJson => 'HTTP JSON',
+  CloudProvider.webDav => 'WebDAV',
+  CloudProvider.s3 => 'S3 / OSS',
+  CloudProvider.git => 'Git',
+  CloudProvider.gist => 'GitHub Gist',
+  CloudProvider.dropbox => 'Dropbox',
+  CloudProvider.oneDrive => 'OneDrive',
+  CloudProvider.googleDrive => 'Google Drive',
+};
+
+String _authName(AppLocalizations s, CloudAuth auth) => switch (auth) {
+  CloudAuth.token => s.cloudToken,
+  CloudAuth.basic => s.cloudBasic,
+  CloudAuth.none => s.none,
+};

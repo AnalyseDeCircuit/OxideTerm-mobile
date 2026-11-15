@@ -39,7 +39,9 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 - Organize saved servers in groups, search and filter the host list, or open a temporary connection without saving it
 - SSH sign-in with passwords (saved, asked on every connect, or an explicit empty password), managed private keys, and multi-round `keyboard-interactive` prompts (2FA / OTP)
 - Configure a jump-host path before connecting, with separate sign-in for each hop and a test that pinpoints connection failures
-- In **Settings → Pull from cloud**, preview and add selected SSH hosts and jump paths from a desktop v3 sync space on the self-hosted OxideTerm sync server. Existing hosts stay unchanged; credentials remain local.
+- In **Settings → Pull from cloud**, preview and add selected SSH hosts and jump paths from a desktop v3 sync space. Choose HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive, or Google Drive. Use the desktop namespace and sync password, plus read credentials for the chosen storage. The app does not overwrite existing hosts, import SSH credentials, or write to the cloud.
+
+  Dropbox, OneDrive, and Google Drive use an access token entered manually. For an app folder, use a token issued for the same cloud app and account as on desktop.
 - Open several connections at once — including independent connections to the same server — and switch between them from the session popover
 - Disconnect confirmation that lists every open terminal, SFTP directory, active transfer and running port forward on that connection before closing it
 
@@ -51,6 +53,7 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 - Compact accessory bar mode for external Bluetooth and Smart Connector keyboards
 - Multi-line paste confirmation before text containing newlines is sent to the shell
 - Adjustable font family, font size (`8–32 pt`), cursor shape (block, underline or bar) and cursor blink
+- In **Settings → Appearance**, choose a local image for the terminal, preview and adjust its strength, or restore the theme’s solid color
 
 ### Files and transfers
 

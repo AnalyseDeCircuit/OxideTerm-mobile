@@ -39,7 +39,9 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 - 按分组整理已保存的服务器，支持搜索和筛选，也可以不保存直接发起临时连接
 - SSH 登录支持密码（保存密码、每次连接询问，或显式空密码）、托管私钥，以及多轮 `keyboard-interactive` 交互式验证（2FA / 动态口令）
 - 连接前可配置多级跳板机，每一跳独立认证，可测试整条路径并定位失败的跳点
-- 在 **设置 → 从云端拉取** 中预览并添加自建 OxideTerm 服务上桌面 v3 空间里的 SSH 主机和跳板路径；不覆盖已有主机，也不导入凭据
+- 在 **设置 → 从云端拉取** 中预览并添加桌面 v3 同步空间里的 SSH 主机和跳板路径。支持 HTTP JSON、WebDAV、S3 / 阿里云 OSS、Git（兼容 GitHub API）、GitHub Gist、Dropbox、OneDrive 和 Google Drive。填写桌面端的命名空间、同步密码和所选存储的读取凭据。不覆盖已有主机，不导入 SSH 凭据，也不写回云端。
+
+  Dropbox、OneDrive 和 Google Drive 使用手动填写的访问令牌。如果同步空间位于应用专用文件夹，令牌须由桌面端使用的同一云端应用为同一个账号签发。
 - 支持同时保持多条连接（包括同一台服务器的多条独立连接），可在会话浮层中快速切换
 - 断开整条连接前会列出受影响的终端、SFTP 目录、正在进行的传输和运行中的端口转发
 
@@ -51,6 +53,7 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 - 连接蓝牙键盘或妙控键盘时可切换为紧凑辅助栏模式
 - 粘贴多行内容前先弹出确认预览，避免换行直接触发执行
 - 可调字体家族、字号（`8–32 pt`）、光标形状（块状、下划线、竖线）与光标闪烁
+- 在 **设置 → 外观** 为终端选择本地图片，实时预览、调整强度或恢复主题纯色
 
 ### 文件与传输
 

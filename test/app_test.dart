@@ -545,7 +545,17 @@ void main() {
       expect(unchanged.hosts, isEmpty);
       expect(unchanged.groups, isEmpty);
       unchanged.dispose();
-      await tester.ensureVisible(find.text('Oxide').last);
+      final themeList = find
+          .descendant(
+            of: find.byType(ThemePicker),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Oxide'),
+        120,
+        scrollable: themeList,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Oxide').last);
       await tester.pumpAndSettle();

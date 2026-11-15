@@ -1,10 +1,15 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
+import '../design/page_parts.dart';
+import '../design/terminal_background.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
+import '../settings/settings_controls.dart';
+import '../settings/terminal_background_file.dart';
 
 class ThemePicker extends StatefulWidget {
   const ThemePicker({
@@ -22,8 +27,58 @@ class ThemePicker extends StatefulWidget {
 class _ThemePickerState extends State<ThemePicker> {
   String _filter = 'all';
   int _preview = 0;
+  bool _savingBackground = false;
+  double? _dragStrength;
   AppPalette get palette => widget.settings.palette;
   AppLocalizations get strings => AppLocalizations.of(context);
+  double get _backgroundStrength =>
+      _dragStrength ?? widget.settings.terminalBackgroundStrength;
+
+  Future<void> _saveBackground(Future<void> Function() action) async {
+    if (_savingBackground) return;
+    setState(() => _savingBackground = true);
+    try {
+      await action();
+    } on TerminalBackgroundError {
+      if (mounted) _showBackgroundError(strings.terminalBackgroundInvalid);
+    } on Exception {
+      if (mounted) _showBackgroundError(strings.localStorageFailed);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingBackground = false;
+          _dragStrength = null;
+        });
+      }
+    }
+  }
+
+  void _showBackgroundError(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _chooseBackground() => _saveBackground(() async {
+    final image = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          extensions: ['png', 'jpg', 'jpeg', 'webp'],
+          mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
+          uniformTypeIdentifiers: [
+            'public.png',
+            'public.jpeg',
+            'org.webmproject.webp',
+          ],
+        ),
+      ],
+    );
+    if (image == null || !mounted) return;
+    await widget.settings.setTerminalBackground(image);
+    if (mounted) setState(() => _preview = 0);
+  });
+
+  Future<void> _clearBackground() => _saveBackground(() async {
+    await widget.settings.setTerminalBackground(null);
+    if (mounted) setState(() => _preview = 0);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +113,8 @@ class _ThemePickerState extends State<ThemePicker> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
           children: [
             _previewPanel(),
+            const SizedBox(height: 10),
+            _backgroundControls(),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(3),
@@ -123,6 +180,108 @@ class _ThemePickerState extends State<ThemePicker> {
           ],
         );
       },
+    );
+  }
+
+  Widget _backgroundControls() {
+    final hasImage = widget.settings.terminalBackground != null;
+    final disabled = _savingBackground;
+    return SurfaceGroup(
+      palette: palette,
+      child: Column(
+        children: [
+          SettingsRow(
+            title: strings.terminalBackground,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Flexible(
+                  child: Text(
+                    hasImage
+                        ? strings.replaceBackgroundImage
+                        : strings.chooseBackgroundImage,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 13, color: palette.muted),
+                  ),
+                ),
+                DesignIcon('chevron', size: 14, color: palette.muted),
+              ],
+            ),
+            onTap: disabled ? null : _chooseBackground,
+          ),
+          if (hasImage) ...[
+            Hairline(palette: palette),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Column(
+                children: [
+                  ExcludeSemantics(
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            strings.backgroundImageStrength,
+                            style: const TextStyle(fontSize: 14.5),
+                          ),
+                        ),
+                        Text(
+                          strings.percent(_backgroundStrength),
+                          style: TextStyle(fontSize: 13, color: palette.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 4,
+                      thumbColor: palette.colors['control-knob'],
+                      activeTrackColor: palette.accent,
+                      inactiveTrackColor: palette.hairline,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 10,
+                        elevation: 0,
+                        pressedElevation: 0,
+                      ),
+                      trackShape: const FullWidthSliderTrack(),
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: Semantics(
+                      label: strings.backgroundImageStrength,
+                      child: Slider(
+                        padding: EdgeInsets.zero,
+                        value: _backgroundStrength,
+                        semanticFormatterCallback: strings.percent,
+                        onChanged: disabled
+                            ? null
+                            : (value) {
+                                setState(() {
+                                  _preview = 0;
+                                  _dragStrength = value;
+                                });
+                              },
+                        onChangeEnd: (value) => _saveBackground(
+                          () => widget.settings.setTerminalBackgroundStrength(
+                            value,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Hairline(palette: palette),
+            SettingsRow(
+              title: strings.restoreTerminalSolid,
+              trailing: DesignIcon('close', size: 14, color: palette.muted),
+              onTap: disabled ? null : _clearBackground,
+            ),
+          ],
+          if (disabled) const LinearProgressIndicator(minHeight: 2),
+        ],
+      ),
     );
   }
 
@@ -199,15 +358,10 @@ class _ThemePickerState extends State<ThemePicker> {
           child: AnimatedContainer(
             duration: motionDuration(context),
             curve: motionCurve,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             color: _preview == 0
                 ? palette.colors['term-bg']
                 : palette.background,
-            child: ContentTransition(
-              identity: _preview,
-              duration: motionFast,
-              child: _previewBody(),
-            ),
+            child: _previewContent(),
           ),
         ),
         Container(
@@ -312,6 +466,25 @@ class _ThemePickerState extends State<ThemePicker> {
       ],
     ),
   );
+
+  Widget _previewContent() {
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: _previewBody(),
+    );
+    return ContentTransition(
+      identity: _preview,
+      duration: motionFast,
+      child: _preview != 0
+          ? body
+          : TerminalBackground(
+              palette: palette,
+              file: widget.settings.terminalBackground,
+              strength: _backgroundStrength,
+              child: body,
+            ),
+    );
+  }
 
   // Read-only specimens do not construct workspace records or execute commands.
   Widget _previewBody() {

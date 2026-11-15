@@ -192,6 +192,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
         session: _active.info,
         sessions: widget.connections.sessions.map((s) => s.info).toList(),
         liveTerminal: _active.terminal,
+        background: widget.settings.terminalBackground,
+        backgroundStrength: widget.settings.terminalBackgroundStrength,
         transferActive: _active.fileTransfer?.active == true,
         transferBar: _fileTransfer(context, _active),
         fontSize: widget.settings.fontSize,

@@ -3,12 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/cloud_pull_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+const _inputError =
+    'Check the storage settings and required fields. Use HTTPS for the server URL.';
 
 Future<(HttpServer, String)> _startFixtureServer() async {
   const fixture = 'test/fixtures/cloud_sync';
@@ -90,6 +94,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Sync source'), findsOneWidget);
+        expect(find.text('HTTP JSON'), findsOneWidget);
         expect(find.textContaining('never saved'), findsOneWidget);
 
         // Both secret fields start obscured and toggle independently.
@@ -112,12 +117,7 @@ void main() {
           await tester.tap(find.text('Preview hosts'));
           await tester.pump();
           for (var i = 0; i < 40; i++) {
-            if (find
-                .text(
-                  'Check the HTTPS server URL, namespace, token and sync password.',
-                )
-                .evaluate()
-                .isNotEmpty) {
+            if (find.text(_inputError).evaluate().isNotEmpty) {
               break;
             }
             await Future<void>.delayed(const Duration(milliseconds: 25));
@@ -125,12 +125,7 @@ void main() {
           }
         });
         await tester.pumpAndSettle();
-        expect(
-          find.text(
-            'Check the HTTPS server URL, namespace, token and sync password.',
-          ),
-          findsOneWidget,
-        );
+        expect(find.text(_inputError), findsOneWidget);
 
         await tester.enterText(
           find.byWidgetPredicate(
@@ -141,12 +136,23 @@ void main() {
           'https://sync.example.test',
         );
         await tester.pump();
-        expect(
-          find.text(
-            'Check the HTTPS server URL, namespace, token and sync password.',
-          ),
-          findsNothing,
+        expect(find.text(_inputError), findsNothing);
+
+        await tester.enterText(tokenField.first, 'fixture-source-token');
+        await tester.tap(find.text('Storage'));
+        await tester.pumpAndSettle();
+        expect(find.text('WebDAV'), findsOneWidget);
+        expect(find.text('Google Drive'), findsOneWidget);
+        await tester.tap(find.text('S3 / OSS'));
+        await tester.pumpAndSettle();
+        expect(find.text('Bucket'), findsOneWidget);
+        expect(find.text('Session token'), findsOneWidget);
+        expect(find.text('Authentication'), findsNothing);
+        final secretKey = find.descendant(
+          of: find.widgetWithText(FieldRow, 'Secret access key'),
+          matching: find.byType(TextField),
         );
+        expect(tester.widget<TextField>(secretKey).controller!.text, isEmpty);
         expect(tester.takeException(), isNull);
       },
     );
@@ -325,7 +331,7 @@ void main() {
     expect(find.text('同步源'), findsOneWidget);
     expect(find.text('服务器地址'), findsOneWidget);
     expect(find.text('命名空间'), findsOneWidget);
-    expect(find.text('访问令牌'), findsOneWidget);
+    expect(find.widgetWithText(FieldRow, '访问令牌'), findsOneWidget);
     expect(find.text('同步密码'), findsOneWidget);
 
     await tester.enterText(

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
@@ -6,6 +8,7 @@ import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../design/motion.dart';
+import '../design/terminal_background.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../workspace/session_info.dart';
 import '../terminal/mobile_terminal.dart';
@@ -18,6 +21,8 @@ class TerminalPage extends StatefulWidget {
     required this.sessions,
     this.terminal,
     this.liveTerminal,
+    this.background,
+    this.backgroundStrength = 0,
     this.transferActive = false,
     this.transferBar,
     this.fontSize = 13,
@@ -45,6 +50,8 @@ class TerminalPage extends StatefulWidget {
   final List<TerminalSessionInfo> sessions;
   final Widget? terminal;
   final MobileTerminal? liveTerminal;
+  final File? background;
+  final double backgroundStrength;
   final bool transferActive;
   final Widget? transferBar;
   final double fontSize;
@@ -427,6 +434,7 @@ class _TerminalPageState extends State<TerminalPage> {
     return TerminalView(
       widget.liveTerminal!,
       key: _viewKey,
+      backgroundOpacity: widget.background == null ? 1 : 0,
       focusNode: _focus,
       controller: _selection,
       scrollController: _scroll,
@@ -647,9 +655,14 @@ class _TerminalPageState extends State<TerminalPage> {
                     ),
                   ),
                 Expanded(
-                  child: widget.liveTerminal == null
-                      ? widget.terminal ?? const SizedBox.expand()
-                      : _liveView(),
+                  child: TerminalBackground(
+                    palette: p,
+                    file: widget.background,
+                    strength: widget.backgroundStrength,
+                    child: widget.liveTerminal == null
+                        ? widget.terminal ?? const SizedBox.expand()
+                        : _liveView(),
+                  ),
                 ),
                 ?widget.transferBar,
                 if (_paste != null)
