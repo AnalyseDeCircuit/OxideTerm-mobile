@@ -65,7 +65,9 @@ const ROUTE_TITLES = {
   tunnels: '端口隧道',
   'tunnel-form': '新建隧道',
   keys: '密钥与已知主机',
-  settings: '设置'
+  settings: '设置',
+  highlights: '终端高亮',
+  'highlight-form': '高亮规则'
 };
 
 function renderDeviceHTML(d, idx) {
@@ -91,6 +93,8 @@ function renderDeviceHTML(d, idx) {
     case 'tunnel-form': bodyHTML = renderTunnelFormScreen(d); break;
     case 'keys': bodyHTML = renderKeysScreen(d); break;
     case 'settings': bodyHTML = renderSettingsScreen(d); break;
+    case 'highlights': bodyHTML = renderHighlightsScreen(d); break;
+    case 'highlight-form': bodyHTML = renderHighlightFormScreen(d); break;
     default: bodyHTML = renderHostsScreen(d);
   }
 
@@ -336,6 +340,7 @@ function renderSheet(d) {
   return renderConnectionSheet(d, sh) ??
     renderKeysSheet(d, sh) ??
     renderJumpHostsSheet(d, sh) ??
+    renderHighlightsSheet(d, sh) ??
     renderFilesSheet(d, sh) ??
     renderHostsSheet(d, sh) ??
     renderTunnelsSheet(d, sh) ?? '';

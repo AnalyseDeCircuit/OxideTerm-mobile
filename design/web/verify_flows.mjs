@@ -87,11 +87,12 @@ for (const { file, source } of scripts) {
   vm.runInContext(source, ctx, { filename: file });
 }
 vm.runInContext(`globalThis.__test = {
-  getState: () => ({ hosts, knownHosts, sshKeys, connections, sessions, sftpSessions, devices, hostGroups, tunnelRules, tunnelInstances }),
+  getState: () => ({ hosts, knownHosts, sshKeys, connections, sessions, sftpSessions, devices, hostGroups, tunnelRules, tunnelInstances, highlightSettings }),
   closeTerminalSession,
   markConnectionDisconnected,
   createLiveConnection,
   settleStartingTunnel,
+  renderHighlightedLineHTML,
   makeFormFromHost,
   makeDefaultForm,
   resetAll
@@ -605,6 +606,154 @@ test('SSH, SFTP, and Port Forwarding share target multi-hop connection without b
   click({ reconnectConn: targetConn.connId });
   assert(targetConn.state === 'connected' && targetConn.disconnectReason === '', 'targetConn reconnected through 2-hop chain');
   assert(tunInst.state === 'disconnected' && sf8.transfer.interrupted === true, 'reconnect does not auto-resume tunnel or SFTP transfer');
+});
+
+test('terminal highlight layers toggle independently and semantic defaults to OFF', () => {
+  click({ tab: 'settings' });
+  action('open-highlight-settings');
+  assert(device().route === 'highlights', 'navigated to highlight settings');
+  const hl = state().highlightSettings;
+  assert(hl.rulesEnabled === true && hl.semanticEnabled === false, 'rules enabled and semantic defaults to false');
+  const initialCount = hl.rules.length;
+  assert(initialCount >= 3, 'seed rules exist in prototype');
+
+  action('toggle-hl-rules');
+  assert(hl.rulesEnabled === false && hl.rules.length === initialCount && hl.semanticEnabled === false, 'disabling rules keeps saved rules and leaves semantic untouched');
+
+  action('toggle-hl-semantic');
+  assert(hl.semanticEnabled === true && hl.rulesEnabled === false, 'enabling semantic leaves rulesEnabled false');
+
+  click({ hlScheme: 'conservative' });
+  assert(hl.semanticScheme === 'conservative', 'semantic scheme switches to conservative');
+
+  action('toggle-hl-rules');
+  action('toggle-hl-semantic');
+  assert(hl.rulesEnabled === true && hl.semanticEnabled === false, 'both layers toggle cleanly back');
+});
+
+test('highlight rule form validates keyword vs Rust-safe regex and preserves saved rule on invalid cancel', () => {
+  click({ tab: 'settings' });
+  action('open-highlight-settings');
+  const hlInput = (f, v) => event('input', { hlField: f }, v, '[data-hl-field]');
+
+  // Test keyword literal dot & non-word-boundary matching via renderHighlightedLineHTML
+  action('new-highlight-rule');
+  assert(device().route === 'highlight-form', 'opened new highlight rule form');
+  hlInput('label', 'Literal Dot');
+  hlInput('pattern', '10.0');
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlights', 'valid keyword rule saved');
+  const literalRule = state().highlightSettings.rules[0];
+  assert(literalRule.isRegex === false && literalRule.preserveBackground === true, 'keyword rule keeps preserveBackground=true default');
+
+  // Verify keyword '.' does NOT match '10X0' and matches substring '10.0' inside '10.0.4.99'
+  const lineNoMatch = t.renderHighlightedLineHTML('10X0', [], state().highlightSettings);
+  assert(!lineNoMatch.includes('hl-seg'), 'keyword dot is literal and does not match 10X0');
+  const lineMatch = t.renderHighlightedLineHTML('host=10.0.4.99', [], state().highlightSettings);
+  assert(lineMatch.includes('hl-seg') && lineMatch.includes('10.0'), 'keyword matches substring without word boundaries');
+
+  // Edit that rule with invalid regexes and ensure save is blocked without overwriting saved pattern
+  click({ editHlRule: literalRule.id });
+  click({ hlRegex: 'true' });
+
+  hlInput('pattern', '');
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlight-form' && device().highlightForm.error.length > 0, 'empty pattern blocked');
+
+  hlInput('pattern', 'a'.repeat(513));
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlight-form' && device().highlightForm.error.includes('512'), 'pattern > 512 chars blocked');
+
+  hlInput('pattern', '[unclosed');
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlight-form' && device().highlightForm.error.length > 0, 'invalid regex syntax blocked');
+
+  hlInput('pattern', '.*');
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlight-form' && device().highlightForm.error.length > 0, 'empty-matching regex blocked');
+
+  hlInput('pattern', '(?=ERROR)E');
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlight-form' && device().highlightForm.error.length > 0, 'lookaround regex blocked for Rust compatibility');
+
+  action('cancel-highlight-form');
+  assert(device().route === 'highlights' && literalRule.pattern === '10.0' && literalRule.isRegex === false, 'cancelling invalid edit preserves previous saved rule');
+
+  // Valid regex that matches 0 lines in preview is still valid and saveable
+  action('new-highlight-rule');
+  click({ hlRegex: 'true' });
+  hlInput('pattern', 'ZXCVBNM_[0-9]+');
+  action('confirm-highlight-rule');
+  assert(device().route === 'highlights' && state().highlightSettings.rules.some((r) => r.pattern === 'ZXCVBNM_[0-9]+'), 'zero-match valid regex saves cleanly');
+});
+
+test('highlight priority reorder, logical_line CJK+EN matching, and ANSI preservation over semantic coloring', () => {
+  click({ tab: 'settings' });
+  action('open-highlight-settings');
+  const cfg = state().highlightSettings;
+
+  // Initially 'ERROR timeout' (rule-1) is above 'ERROR' (rule-2)
+  const sampleConflict = '20:04:12 ERROR timeout waiting for upstream 10.0.4.99:5432';
+  const htmlBefore = t.renderHighlightedLineHTML(sampleConflict, [], cfg);
+  assert(htmlBefore.includes('ERROR timeout'), 'higher priority ERROR timeout matches full span first');
+
+  // Move 'ERROR' (hr-2) up so it has higher priority than 'ERROR timeout'
+  click({ hlMenu: 'hr-2' });
+  assert(device().sheet?.type === 'hlrulemenu', 'opened rule menu sheet');
+  click({ hlMove: '-1', hlId: 'hr-2' });
+  assert(cfg.rules[0].id === 'hr-2', 'hr-2 moved to top priority');
+  const htmlAfter = t.renderHighlightedLineHTML(sampleConflict, [], cfg);
+  assert(!htmlAfter.includes('>ERROR timeout<') && htmlAfter.includes('>ERROR<'), 'when ERROR is higher priority, overlapping ERROR timeout is skipped while non-overlapping matches still apply');
+
+  // logical_line bilingual CJK+EN rule highlights whole line
+  action('new-highlight-rule');
+  const hlInput = (f, v) => event('input', { hlField: f }, v, '[data-hl-field]');
+  hlInput('label', '连接超时整行');
+  hlInput('pattern', '连接池超时');
+  click({ hlScope: 'logical_line' });
+  action('confirm-highlight-rule');
+  const cjkLine = '20:04:13 WARN  连接池超时 retrying gateway hk-edge-02 (142ms) 请检查路由';
+  const cjkHtml = t.renderHighlightedLineHTML(cjkLine, [], cfg);
+  assert(cjkHtml.includes('hl-seg') && cjkHtml.includes(`>${cjkLine}<`), 'logical_line rule marks entire bilingual CJK+EN line');
+
+  // Semantic coloring ON: explicit ANSI spans are NOT overwritten, unstyled text gets semantic spans
+  action('toggle-hl-semantic');
+  const mixedAnsi = t.renderHighlightedLineHTML('oxide-api    Up 6 days   10.0.4.99:5432', [{ start: 13, end: 22, cls: 't-green' }], cfg);
+  assert(mixedAnsi.includes('<span class="t-green">Up 6 days</span>'), 'explicit ANSI green span preserved untouched');
+  assert(mixedAnsi.includes('<span class="t-blue">10.0.4.99:5432</span>'), 'unstyled IPv4 gets semantic coloring when semanticEnabled is true');
+});
+
+test('terminal session temporary highlight override stays isolated, resets cleanly, and links to global rules without dropping SSH', () => {
+  const sid = 101;
+  click({ enterSession: String(sid) });
+  assert(device().route === 'terminal', 'entered terminal session 101');
+  const sess = state().sessions.find((s) => s.sid === sid);
+  const connIdBefore = sess.connId;
+  const globalRulesBefore = state().highlightSettings.rulesEnabled;
+  const globalSemanticBefore = state().highlightSettings.semanticEnabled;
+
+  // Open terminal more menu -> highlights
+  action('toggle-more-pop');
+  action('open-term-highlights');
+  assert(device().sheet?.type === 'highlightsession', 'opened terminal highlight session override sheet');
+
+  // Toggle session-only rules & semantic
+  action('toggle-session-hl-rules');
+  action('toggle-session-hl-semantic');
+  assert(sess.highlightOverride !== null, 'session override created');
+  assert(sess.highlightOverride.rulesEnabled === !globalRulesBefore, 'session rules toggled independently');
+  assert(sess.highlightOverride.semanticEnabled === !globalSemanticBefore, 'session semantic toggled independently');
+  assert(state().highlightSettings.rulesEnabled === globalRulesBefore && state().highlightSettings.semanticEnabled === globalSemanticBefore, 'global defaults remain untouched');
+
+  // Reset session override
+  action('reset-session-hl-override');
+  assert(sess.highlightOverride === null, 'session override cleared back to global default');
+
+  // Jump to global rules from terminal sheet and return without closing session
+  action('open-highlights-from-terminal');
+  assert(device().route === 'highlights' && device().highlightReturnRoute === 'terminal', 'navigated to global highlights from terminal');
+  action('close-highlights');
+  assert(device().route === 'terminal' && sess.connId === connIdBefore, 'returned cleanly to terminal without closing session or changing connection');
 });
 
 if(failures)process.exitCode=1;

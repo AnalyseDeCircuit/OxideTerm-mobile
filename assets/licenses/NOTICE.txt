@@ -68,3 +68,8 @@ https://github.com/lollipopkit/xterm.dart/tree/3e380e70dce3fc33e10f8bffb4b9ab97d
 with local modifications. The full MIT text is retained at
 third_party/xterm/LICENSE and shown as xterm.dart (lollipopkit / ServerBox)
 in the app's open-source license list.
+
+Android libraries
+Android builds list the packaged Android runtime libraries by artifact and
+version in the open-source license screen. Their Apache 2.0 or BSD 3-Clause
+license texts are available from the corresponding entries.

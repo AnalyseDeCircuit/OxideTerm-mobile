@@ -1172,6 +1172,10 @@ void main() {
       );
       await capture('about');
       expect(find.text(messages.appVersion('0.1.0', '7')), findsOneWidget);
+      expect(
+        find.text('© 2026 AnalyseDeCircuit. ${messages.appRightsReserved}'),
+        findsOneWidget,
+      );
       final licenseEntry = find.text(messages.openSourceLicenses);
       await tester.ensureVisible(licenseEntry);
       await tester.pumpAndSettle();

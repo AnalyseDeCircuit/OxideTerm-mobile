@@ -39,6 +39,7 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 - Organize saved servers in groups, search and filter the host list, or open a temporary connection without saving it
 - SSH sign-in with passwords (saved, asked on every connect, or an explicit empty password), managed private keys, and multi-round `keyboard-interactive` prompts (2FA / OTP)
 - Configure a jump-host path before connecting, with separate sign-in for each hop and a test that pinpoints connection failures
+- In **Settings → Pull from cloud**, preview and add selected SSH hosts and jump paths from a desktop v3 sync space on the self-hosted OxideTerm sync server. Existing hosts stay unchanged; credentials remain local.
 - Open several connections at once — including independent connections to the same server — and switch between them from the session popover
 - Disconnect confirmation that lists every open terminal, SFTP directory, active transfer and running port forward on that connection before closing it
 
@@ -95,7 +96,7 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 
 ## Build from source
 
-You need Flutter (`>=3.50.0`, Dart `^3.14.0`), plus Xcode for iOS or the Android SDK for Android.
+You need Flutter (`>=3.50.0`, Dart `^3.14.0`) and Rust with the targets you build for, plus Xcode for iOS or the Android SDK and NDK for Android. Flutter builds the Rust cloud reader automatically.
 
 ```bash
 # Install dependencies and generate localizations

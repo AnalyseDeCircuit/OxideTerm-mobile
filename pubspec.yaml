@@ -1,7 +1,7 @@
 name: oxideterm_mobile
 description: OxideTerm mobile SSH client.
 publish_to: none
-version: 0.1.0+1
+version: 0.0.1+2
 
 environment:
   sdk: ^3.14.0
@@ -28,6 +28,9 @@ dependencies:
   xterm:
     path: third_party/xterm
   package_info_plus: ^10.2.2
+  code_assets: ^2.2.0
+  ffi: ^2.2.0
+  hooks: ^2.2.0
 
 dev_dependencies:
   integration_test:
@@ -50,6 +53,8 @@ flutter:
     - assets/fonts/Meslo/Apache-2.0.txt
     - assets/fonts/CaskaydiaCove/OFL.txt
     - assets/licenses/NOTICE.txt
+    - assets/licenses/android/
+    - assets/licenses/cloud_sync.json
     - assets/licenses/nerd-fonts/
   fonts:
     - family: JetBrains Mono

@@ -39,6 +39,7 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 - 按分组整理已保存的服务器，支持搜索和筛选，也可以不保存直接发起临时连接
 - SSH 登录支持密码（保存密码、每次连接询问，或显式空密码）、托管私钥，以及多轮 `keyboard-interactive` 交互式验证（2FA / 动态口令）
 - 连接前可配置多级跳板机，每一跳独立认证，可测试整条路径并定位失败的跳点
+- 在 **设置 → 从云端拉取** 中预览并添加自建 OxideTerm 服务上桌面 v3 空间里的 SSH 主机和跳板路径；不覆盖已有主机，也不导入凭据
 - 支持同时保持多条连接（包括同一台服务器的多条独立连接），可在会话浮层中快速切换
 - 断开整条连接前会列出受影响的终端、SFTP 目录、正在进行的传输和运行中的端口转发
 
@@ -95,7 +96,7 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 
 ## 从源码构建
 
-需要安装 Flutter（`>=3.50.0`，Dart `^3.14.0`），以及用于 iOS 构建的 Xcode 或用于 Android 构建的 Android SDK。
+需要安装 Flutter（`>=3.50.0`，Dart `^3.14.0`）及对应目标的 Rust 工具链。构建 iOS 需要 Xcode，构建 Android 需要 Android SDK 和 NDK。Flutter 会自动编译 Rust 云同步读取器。
 
 ```bash
 # 安装依赖并生成多语言代码

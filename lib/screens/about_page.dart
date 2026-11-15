@@ -89,6 +89,15 @@ class _AboutBodyState extends State<AboutBody> {
                 _open(context, LicenseListPage(settings: widget.settings)),
           ),
         ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            '© 2026 AnalyseDeCircuit. ${s.appRightsReserved}',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: p.secondary),
+          ),
+        ),
       ],
     );
   }

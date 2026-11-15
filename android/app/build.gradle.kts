@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,13 +31,7 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
-        }
-    }
+    // Release APKs are signed separately with the protected distribution key.
 }
 
 kotlin {
@@ -46,4 +42,30 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+val nativeNotices = rootProject.file("../assets/licenses/android/components.txt")
+val verifyAndroidNotices = tasks.register("verifyAndroidNotices") {
+    inputs.file(nativeNotices)
+    doLast {
+        val artifacts = configurations.getByName("releaseRuntimeClasspath").incoming.artifactView {
+            componentFilter { it is ModuleComponentIdentifier && it.group != "io.flutter" }
+        }.artifacts.artifacts
+        val actual = artifacts
+            .filter { it.file.extension in listOf("aar", "jar") }
+            .mapNotNull { it.id.componentIdentifier as? ModuleComponentIdentifier }
+            .map { "${it.group}:${it.module}:${it.version}" }
+            .toSet()
+        val documented = nativeNotices.readLines()
+            .filter { it.isNotBlank() && !it.startsWith('#') }
+            .map { it.substringBefore(' ') }
+            .toSet()
+        check(actual == documented) {
+            "Update Android third-party notices. Missing: ${(actual - documented).sorted()}; stale: ${(documented - actual).sorted()}"
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verifyAndroidNotices)
 }

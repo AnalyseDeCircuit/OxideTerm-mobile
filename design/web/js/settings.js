@@ -267,6 +267,13 @@ function renderSettingsScreen(d) {
           <span class="form-label">外接键盘精简栏</span>
           <button type="button" class="ios-switch ${hwKb ? 'on' : ''}" data-global="toggle-hwkb" role="switch" aria-checked="${hwKb}" aria-label="外接键盘精简栏"><i></i></button>
         </div>
+        <button type="button" class="form-row-tap" data-action="open-highlight-settings">
+          <span class="form-label">终端高亮</span>
+          <span class="row-value-inline">
+            <span class="ink-primary">${esc(summarizeHighlightState(highlightSettings))}</span>
+            ${svg('chevron')}
+          </span>
+        </button>
         <button type="button" class="form-row-tap" data-action="open-group-manager">
           <span class="form-label">主机分组</span>
           <span class="row-value-inline">

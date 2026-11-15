@@ -68,6 +68,34 @@ class Workspace extends ChangeNotifier {
     ),
   );
 
+  /// Adds selected cloud hosts without modifying existing hosts or groups.
+  Future<int> addImportedHosts(
+    List<({HostProfile host, String? group})> selection,
+  ) async {
+    var added = 0;
+    await _write(() async {
+      final hosts = [..._hosts];
+      final groups = [..._groups];
+      final knownIds = {for (final host in hosts) host.id};
+      for (final entry in selection) {
+        if (!knownIds.add(entry.host.id)) continue;
+        final name = entry.group?.trim();
+        String? groupId;
+        if (name != null && name.isNotEmpty) {
+          final group =
+              groups.where((group) => group.name == name).firstOrNull ??
+              HostGroup(const Uuid().v4(), name);
+          if (!groups.contains(group)) groups.add(group);
+          groupId = group.id;
+        }
+        hosts.add(entry.host.withGroup(groupId));
+        added++;
+      }
+      if (added > 0) await _persist(hosts, groups, _tunnelRules);
+    });
+    return added;
+  }
+
   Future<void> removeHost(String id) => _write(
     () => _persist(
       _hosts.where((h) => h.id != id).toList(),

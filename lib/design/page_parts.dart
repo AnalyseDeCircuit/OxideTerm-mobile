@@ -374,7 +374,9 @@ class InlineField extends StatelessWidget {
     this.obscure = false,
     this.enabled = true,
     this.keyboardType,
+    this.textInputAction,
     this.onChanged,
+    this.onSubmitted,
     this.align = TextAlign.end,
     this.maxLines = 1,
     this.fontSize,
@@ -387,7 +389,9 @@ class InlineField extends StatelessWidget {
   final AppPalette palette;
   final bool mono, obscure, enabled;
   final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final TextAlign align;
   final int maxLines;
   final double? fontSize;
@@ -401,7 +405,9 @@ class InlineField extends StatelessWidget {
       obscureText: obscure,
       enabled: enabled,
       keyboardType: keyboardType,
+      textInputAction: textInputAction,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
       maxLines: obscure ? 1 : maxLines,
       autocorrect: false,
       enableSuggestions: false,

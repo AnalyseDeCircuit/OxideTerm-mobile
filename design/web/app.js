@@ -81,7 +81,8 @@ document.addEventListener('click', (ev) => {
       fileBrowserClick(btn, d, idx, slotEl) ||
       keyTabsClick(btn, d, idx, slotEl) ||
       hostAuthClick(btn, d, idx, slotEl) ||
-      jumpHostsClick(btn, d, idx, slotEl)) return;
+      jumpHostsClick(btn, d, idx, slotEl) ||
+      highlightsClick(btn, d, idx, slotEl)) return;
 
   if (btn.dataset.action === 'close-overlay') {
     if (d.pendingConnect) wipePendingConnectSecrets(d.pendingConnect);
@@ -97,6 +98,7 @@ document.addEventListener('click', (ev) => {
     connectionAction(btn, d, idx, slotEl) ||
     hostEditorAction(btn, d, idx, slotEl) ||
     jumpHostsAction(btn, d, idx, slotEl) ||
+    highlightsAction(btn, d, idx, slotEl) ||
     terminalAction(btn, d, idx, slotEl) ||
     keysAction(btn, d, idx, slotEl) ||
     tunnelsAction(btn, d, idx, slotEl);
@@ -118,6 +120,7 @@ document.addEventListener('input', (ev) => {
   if (keysInput(ev, d, idx, slotEl)) return;
   if (quickConnectionInput(ev, d, idx, slotEl)) return;
   if (jumpHostsInput(ev, d, idx, slotEl)) return;
+  if (highlightsInput(ev, d, idx, slotEl)) return;
   targetFieldsInput(ev, d, idx, slotEl);
 });
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oxideterm_mobile/bundled_licenses.dart';
 
@@ -7,6 +8,8 @@ void main() {
   test(
     'font assets include complete licenses and glyph attributions',
     () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final texts = {
         await for (final entry in bundledLicenses())
           entry.packages.single: entry.paragraphs
@@ -15,11 +18,12 @@ void main() {
       };
       expect(
         texts.keys,
-        unorderedEquals([
+        containsAll([
           'JetBrains Mono NF',
           'Maple Mono NF CN',
           'MesloLGM NF',
           'CaskaydiaCove NF',
+          'OxideTerm Mobile / Third-party notices',
           'Nerd Fonts',
           'Nerd Fonts / Codicons',
           'Nerd Fonts / Font Awesome',
@@ -67,6 +71,13 @@ void main() {
       expect(
         texts['Nerd Fonts / Font Logos'],
         contains('released into the public domain'),
+      );
+      expect(
+        texts['automerge 0.12.0'],
+        allOf(
+          contains('the Automerge contributors'),
+          contains('Permission is hereby granted'),
+        ),
       );
     },
   );

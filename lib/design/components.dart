@@ -136,12 +136,14 @@ class SmallIconButton extends StatelessWidget {
     this.onPressed,
     this.width = 32,
     this.iconSize = 16.5,
+    this.color,
   });
   final String icon;
   final String label;
   final VoidCallback? onPressed;
   final double width;
   final double iconSize;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => PressFeedback(
@@ -160,7 +162,7 @@ class SmallIconButton extends StatelessWidget {
         size: iconSize,
         color: onPressed == null
             ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .3)
-            : Theme.of(context).colorScheme.onSurface,
+            : color ?? Theme.of(context).colorScheme.onSurface,
       ),
     ),
   );

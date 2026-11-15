@@ -14,6 +14,8 @@ let nextSftpSeq = 3;
 let nextTunSeq = 4;
 let nextTunInstSeq = 2;
 let nextHopSeq = 10;
+let highlightSettings = { rulesEnabled: true, semanticEnabled: false, semanticScheme: 'balanced', rules: [] };
+let nextHighlightRuleSeq = 4;
 let stageMode = 'overview';
 let activeScenario = 'overview';
 let currentTheme = 'default';
@@ -162,7 +164,9 @@ function makeGroupFields() {
     editingGroupIdx: null,
     editingGroupValue: '',
     pendingConnect: null,
-    hopForm: makeDefaultHopForm()
+    hopForm: makeDefaultHopForm(),
+    highlightReturnRoute: 'settings',
+    highlightForm: null
   };
 }
 
@@ -321,7 +325,7 @@ function resetAll() {
     ...c,
     viaChain: Array.isArray(c.viaChain) ? c.viaChain.map((hp) => ({ ...hp })) : []
   }));
-  sessions = INITIAL_SESSIONS.map((s) => ({ ...s, history: [...s.history] }));
+  sessions = INITIAL_SESSIONS.map((s) => ({ ...s, history: [...s.history], highlightOverride: null }));
   sftpSessions = INITIAL_SFTP_SESSIONS.map((sf) => ({
     ...sf,
     transfer: sf.transfer ? { ...sf.transfer } : null
@@ -335,6 +339,8 @@ function resetAll() {
   nextTunSeq = 4;
   nextTunInstSeq = 2;
   nextHopSeq = 10;
+  highlightSettings = createDefaultHighlightSettings();
+  nextHighlightRuleSeq = 4;
   devices = createDefaultDevices();
   applyAppearanceSettings();
   renderStage();

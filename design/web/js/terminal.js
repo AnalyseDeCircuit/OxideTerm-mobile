@@ -80,21 +80,29 @@ function renderTerminalContent(d, sess, host) {
     `;
   }
 
+  const hlConfig = getEffectiveHighlightConfig(sess);
+  const dockerHeader = renderHighlightedLineHTML('SERVICE      STATE       PORTS', [], hlConfig);
+  const dockerApi = renderHighlightedLineHTML('oxide-api    Up 6 days   127.0.0.1:8080->8080/tcp', [{ start: 13, end: 22, cls: 't-green' }], hlConfig);
+  const dockerPg = renderHighlightedLineHTML('postgres     Up 6 days   10.0.4.99:5432', [{ start: 13, end: 22, cls: 't-green' }], hlConfig);
+  const dockerRedis = renderHighlightedLineHTML('redis        Up 6 days   127.0.0.1:6379', [{ start: 13, end: 22, cls: 't-green' }], hlConfig);
+  const logWarn = renderHighlightedLineHTML('20:03:41 WARN  slow query 142ms conn=pg_pool_03', [{ start: 0, end: 8, cls: 't-muted' }, { start: 9, end: 13, cls: 't-amber' }], hlConfig);
+  const logInfo = renderHighlightedLineHTML('20:04:02 INFO  healthcheck 200 OK (1.1ms)', [{ start: 0, end: 8, cls: 't-muted' }, { start: 9, end: 13, cls: 't-green' }], hlConfig);
+
   return `
     <div class="term-canvas" data-action="focus-term-input">
       <p class="term-line"><span class="t-green">${esc(host.user)}@${esc(host.name)}</span>:<span class="t-blue">${esc(sess.cwd || '/srv/oxide-api')}</span>$ docker compose ps</p>
-      <p class="term-line pre t-muted">SERVICE      STATE       PORTS</p>
-      <p class="term-line pre">oxide-api    <span class="t-green">Up 6 days</span>   127.0.0.1:8080-&gt;8080/tcp</p>
-      <p class="term-line pre">postgres     <span class="t-green">Up 6 days</span>   10.0.4.99:5432</p>
-      <p class="term-line pre">redis        <span class="t-green">Up 6 days</span>   127.0.0.1:6379</p>
+      <p class="term-line pre t-muted">${dockerHeader}</p>
+      <p class="term-line pre">${dockerApi}</p>
+      <p class="term-line pre">${dockerPg}</p>
+      <p class="term-line pre">${dockerRedis}</p>
 
       <p class="term-line term-cmd-gap"><span class="t-green">${esc(host.user)}@${esc(host.name)}</span>:<span class="t-blue">${esc(sess.cwd || '/srv/oxide-api')}</span>$ journalctl -u oxide-api -n 2 --no-pager</p>
-      <p class="term-line"><span class="t-muted">20:03:41</span> <span class="t-amber">WARN</span>  slow query 142ms conn=pg_pool_03</p>
-      <p class="term-line"><span class="t-muted">20:04:02</span> <span class="t-green">INFO</span>  healthcheck 200 OK (1.1ms)</p>
+      <p class="term-line">${logWarn}</p>
+      <p class="term-line">${logInfo}</p>
 
       ${sess.history.map((item) => `
         <p class="term-line term-cmd-gap"><span class="t-green">${esc(host.user)}@${esc(host.name)}</span>:<span class="t-blue">${esc(sess.cwd || '/srv/oxide-api')}</span>$ ${esc(item.cmd)}</p>
-        ${item.out ? `<p class="term-line">${esc(item.out)}</p>` : ''}
+        ${item.out ? `<p class="term-line">${renderHighlightedLineHTML(item.out, [], hlConfig)}</p>` : ''}
       `).join('')}
 
       <div class="term-prompt-wrap" data-action="focus-term-input">
@@ -288,9 +296,10 @@ journalctl -u oxide-api -n 20 --no-pager</pre>
         ` : ''}
         <div class="pop-actions-row">
           <button type="button" data-action="open-term-tunnels">${svg('tunnel')}端口隧道${(() => { const n = sess.connId ? getConnConsumers(sess.connId).tunnels.length : 0; return n ? ` (${n})` : ''; })()}</button>
-          <button type="button" data-action="trigger-paste">粘贴保护预览</button>
+          <button type="button" data-action="open-term-highlights">${svg('highlight')}高亮</button>
         </div>
         <div class="pop-actions-row">
+          <button type="button" data-action="trigger-paste">粘贴保护预览</button>
           <button type="button" data-close-session="${sess.sid}">关闭此终端</button>
         </div>
         ${sess.connId ? `

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -46,5 +48,36 @@ Stream<LicenseEntry> bundledLicenses() async* {
       texts.add(await rootBundle.loadString(asset));
     }
     yield LicenseEntryWithLineBreaks([entry.key], texts.join('\n\n'));
+  }
+  final cloud = jsonDecode(
+    await rootBundle.loadString('assets/licenses/cloud_sync.json'),
+  ) as Map<String, dynamic>;
+  final texts = (cloud['texts'] as List).cast<String>();
+  final components = cloud['components'] as Map<String, dynamic>;
+  for (final entry in components.entries) {
+    final info = entry.value as Map<String, dynamic>;
+    final terms = (info['texts'] as List).cast<int>().map((i) => texts[i]);
+    yield LicenseEntryWithLineBreaks([
+      entry.key,
+    ], "${info['licenses']}\n${info['source']}\n\n${terms.join('\n\n')}");
+  }
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    final components = await rootBundle.loadString(
+      'assets/licenses/android/components.txt',
+    );
+    final apache = await rootBundle.loadString(
+      'assets/fonts/Meslo/Apache-2.0.txt',
+    );
+    final protobuf = await rootBundle.loadString(
+      'assets/licenses/android/Protobuf.txt',
+    );
+    for (final line in components.split('\n')) {
+      if (line.isEmpty || line.startsWith('#')) continue;
+      final fields = line.split(' ');
+      final coordinate = fields.first;
+      final artifact = coordinate.substring(0, coordinate.lastIndexOf(':'));
+      final license = fields.length > 1 ? protobuf : apache;
+      yield LicenseEntryWithLineBreaks([artifact], '$coordinate\n\n$license');
+    }
   }
 }

@@ -20,6 +20,7 @@ import '../settings/app_settings.dart';
 import '../settings/settings_controls.dart';
 import 'theme_picker.dart';
 import 'about_page.dart';
+import 'cloud_pull_page.dart';
 import '../workspace/workspace.dart';
 import '../workspace/host_profile.dart';
 import 'groups_page.dart';
@@ -1316,6 +1317,12 @@ class _AppShellState extends State<AppShell>
             ),
             onTap: _openGroups,
           ),
+          _divider(),
+          SettingsRow(
+            title: strings.cloudPull,
+            trailing: DesignIcon('chevron', size: 14, color: palette.muted),
+            onTap: () => _openSettingsPage('cloud-pull'),
+          ),
         ],
       ),
     ),
@@ -1584,12 +1591,13 @@ class _AppShellState extends State<AppShell>
                             'font' => strings.terminalFont,
                             'theme' => strings.appearance,
                             'about' => strings.about,
+                            'cloud-pull' => strings.cloudPull,
                             _ => strings.language,
                           },
                           palette: palette,
                           backLabel: strings.settings,
                           onBack: () => Navigator.pop(pageContext),
-                          trailing: page == 'language' || page == 'about'
+                          trailing: page != 'theme' && page != 'font'
                               ? null
                               : ConstrainedBox(
                                   constraints: const BoxConstraints(
@@ -1615,13 +1623,20 @@ class _AppShellState extends State<AppShell>
                             'font' => _fontPicker(),
                             'theme' => _themePicker(),
                             'about' => AboutBody(settings: settings),
+                            'cloud-pull' => CloudPullBody(
+                              settings: settings,
+                              workspace: widget.workspace,
+                              onOpenHosts: () {
+                                Navigator.pop(pageContext);
+                                _switchTab(0);
+                              },
+                            ),
                             _ => _languagePicker(),
                           },
                         ),
                       ],
                     ),
-                    if (page != 'language' &&
-                        page != 'about' &&
+                    if ((page == 'theme' || page == 'font') &&
                         MediaQuery.viewInsetsOf(pageContext).bottom == 0) ...[
                       DockVignette(palette: palette),
                       PositionedDirectional(
