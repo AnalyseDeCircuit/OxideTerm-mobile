@@ -1,200 +1,504 @@
 {
+  "syncKeep": "Keep host",
+  "@syncKeep": {
+    "description": "Keep a host in a delete versus edit conflict"
+  },
+  "syncTwoWay": "Preview two-way sync",
+  "@syncTwoWay": {
+    "description": "Two-way host sync: syncTwoWay"
+  },
+  "syncToPhone": "Changes on this phone",
+  "@syncToPhone": {
+    "description": "Two-way host sync: syncToPhone"
+  },
+  "syncToCloud": "Changes to upload",
+  "@syncToCloud": {
+    "description": "Two-way host sync: syncToCloud"
+  },
+  "syncConflicts": "Choose a version",
+  "@syncConflicts": {
+    "description": "Two-way host sync: syncConflicts"
+  },
+  "syncPhone": "Phone",
+  "@syncPhone": {
+    "description": "Two-way host sync: syncPhone"
+  },
+  "syncCloud": "Cloud",
+  "@syncCloud": {
+    "description": "Two-way host sync: syncCloud"
+  },
+  "syncResume": "Resume pending upload",
+  "@syncResume": {
+    "description": "Two-way host sync: syncResume"
+  },
+  "syncComplete": "Sync complete",
+  "@syncComplete": {
+    "description": "Two-way host sync: syncComplete"
+  },
+  "syncRefresh": "Local hosts changed. Reopen the preview.",
+  "@syncRefresh": {
+    "description": "Two-way host sync: syncRefresh"
+  },
+  "syncWriteAccess": "Check that your cloud account or token can both read and write in this sync space.",
+  "@syncWriteAccess": {
+    "description": "Two-way host sync: syncWriteAccess"
+  },
+  "syncNoChanges": "No changes",
+  "@syncNoChanges": {
+    "description": "Two-way host sync: syncNoChanges"
+  },
+  "syncConfirm": "Confirm sync",
+  "@syncConfirm": {
+    "description": "Two-way host sync: syncConfirm"
+  },
   "transferQueue": "Transfer queue",
   "quickCommands": "Quick commands",
-  "@quickCommands": {"description":"Quick commands: Quick commands"},
+  "@quickCommands": {
+    "description": "Quick commands: Quick commands"
+  },
   "commandFavorites": "Favorites",
-  "@commandFavorites": {"description":"Quick commands: Favorites"},
+  "@commandFavorites": {
+    "description": "Quick commands: Favorites"
+  },
   "commandFavorite": "Add to favorites",
-  "@commandFavorite": {"description":"Quick commands: Add to favorites"},
+  "@commandFavorite": {
+    "description": "Quick commands: Add to favorites"
+  },
   "commandUnfavorite": "Remove from favorites",
-  "@commandUnfavorite": {"description":"Quick commands: Remove from favorites"},
+  "@commandUnfavorite": {
+    "description": "Quick commands: Remove from favorites"
+  },
   "commandAllHosts": "All hosts",
-  "@commandAllHosts": {"description":"Quick commands: All hosts"},
+  "@commandAllHosts": {
+    "description": "Quick commands: All hosts"
+  },
   "commandHostUnavailable": "Host unavailable",
-  "@commandHostUnavailable": {"description":"Quick commands: Host unavailable"},
+  "@commandHostUnavailable": {
+    "description": "Quick commands: Host unavailable"
+  },
   "commandListEmpty": "No commands match",
-  "@commandListEmpty": {"description":"Quick commands: No commands match"},
+  "@commandListEmpty": {
+    "description": "Quick commands: No commands match"
+  },
   "commandAdd": "New command",
-  "@commandAdd": {"description":"Quick commands: New command"},
+  "@commandAdd": {
+    "description": "Quick commands: New command"
+  },
   "commandText": "Command",
-  "@commandText": {"description":"Quick commands: Command"},
+  "@commandText": {
+    "description": "Quick commands: Command"
+  },
   "commandSingleLine": "Enter one line without control characters",
-  "@commandSingleLine": {"description":"Quick commands: Enter one line without control characters"},
+  "@commandSingleLine": {
+    "description": "Quick commands: Enter one line without control characters"
+  },
   "findInTerminal": "Find in terminal",
-  "@findInTerminal": {"description":"Terminal find: Find in terminal"},
+  "@findInTerminal": {
+    "description": "Terminal find: Find in terminal"
+  },
   "terminalFindProgress": "Searching…",
-  "@terminalFindProgress": {"description":"Terminal find: Searching…"},
+  "@terminalFindProgress": {
+    "description": "Terminal find: Searching…"
+  },
   "terminalFindNone": "No matches",
-  "@terminalFindNone": {"description":"Terminal find: No matches"},
+  "@terminalFindNone": {
+    "description": "Terminal find: No matches"
+  },
   "terminalFindPartial": "Some output wasn’t searched",
-  "@terminalFindPartial": {"description":"Terminal find: Some output wasn’t searched"},
+  "@terminalFindPartial": {
+    "description": "Terminal find: Some output wasn’t searched"
+  },
   "terminalFindPrevious": "Previous match",
-  "@terminalFindPrevious": {"description":"Terminal find: Previous match"},
+  "@terminalFindPrevious": {
+    "description": "Terminal find: Previous match"
+  },
   "terminalFindNext": "Next match",
-  "@terminalFindNext": {"description":"Terminal find: Next match"},
+  "@terminalFindNext": {
+    "description": "Terminal find: Next match"
+  },
   "terminalHighlights": "Terminal highlights",
-  "@terminalHighlights": {"description":"Terminal highlight UI: Terminal highlights"},
+  "@terminalHighlights": {
+    "description": "Terminal highlight UI: Terminal highlights"
+  },
   "highlightCustom": "Custom rules",
-  "@highlightCustom": {"description":"Terminal highlight UI: Custom rules"},
+  "@highlightCustom": {
+    "description": "Terminal highlight UI: Custom rules"
+  },
   "highlightSemantic": "Semantic coloring",
-  "@highlightSemantic": {"description":"Terminal highlight UI: Semantic coloring"},
+  "@highlightSemantic": {
+    "description": "Terminal highlight UI: Semantic coloring"
+  },
   "highlightRulesOff": "Rules off",
-  "@highlightRulesOff": {"description":"Terminal highlight summary: Rules off"},
+  "@highlightRulesOff": {
+    "description": "Terminal highlight summary: Rules off"
+  },
   "highlightSemanticOff": "Semantic off",
-  "@highlightSemanticOff": {"description":"Terminal highlight summary: Semantic off"},
+  "@highlightSemanticOff": {
+    "description": "Terminal highlight summary: Semantic off"
+  },
   "highlightSemanticMode": "Semantic: {mode}",
-  "@highlightSemanticMode": {"description":"Terminal highlight summary: Semantic: {mode}","placeholders":{"mode":{"type":"String"}}},
+  "@highlightSemanticMode": {
+    "description": "Terminal highlight summary: Semantic: {mode}",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "highlightRulesCount": "{count, plural, =1{1 rule} other{{count} rules}}",
-  "@highlightRulesCount": {"description":"Terminal highlight UI: {count, plural, =1{1 rule} other{{count} rules}}","placeholders":{"count":{"type":"int"}}},
+  "@highlightRulesCount": {
+    "description": "Terminal highlight UI: {count, plural, =1{1 rule} other{{count} rules}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "highlightScheme": "Coloring scheme",
-  "@highlightScheme": {"description":"Terminal highlight UI: Coloring scheme"},
+  "@highlightScheme": {
+    "description": "Terminal highlight UI: Coloring scheme"
+  },
   "highlightBalanced": "Balanced",
-  "@highlightBalanced": {"description":"Terminal highlight UI: Balanced"},
+  "@highlightBalanced": {
+    "description": "Terminal highlight UI: Balanced"
+  },
   "highlightConservative": "Restrained",
-  "@highlightConservative": {"description":"Terminal highlight UI: Restrained"},
+  "@highlightConservative": {
+    "description": "Terminal highlight UI: Restrained"
+  },
   "highlightPriority": "Rule priority",
-  "@highlightPriority": {"description":"Terminal highlight UI: Rule priority"},
+  "@highlightPriority": {
+    "description": "Terminal highlight UI: Rule priority"
+  },
   "highlightTopFirst": "Top rule wins",
-  "@highlightTopFirst": {"description":"Terminal highlight UI: Top rule wins"},
+  "@highlightTopFirst": {
+    "description": "Terminal highlight UI: Top rule wins"
+  },
   "highlightNoRules": "No custom rules yet",
-  "@highlightNoRules": {"description":"Terminal highlight UI: No custom rules yet"},
+  "@highlightNoRules": {
+    "description": "Terminal highlight UI: No custom rules yet"
+  },
   "highlightNew": "New rule",
-  "@highlightNew": {"description":"Terminal highlight UI: New rule"},
+  "@highlightNew": {
+    "description": "Terminal highlight UI: New rule"
+  },
   "highlightEdit": "Edit rule",
-  "@highlightEdit": {"description":"Terminal highlight UI: Edit rule"},
+  "@highlightEdit": {
+    "description": "Terminal highlight UI: Edit rule"
+  },
   "highlightRegex": "Regex",
-  "@highlightRegex": {"description":"Terminal highlight UI: Regex"},
+  "@highlightRegex": {
+    "description": "Terminal highlight UI: Regex"
+  },
   "highlightKeyword": "Keyword",
-  "@highlightKeyword": {"description":"Terminal highlight UI: Keyword"},
+  "@highlightKeyword": {
+    "description": "Terminal highlight UI: Keyword"
+  },
   "highlightTry": "Sample match",
-  "@highlightTry": {"description":"Terminal highlight UI: Sample match"},
+  "@highlightTry": {
+    "description": "Terminal highlight UI: Sample match"
+  },
   "highlightPreview": "Live preview",
-  "@highlightPreview": {"description":"Terminal highlight UI: Live preview"},
+  "@highlightPreview": {
+    "description": "Terminal highlight UI: Live preview"
+  },
   "highlightEnterPattern": "Enter a pattern to try it",
-  "@highlightEnterPattern": {"description":"Terminal highlight UI: Enter a pattern to try it"},
+  "@highlightEnterPattern": {
+    "description": "Terminal highlight UI: Enter a pattern to try it"
+  },
   "highlightNoMatches": "Valid, no matches",
-  "@highlightNoMatches": {"description":"Terminal highlight UI: Valid, no matches"},
+  "@highlightNoMatches": {
+    "description": "Terminal highlight UI: Valid, no matches"
+  },
   "highlightMatches": "{count, plural, =1{1 match} other{{count} matches}}",
-  "@highlightMatches": {"description":"Terminal highlight UI: {count, plural, =1{1 match} other{{count} matches}}","placeholders":{"count":{"type":"int"}}},
+  "@highlightMatches": {
+    "description": "Terminal highlight UI: {count, plural, =1{1 match} other{{count} matches}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "highlightTooLong": "Maximum {count} characters",
-  "@highlightTooLong": {"description":"Terminal highlight UI: Maximum {count} characters","placeholders":{"count":{"type":"int"}}},
+  "@highlightTooLong": {
+    "description": "Terminal highlight UI: Maximum {count} characters",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "highlightInvalid": "Invalid or unsupported regex",
-  "@highlightInvalid": {"description":"Terminal highlight UI: Invalid or unsupported regex"},
+  "@highlightInvalid": {
+    "description": "Terminal highlight UI: Invalid or unsupported regex"
+  },
   "highlightEmptyMatch": "Must not match empty text",
-  "@highlightEmptyMatch": {"description":"Terminal highlight UI: Must not match empty text"},
+  "@highlightEmptyMatch": {
+    "description": "Terminal highlight UI: Must not match empty text"
+  },
   "highlightOptional": "Optional",
-  "@highlightOptional": {"description":"Terminal highlight UI: Optional"},
+  "@highlightOptional": {
+    "description": "Terminal highlight UI: Optional"
+  },
   "highlightPattern": "Pattern",
-  "@highlightPattern": {"description":"Terminal highlight UI: Pattern"},
+  "@highlightPattern": {
+    "description": "Terminal highlight UI: Pattern"
+  },
   "highlightMatchType": "Match type",
-  "@highlightMatchType": {"description":"Terminal highlight UI: Match type"},
+  "@highlightMatchType": {
+    "description": "Terminal highlight UI: Match type"
+  },
   "highlightCase": "Case sensitive",
-  "@highlightCase": {"description":"Terminal highlight UI: Case sensitive"},
+  "@highlightCase": {
+    "description": "Terminal highlight UI: Case sensitive"
+  },
   "highlightScope": "Scope",
-  "@highlightScope": {"description":"Terminal highlight UI: Scope"},
+  "@highlightScope": {
+    "description": "Terminal highlight UI: Scope"
+  },
   "highlightMatched": "Match only",
-  "@highlightMatched": {"description":"Terminal highlight UI: Match only"},
+  "@highlightMatched": {
+    "description": "Terminal highlight UI: Match only"
+  },
   "highlightLine": "Whole line",
-  "@highlightLine": {"description":"Terminal highlight UI: Whole line"},
+  "@highlightLine": {
+    "description": "Terminal highlight UI: Whole line"
+  },
   "highlightStyle": "Style",
-  "@highlightStyle": {"description":"Terminal highlight UI: Style"},
+  "@highlightStyle": {
+    "description": "Terminal highlight UI: Style"
+  },
   "highlightBackground": "Background",
-  "@highlightBackground": {"description":"Terminal highlight UI: Background"},
+  "@highlightBackground": {
+    "description": "Terminal highlight UI: Background"
+  },
   "highlightUnderline": "Underline",
-  "@highlightUnderline": {"description":"Terminal highlight UI: Underline"},
+  "@highlightUnderline": {
+    "description": "Terminal highlight UI: Underline"
+  },
   "highlightOutline": "Outline",
-  "@highlightOutline": {"description":"Terminal highlight UI: Outline"},
+  "@highlightOutline": {
+    "description": "Terminal highlight UI: Outline"
+  },
   "highlightPreserve": "Keep original background",
-  "@highlightPreserve": {"description":"Terminal highlight UI: Keep original background"},
+  "@highlightPreserve": {
+    "description": "Terminal highlight UI: Keep original background"
+  },
   "highlightTextColor": "Text color",
-  "@highlightTextColor": {"description":"Terminal highlight UI: Text color"},
+  "@highlightTextColor": {
+    "description": "Terminal highlight UI: Text color"
+  },
   "highlightLineColor": "Line color",
-  "@highlightLineColor": {"description":"Terminal highlight UI: Line color"},
+  "@highlightLineColor": {
+    "description": "Terminal highlight UI: Line color"
+  },
   "highlightGlobal": "Using global defaults",
-  "@highlightGlobal": {"description":"Terminal highlight UI: Using global defaults"},
+  "@highlightGlobal": {
+    "description": "Terminal highlight UI: Using global defaults"
+  },
   "highlightSession": "This session only",
-  "@highlightSession": {"description":"Terminal highlight UI: This session only"},
+  "@highlightSession": {
+    "description": "Terminal highlight UI: This session only"
+  },
   "highlightReset": "Reset to defaults",
-  "@highlightReset": {"description":"Terminal highlight UI: Reset to defaults"},
+  "@highlightReset": {
+    "description": "Terminal highlight UI: Reset to defaults"
+  },
   "highlightManage": "Manage global rules",
-  "@highlightManage": {"description":"Terminal highlight UI: Manage global rules"},
-  "@transferQueue": {"description": "List of current and interrupted file transfers."},
+  "@highlightManage": {
+    "description": "Terminal highlight UI: Manage global rules"
+  },
+  "@transferQueue": {
+    "description": "List of current and interrupted file transfers."
+  },
   "terminalBackground": "Terminal background",
   "chooseBackgroundImage": "Choose image",
   "replaceBackgroundImage": "Replace image",
   "backgroundImageStrength": "Image strength",
   "restoreTerminalSolid": "Restore solid color",
   "terminalBackgroundInvalid": "Couldn’t use this image. Try choosing a different one.",
-  "@terminalBackground": {"description": "Label for the terminal-only background setting."},
-  "@chooseBackgroundImage": {"description": "Choose an image file for the terminal background."},
-  "@replaceBackgroundImage": {"description": "Replace the terminal background image."},
-  "@backgroundImageStrength": {"description": "Label for the terminal background image slider."},
-  "@restoreTerminalSolid": {"description": "Remove the image and restore the solid theme background."},
-  "@terminalBackgroundInvalid": {"description": "Message when the image is unsupported, corrupted, or too large."},
-  "@cloudPull": {"description": "Cloud pull: pull."},
-  "@cloudServerUrl": {"description": "Cloud pull: server url."},
-  "@cloudNamespace": {"description": "Cloud pull: namespace."},
-  "@cloudToken": {"description": "Cloud pull: token."},
-  "@cloudProvider": {"description": "Label for the cloud storage provider."},
-  "@cloudApiUrl": {"description": "Label for the optional Git API endpoint."},
-  "@cloudBasic": {"description": "HTTP authentication with a username and password."},
-  "@cloudRepository": {"description": "Git repository in owner/name format."},
-  "@cloudGistId": {"description": "GitHub Gist identifier or link."},
-  "@cloudBranch": {"description": "Git branch used for synchronization."},
-  "@cloudBucket": {"description": "S3 or OSS storage bucket name."},
-  "@cloudRegion": {"description": "S3 or OSS region."},
-  "@cloudAccessKey": {"description": "S3 or OSS access key identifier."},
-  "@cloudSecretKey": {"description": "S3 or OSS secret access key."},
-  "@cloudSessionToken": {"description": "Optional S3 or OSS temporary session token."},
-  "@cloudOptional": {"description": "Hint for optional cloud credentials."},
-  "@cloudSameAppNote": {"description": "Explains how to reach the same cloud app folder as desktop."},
-  "@cloudPassword": {"description": "Cloud pull: password."},
-  "@cloudPreview": {"description": "Cloud pull: preview."},
-  "@cloudInputError": {"description": "Cloud pull: input error."},
-  "@cloudNetworkError": {"description": "Cloud pull: network error."},
-  "@cloudAuthError": {"description": "Cloud pull: auth error."},
-  "@cloudProtocolError": {"description": "Cloud pull: protocol error."},
-  "@cloudUnlockError": {"description": "Cloud pull: unlock error."},
-  "@cloudMemoryError": {"description": "Cloud pull: memory error."},
-  "@cloudInvalidSnapshot": {"description": "Cloud pull: invalid snapshot."},
-  "@cloudNoHosts": {"description": "Cloud pull: no hosts."},
-  "@cloudLocalCredentials": {"description": "Cloud pull: local credentials."},
-  "@cloudSaveError": {"description": "Cloud pull: save error."},
-  "@cloudAdded": {"description": "Cloud pull: added."},
-  "@cloudApply": {"description": "Cloud pull: apply."},
-  "@cloudChangeSource": {"description": "Cloud pull: change source."},
-  "@cloudAlreadyOnDevice": {"description": "Cloud pull: already on device."},
-  "@cloudConflict": {"description": "Cloud pull: conflict."},
-  "@cloudUnsupported": {"description": "Cloud pull: unsupported."},
-  "@cloudBindKey": {"description": "Cloud pull: bind key."},
-  "@cloudSourceTitle": {"description": "Cloud pull: sync source section header."},
-  "@cloudReadOnlyNote": {"description": "Cloud pull: explains token and sync password are read-only and never stored."},
-  "@cloudNamespaceHint": {"description": "Cloud pull: namespace placeholder hint."},
-  "@cloudSecretHint": {"description": "Cloud pull: required secret field placeholder."},
-  "@cloudLoadingPreview": {"description": "Cloud pull: loading preview state label."},
-  "@cloudSelectAll": {"description": "Cloud pull: select all available hosts."},
-  "@cloudDeselectAll": {"description": "Cloud pull: deselect all selected hosts."},
+  "@terminalBackground": {
+    "description": "Label for the terminal-only background setting."
+  },
+  "@chooseBackgroundImage": {
+    "description": "Choose an image file for the terminal background."
+  },
+  "@replaceBackgroundImage": {
+    "description": "Replace the terminal background image."
+  },
+  "@backgroundImageStrength": {
+    "description": "Label for the terminal background image slider."
+  },
+  "@restoreTerminalSolid": {
+    "description": "Remove the image and restore the solid theme background."
+  },
+  "@terminalBackgroundInvalid": {
+    "description": "Message when the image is unsupported, corrupted, or too large."
+  },
+  "@cloudPull": {
+    "description": "Cloud pull: pull."
+  },
+  "@cloudServerUrl": {
+    "description": "Cloud pull: server url."
+  },
+  "@cloudNamespace": {
+    "description": "Cloud pull: namespace."
+  },
+  "@cloudToken": {
+    "description": "Cloud pull: token."
+  },
+  "@cloudProvider": {
+    "description": "Label for the cloud storage provider."
+  },
+  "@cloudApiUrl": {
+    "description": "Label for the optional Git API endpoint."
+  },
+  "@cloudBasic": {
+    "description": "HTTP authentication with a username and password."
+  },
+  "@cloudRepository": {
+    "description": "Git repository in owner/name format."
+  },
+  "@cloudGistId": {
+    "description": "GitHub Gist identifier or link."
+  },
+  "@cloudBranch": {
+    "description": "Git branch used for synchronization."
+  },
+  "@cloudBucket": {
+    "description": "S3 or OSS storage bucket name."
+  },
+  "@cloudRegion": {
+    "description": "S3 or OSS region."
+  },
+  "@cloudAccessKey": {
+    "description": "S3 or OSS access key identifier."
+  },
+  "@cloudSecretKey": {
+    "description": "S3 or OSS secret access key."
+  },
+  "@cloudSessionToken": {
+    "description": "Optional S3 or OSS temporary session token."
+  },
+  "@cloudOptional": {
+    "description": "Hint for optional cloud credentials."
+  },
+  "@cloudSameAppNote": {
+    "description": "Explains how to reach the same cloud app folder as desktop."
+  },
+  "@cloudPassword": {
+    "description": "Cloud pull: password."
+  },
+  "@cloudPreview": {
+    "description": "Cloud pull: preview."
+  },
+  "@cloudInputError": {
+    "description": "Cloud pull: input error."
+  },
+  "@cloudNetworkError": {
+    "description": "Cloud pull: network error."
+  },
+  "@cloudAuthError": {
+    "description": "Cloud pull: auth error."
+  },
+  "@cloudProtocolError": {
+    "description": "Cloud pull: protocol error."
+  },
+  "@cloudUnlockError": {
+    "description": "Cloud pull: unlock error."
+  },
+  "@cloudMemoryError": {
+    "description": "Cloud pull: memory error."
+  },
+  "@cloudInvalidSnapshot": {
+    "description": "Cloud pull: invalid snapshot."
+  },
+  "@cloudNoHosts": {
+    "description": "Cloud pull: no hosts."
+  },
+  "@cloudLocalCredentials": {
+    "description": "Cloud pull: local credentials."
+  },
+  "@cloudSaveError": {
+    "description": "Cloud pull: save error."
+  },
+  "@cloudAdded": {
+    "description": "Cloud pull: added."
+  },
+  "@cloudApply": {
+    "description": "Cloud pull: apply."
+  },
+  "@cloudChangeSource": {
+    "description": "Cloud pull: change source."
+  },
+  "@cloudAlreadyOnDevice": {
+    "description": "Cloud pull: already on device."
+  },
+  "@cloudConflict": {
+    "description": "Cloud pull: conflict."
+  },
+  "@cloudUnsupported": {
+    "description": "Cloud pull: unsupported."
+  },
+  "@cloudBindKey": {
+    "description": "Cloud pull: bind key."
+  },
+  "@cloudSourceTitle": {
+    "description": "Cloud pull: sync source section header."
+  },
+  "@cloudReadOnlyNote": {
+    "description": "Cloud pull: explains token and sync password are read-only and never stored."
+  },
+  "@cloudNamespaceHint": {
+    "description": "Cloud pull: namespace placeholder hint."
+  },
+  "@cloudSecretHint": {
+    "description": "Cloud pull: required secret field placeholder."
+  },
+  "@cloudLoadingPreview": {
+    "description": "Cloud pull: loading preview state label."
+  },
+  "@cloudSelectAll": {
+    "description": "Cloud pull: select all available hosts."
+  },
+  "@cloudDeselectAll": {
+    "description": "Cloud pull: deselect all selected hosts."
+  },
   "@cloudPreviewSummary": {
     "description": "Cloud pull: host count summary.",
     "placeholders": {
-      "available": {"type": "int", "format": "decimalPattern"},
-      "total": {"type": "int", "format": "decimalPattern"}
+      "available": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "@cloudApplyCount": {
     "description": "Cloud pull: add N selected hosts button label.",
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "@cloudAddedCount": {
     "description": "Cloud pull: confirmation message after adding hosts.",
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
-  "@cloudViewHosts": {"description": "Cloud pull: navigate to Hosts tab after import."},
-  "cloudPull": "Pull from cloud",
+  "@cloudViewHosts": {
+    "description": "Cloud pull: navigate to Hosts tab after import."
+  },
+  "cloudPull": "Cloud sync",
   "cloudServerUrl": "Server URL",
   "cloudNamespace": "Namespace",
   "cloudToken": "Access token",
@@ -218,7 +522,7 @@
   "cloudUnsupported": "Not supported on mobile",
   "cloudBindKey": "Choose a local key before connecting",
   "cloudSourceTitle": "Sync source",
-  "cloudReadOnlyNote": "Read-only pull. Credentials and the sync password are never saved.",
+  "cloudReadOnlyNote": "Credentials and the sync password are never saved.",
   "cloudProvider": "Storage",
   "cloudApiUrl": "API URL",
   "cloudBasic": "Username and password",
@@ -242,173 +546,390 @@
   "cloudAddedCount": "{count, plural, =1{Added 1 host to this device.} other{Added {count} hosts to this device.}}",
   "cloudViewHosts": "Open hosts",
   "appRightsReserved": "All rights reserved.",
-  "@appRightsReserved": {"description": "Copyright notice for the app's own code, separate from third-party licenses."},
+  "@appRightsReserved": {
+    "description": "Copyright notice for the app's own code, separate from third-party licenses."
+  },
   "thirdPartyNotices": "Third-party notices",
-  "@thirdPartyNotices": {"description": "Title for application notices and attribution for third-party components"},
+  "@thirdPartyNotices": {
+    "description": "Title for application notices and attribution for third-party components"
+  },
   "searchLicenses": "Search components",
-  "@searchLicenses": {"description": "Hint for filtering the open-source license list by component name"},
+  "@searchLicenses": {
+    "description": "Hint for filtering the open-source license list by component name"
+  },
   "noMatchingLicenses": "No matching licenses",
-  "@noMatchingLicenses": {"description": "Empty state for the filtered open-source license list"},
+  "@noMatchingLicenses": {
+    "description": "Empty state for the filtered open-source license list"
+  },
   "clearLicenseSearch": "Clear license search",
-  "@clearLicenseSearch": {"description": "Accessibility label for clearing the license search field"},
+  "@clearLicenseSearch": {
+    "description": "Accessibility label for clearing the license search field"
+  },
   "thisDevice": "This device",
-  "@thisDevice": {"description": "Start of a connection path: the device running the app."},
+  "@thisDevice": {
+    "description": "Start of a connection path: the device running the app."
+  },
   "connectionPath": "Connection path",
-  "@connectionPath": {"description":"SSH connection path: Connection path"},
+  "@connectionPath": {
+    "description": "SSH connection path: Connection path"
+  },
   "directConnection": "Direct",
-  "@directConnection": {"description":"SSH connection path: Direct"},
+  "@directConnection": {
+    "description": "SSH connection path: Direct"
+  },
   "useDirectConnection": "Connect directly",
-  "@useDirectConnection": {"description":"SSH connection path: Connect directly"},
+  "@useDirectConnection": {
+    "description": "SSH connection path: Connect directly"
+  },
   "jumpPathCount": "{count, plural, one{Via 1 hop} other{Via {count} hops}}",
-  "@jumpPathCount": {"description":"SSH connection path: Via {count} hops","placeholders":{"count":{"type":"int"}}},
+  "@jumpPathCount": {
+    "description": "SSH connection path: Via {count} hops",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "jumpPathOne": "Via {name}",
-  "@jumpPathOne": {"description":"SSH connection path: Via {name}","placeholders":{"name":{"type":"String"}}},
+  "@jumpPathOne": {
+    "description": "SSH connection path: Via {name}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "jumpPathSummary": "Via {count} hops · {first} → {last}",
-  "@jumpPathSummary": {"description":"SSH connection path: Via {count} hops · {first} → {last}","placeholders":{"count":{"type":"int"},"first":{"type":"String"},"last":{"type":"String"}}},
+  "@jumpPathSummary": {
+    "description": "SSH connection path: Via {count} hops · {first} → {last}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "jumpHopNumber": "Hop {number}",
-  "@jumpHopNumber": {"description":"SSH connection path: Hop {number}","placeholders":{"number":{"type":"int"}}},
+  "@jumpHopNumber": {
+    "description": "SSH connection path: Hop {number}",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "editJumpHop": "Edit hop {number}",
-  "@editJumpHop": {"description":"SSH connection path: Edit hop {number}","placeholders":{"number":{"type":"int"}}},
+  "@editJumpHop": {
+    "description": "SSH connection path: Edit hop {number}",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "manageJumpHop": "Manage hop {number}",
-  "@manageJumpHop": {"description":"SSH connection path: Manage hop {number}","placeholders":{"number":{"type":"int"}}},
+  "@manageJumpHop": {
+    "description": "SSH connection path: Manage hop {number}",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "addSavedHop": "Add from saved hosts",
-  "@addSavedHop": {"description":"SSH connection path: Add from saved hosts"},
+  "@addSavedHop": {
+    "description": "SSH connection path: Add from saved hosts"
+  },
   "addCustomHop": "Add custom hop",
-  "@addCustomHop": {"description":"SSH connection path: Add custom hop"},
+  "@addCustomHop": {
+    "description": "SSH connection path: Add custom hop"
+  },
   "joinJumpPath": "Add to path",
-  "@joinJumpPath": {"description":"SSH connection path: Add to path"},
+  "@joinJumpPath": {
+    "description": "SSH connection path: Add to path"
+  },
   "updateJumpHop": "Update hop",
-  "@updateJumpHop": {"description":"SSH connection path: Update hop"},
+  "@updateJumpHop": {
+    "description": "SSH connection path: Update hop"
+  },
   "noSavedHosts": "No saved hosts",
-  "@noSavedHosts": {"description":"SSH connection path: No saved hosts"},
+  "@noSavedHosts": {
+    "description": "SSH connection path: No saved hosts"
+  },
   "testJumpPath": "Test connection path",
-  "@testJumpPath": {"description":"SSH connection path: Test connection path"},
+  "@testJumpPath": {
+    "description": "SSH connection path: Test connection path"
+  },
   "jumpOrigin": "Start",
-  "@jumpOrigin": {"description":"SSH connection path: Start"},
+  "@jumpOrigin": {
+    "description": "SSH connection path: Start"
+  },
   "jumpEnd": "End",
-  "@jumpEnd": {"description":"SSH connection path: End"},
+  "@jumpEnd": {
+    "description": "SSH connection path: End"
+  },
   "jumpTargetPlaceholder": "Target host not set",
-  "@jumpTargetPlaceholder": {"description":"SSH connection path: Target host not set"},
+  "@jumpTargetPlaceholder": {
+    "description": "SSH connection path: Target host not set"
+  },
   "jumpTestPassed": "Connection test passed",
-  "@jumpTestPassed": {"description":"SSH connection path: Connection test passed"},
+  "@jumpTestPassed": {
+    "description": "SSH connection path: Connection test passed"
+  },
   "jumpHopFailed": "Hop {number} failed",
-  "@jumpHopFailed": {"description":"SSH connection path: Hop {number} failed","placeholders":{"number":{"type":"int"}}},
+  "@jumpHopFailed": {
+    "description": "SSH connection path: Hop {number} failed",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "jumpTargetFailed": "Target connection failed",
-  "@jumpTargetFailed": {"description":"SSH connection path: Target connection failed"},
+  "@jumpTargetFailed": {
+    "description": "SSH connection path: Target connection failed"
+  },
   "editJumpTarget": "Edit target",
-  "@editJumpTarget": {"description":"SSH connection path: Edit target"},
+  "@editJumpTarget": {
+    "description": "SSH connection path: Edit target"
+  },
   "jumpPassed": "Passed",
-  "@jumpPassed": {"description":"SSH connection path: Passed"},
+  "@jumpPassed": {
+    "description": "SSH connection path: Passed"
+  },
   "jumpFailed": "Failed",
-  "@jumpFailed": {"description":"SSH connection path: Failed"},
+  "@jumpFailed": {
+    "description": "SSH connection path: Failed"
+  },
   "jumpNotRun": "Not reached",
-  "@jumpNotRun": {"description":"SSH connection path: Not reached"},
+  "@jumpNotRun": {
+    "description": "SSH connection path: Not reached"
+  },
   "legacyJumpHop": "Legacy reference",
-  "@legacyJumpHop": {"description":"SSH connection path: Legacy reference"},
+  "@legacyJumpHop": {
+    "description": "SSH connection path: Legacy reference"
+  },
   "customJumpHop": "Custom",
-  "@customJumpHop": {"description":"SSH connection path: Custom"},
+  "@customJumpHop": {
+    "description": "SSH connection path: Custom"
+  },
   "savedJumpHop": "Saved snapshot",
-  "@savedJumpHop": {"description":"SSH connection path: Saved snapshot"},
+  "@savedJumpHop": {
+    "description": "SSH connection path: Saved snapshot"
+  },
   "jumpForwardingDenied": "The previous jump host did not allow SSH forwarding.",
-  "@jumpForwardingDenied": {"description":"SSH connection path: The previous jump host did not allow SSH forwarding."},
+  "@jumpForwardingDenied": {
+    "description": "SSH connection path: The previous jump host did not allow SSH forwarding."
+  },
   "jumpPathFailureDetail": "{location}: {detail}",
-  "@jumpPathFailureDetail": {"description":"SSH connection path: {location}: {detail}","placeholders":{"location":{"type":"String"},"detail":{"type":"String"}}},
+  "@jumpPathFailureDetail": {
+    "description": "SSH connection path: {location}: {detail}",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "done": "Done",
-  "@done": {"description":"SSH connection path: Done"},
+  "@done": {
+    "description": "SSH connection path: Done"
+  },
   "destination": "Target",
-  "@destination": {"description":"SSH connection path: Target"},
+  "@destination": {
+    "description": "SSH connection path: Target"
+  },
   "chooseFiles": "Choose files",
   "terminalTransferCancelled": "Transfer cancelled",
-  "@chooseFiles": {"description": "Open the system picker for one or more files"},
-  "@terminalTransferCancelled": {"description": "Terminal file transfer stopped by the user"},
+  "@chooseFiles": {
+    "description": "Open the system picker for one or more files"
+  },
+  "@terminalTransferCancelled": {
+    "description": "Terminal file transfer stopped by the user"
+  },
   "selectTerminalText": "Select terminal text",
-  "@selectTerminalText": {"description": "Select terminal text"},
+  "@selectTerminalText": {
+    "description": "Select terminal text"
+  },
   "terminalCopyFailed": "Couldn’t copy to the clipboard.",
-  "@terminalCopyFailed": {"description": "Couldn’t copy to the clipboard."},
+  "@terminalCopyFailed": {
+    "description": "Couldn’t copy to the clipboard."
+  },
   "selectionLeft": "Extend selection left",
-  "@selectionLeft": {"description": "Extend selection left"},
+  "@selectionLeft": {
+    "description": "Extend selection left"
+  },
   "selectionRight": "Extend selection right",
-  "@selectionRight": {"description": "Extend selection right"},
+  "@selectionRight": {
+    "description": "Extend selection right"
+  },
   "portTunnels": "Port tunnels",
-  "@portTunnels": {"description": "Port forwarding: port tunnels."},
+  "@portTunnels": {
+    "description": "Port forwarding: port tunnels."
+  },
   "activeTunnels": "Active tunnels",
-  "@activeTunnels": {"description": "Port forwarding: active tunnels."},
+  "@activeTunnels": {
+    "description": "Port forwarding: active tunnels."
+  },
   "newTunnel": "New tunnel",
-  "@newTunnel": {"description": "Port forwarding: new tunnel."},
+  "@newTunnel": {
+    "description": "Port forwarding: new tunnel."
+  },
   "editTunnel": "Edit tunnel",
-  "@editTunnel": {"description": "Port forwarding: edit tunnel."},
+  "@editTunnel": {
+    "description": "Port forwarding: edit tunnel."
+  },
   "noTunnels": "No forwarding rules",
-  "@noTunnels": {"description": "Port forwarding: no tunnels."},
+  "@noTunnels": {
+    "description": "Port forwarding: no tunnels."
+  },
   "tunnelLocal": "Local",
-  "@tunnelLocal": {"description": "Port forwarding: tunnel local."},
+  "@tunnelLocal": {
+    "description": "Port forwarding: tunnel local."
+  },
   "tunnelRemote": "Remote",
-  "@tunnelRemote": {"description": "Port forwarding: tunnel remote."},
+  "@tunnelRemote": {
+    "description": "Port forwarding: tunnel remote."
+  },
   "tunnelDynamic": "Dynamic",
-  "@tunnelDynamic": {"description": "Port forwarding: tunnel dynamic."},
+  "@tunnelDynamic": {
+    "description": "Port forwarding: tunnel dynamic."
+  },
   "tunnelType": "Type",
-  "@tunnelType": {"description": "Port forwarding: tunnel type."},
+  "@tunnelType": {
+    "description": "Port forwarding: tunnel type."
+  },
   "phoneListener": "Phone listener",
-  "@phoneListener": {"description": "Port forwarding: phone listener."},
+  "@phoneListener": {
+    "description": "Port forwarding: phone listener."
+  },
   "serverListener": "Server listener",
-  "@serverListener": {"description": "Port forwarding: server listener."},
+  "@serverListener": {
+    "description": "Port forwarding: server listener."
+  },
   "localTarget": "Destination reached from server",
-  "@localTarget": {"description": "Port forwarding: local target."},
+  "@localTarget": {
+    "description": "Port forwarding: local target."
+  },
   "remoteTarget": "Destination reached from phone",
-  "@remoteTarget": {"description": "Port forwarding: remote target."},
+  "@remoteTarget": {
+    "description": "Port forwarding: remote target."
+  },
   "bindAddress": "Listen address",
-  "@bindAddress": {"description": "Port forwarding: bind address."},
+  "@bindAddress": {
+    "description": "Port forwarding: bind address."
+  },
   "bindPort": "Listen port",
-  "@bindPort": {"description": "Port forwarding: bind port."},
+  "@bindPort": {
+    "description": "Port forwarding: bind port."
+  },
   "targetAddress": "Destination address",
-  "@targetAddress": {"description": "Port forwarding: target address."},
+  "@targetAddress": {
+    "description": "Port forwarding: target address."
+  },
   "targetPort": "Destination port",
-  "@targetPort": {"description": "Port forwarding: target port."},
+  "@targetPort": {
+    "description": "Port forwarding: target port."
+  },
   "allowExternalTunnel": "Allow non-loopback",
-  "@allowExternalTunnel": {"description": "Port forwarding: allow external tunnel."},
+  "@allowExternalTunnel": {
+    "description": "Port forwarding: allow external tunnel."
+  },
   "externalTunnelNotice": "Other devices may reach this listener. For remote forwarding, the server controls which addresses are allowed.",
-  "@externalTunnelNotice": {"description": "Port forwarding: external tunnel notice."},
+  "@externalTunnelNotice": {
+    "description": "Port forwarding: external tunnel notice."
+  },
   "socksNotice": "SOCKS5 for local apps only. No password; TCP connections only.",
-  "@socksNotice": {"description": "Port forwarding: socks notice."},
+  "@socksNotice": {
+    "description": "Port forwarding: socks notice."
+  },
   "saveAndStart": "Save and start",
-  "@saveAndStart": {"description": "Port forwarding: save and start."},
+  "@saveAndStart": {
+    "description": "Port forwarding: save and start."
+  },
   "stopAndSave": "Stop and save",
-  "@stopAndSave": {"description": "Port forwarding: stop and save."},
+  "@stopAndSave": {
+    "description": "Port forwarding: stop and save."
+  },
   "saveAndRestart": "Save and restart",
-  "@saveAndRestart": {"description": "Port forwarding: save and restart."},
+  "@saveAndRestart": {
+    "description": "Port forwarding: save and restart."
+  },
   "startTunnel": "Start",
-  "@startTunnel": {"description": "Port forwarding: start tunnel."},
+  "@startTunnel": {
+    "description": "Port forwarding: start tunnel."
+  },
   "stopTunnel": "Stop",
-  "@stopTunnel": {"description": "Port forwarding: stop tunnel."},
+  "@stopTunnel": {
+    "description": "Port forwarding: stop tunnel."
+  },
   "tunnelStarting": "Starting…",
-  "@tunnelStarting": {"description": "Port forwarding: tunnel starting."},
+  "@tunnelStarting": {
+    "description": "Port forwarding: tunnel starting."
+  },
   "tunnelStopping": "Stopping…",
-  "@tunnelStopping": {"description": "Port forwarding: tunnel stopping."},
+  "@tunnelStopping": {
+    "description": "Port forwarding: tunnel stopping."
+  },
   "tunnelInterrupted": "Interrupted",
-  "@tunnelInterrupted": {"description": "Port forwarding: tunnel interrupted."},
+  "@tunnelInterrupted": {
+    "description": "Port forwarding: tunnel interrupted."
+  },
   "tunnelManualRestart": "Reconnect SSH, then start the tunnel manually.",
-  "@tunnelManualRestart": {"description": "Port forwarding: tunnel manual restart."},
+  "@tunnelManualRestart": {
+    "description": "Port forwarding: tunnel manual restart."
+  },
   "tunnelBindFailed": "Couldn’t open the listener. Check the address and port.",
-  "@tunnelBindFailed": {"description": "Port forwarding: tunnel bind failed."},
+  "@tunnelBindFailed": {
+    "description": "Port forwarding: tunnel bind failed."
+  },
   "tunnelPortOccupied": "This port is already in use.",
-  "@tunnelPortOccupied": {"description": "Port forwarding: tunnel port occupied."},
+  "@tunnelPortOccupied": {
+    "description": "Port forwarding: tunnel port occupied."
+  },
   "tunnelTargetUnreachable": "The destination could not be reached.",
-  "@tunnelTargetUnreachable": {"description": "Port forwarding: tunnel target unreachable."},
+  "@tunnelTargetUnreachable": {
+    "description": "Port forwarding: tunnel target unreachable."
+  },
   "tunnelDenied": "The server refused forwarding. Check its settings and whether the port is free.",
-  "@tunnelDenied": {"description": "Port forwarding: tunnel denied."},
+  "@tunnelDenied": {
+    "description": "Port forwarding: tunnel denied."
+  },
   "tunnelStopUnconfirmed": "The server hasn’t confirmed the listener is closed. Disconnect SSH to stop it.",
-  "@tunnelStopUnconfirmed": {"description": "Port forwarding: tunnel stop unconfirmed."},
+  "@tunnelStopUnconfirmed": {
+    "description": "Port forwarding: tunnel stop unconfirmed."
+  },
   "tunnelOtherConnection": "Stop this rule on the other connection before editing or deleting it.",
-  "@tunnelOtherConnection": {"description": "Port forwarding: tunnel other connection."},
+  "@tunnelOtherConnection": {
+    "description": "Port forwarding: tunnel other connection."
+  },
   "deleteTunnelNotice": "Delete this rule? Its listener on this connection will stop.",
-  "@deleteTunnelNotice": {"description": "Port forwarding: delete tunnel notice."},
+  "@deleteTunnelNotice": {
+    "description": "Port forwarding: delete tunnel notice."
+  },
   "selectTunnelConnection": "Choose an SSH connection",
-  "@selectTunnelConnection": {"description": "Port forwarding: select tunnel connection."},
+  "@selectTunnelConnection": {
+    "description": "Port forwarding: select tunnel connection."
+  },
   "tunnelRunningEdit": "Saving stops the current listener before applying changes.",
-  "@tunnelRunningEdit": {"description": "Port forwarding: tunnel running edit."},
+  "@tunnelRunningEdit": {
+    "description": "Port forwarding: tunnel running edit."
+  },
   "phone": "Phone",
-  "@phone": {"description": "Port forwarding: phone."},
+  "@phone": {
+    "description": "Port forwarding: phone."
+  },
   "sshServer": "SSH server",
-  "@sshServer": {"description": "Port forwarding: ssh server."},
+  "@sshServer": {
+    "description": "Port forwarding: ssh server."
+  },
   "about": "About",
   "licenses": "Licenses",
   "openSourceLicenses": "Open-source licenses",
@@ -416,70 +937,168 @@
   "versionUnavailable": "Could not read the app version.",
   "retry": "Try again",
   "appVersion": "Version {version} ({build})",
-  "@about": {"description": "About the application"},
-  "@licenses": {"description": "Short title for license pages"},
-  "@openSourceLicenses": {"description": "Open the complete bundled and dependency license list"},
-  "@licensesLoadFailed": {"description": "License assets could not be read"},
-  "@versionUnavailable": {"description": "Platform application version information could not be read"},
-  "@retry": {"description": "Retry a failed operation"},
-  "@appVersion": {"description": "Installed application version and build number", "placeholders": {"version": {"type": "String"}, "build": {"type": "String"}}},
+  "@about": {
+    "description": "About the application"
+  },
+  "@licenses": {
+    "description": "Short title for license pages"
+  },
+  "@openSourceLicenses": {
+    "description": "Open the complete bundled and dependency license list"
+  },
+  "@licensesLoadFailed": {
+    "description": "License assets could not be read"
+  },
+  "@versionUnavailable": {
+    "description": "Platform application version information could not be read"
+  },
+  "@retry": {
+    "description": "Retry a failed operation"
+  },
+  "@appVersion": {
+    "description": "Installed application version and build number",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "cursorStyle": "Cursor style",
   "cursorBlock": "Block",
   "cursorUnderline": "Underline",
   "cursorBar": "Bar",
   "cursorBlink": "Blinking cursor",
-  "@cursorStyle": {"description": "Terminal cursor shape preference"},
-  "@cursorBlock": {"description": "Block-shaped terminal cursor"},
-  "@cursorUnderline": {"description": "Underline-shaped terminal cursor"},
-  "@cursorBar": {"description": "Vertical bar terminal cursor"},
-  "@cursorBlink": {"description": "Whether the terminal cursor blinks"},
-  "@connectionRefused": {"description": "The destination refused the TCP connection"},
-  "@hostUnreachable": {"description": "The operating system has no working route to the destination"},
-  "@networkPermissionDenied": {"description": "The operating system denied network access"},
-  "@connectionTimedOut": {"description": "The connection attempt timed out"},
-  "@sshHandshakeFailed": {"description": "The SSH transport handshake failed before authentication"},
+  "@cursorStyle": {
+    "description": "Terminal cursor shape preference"
+  },
+  "@cursorBlock": {
+    "description": "Block-shaped terminal cursor"
+  },
+  "@cursorUnderline": {
+    "description": "Underline-shaped terminal cursor"
+  },
+  "@cursorBar": {
+    "description": "Vertical bar terminal cursor"
+  },
+  "@cursorBlink": {
+    "description": "Whether the terminal cursor blinks"
+  },
+  "@connectionRefused": {
+    "description": "The destination refused the TCP connection"
+  },
+  "@hostUnreachable": {
+    "description": "The operating system has no working route to the destination"
+  },
+  "@networkPermissionDenied": {
+    "description": "The operating system denied network access"
+  },
+  "@connectionTimedOut": {
+    "description": "The connection attempt timed out"
+  },
+  "@sshHandshakeFailed": {
+    "description": "The SSH transport handshake failed before authentication"
+  },
   "connectionRefused": "Connection refused. Check the port and SSH service.",
   "hostUnreachable": "Host unreachable. Check Wi-Fi, VPN and network permissions.",
   "networkPermissionDenied": "Network access blocked by the system. Check the app's network permissions.",
   "connectionTimedOut": "Connection timed out. Check the network, VPN and port.",
   "sshHandshakeFailed": "SSH handshake failed. Check that the port runs a compatible SSH service.",
   "connectionSystemError": "{reason} (System error {code})",
-  "@connectionSystemError": {"description": "Safe connection failure with a numeric operating-system error code, never the raw exception", "placeholders": {"reason": {"type": "String"}, "code": {"type": "int"}}},
-  "@passwordEntry": {"description": "Choice of when to provide the login password"},
-  "@passwordInForm": {"description": "Enter the password in the host editor"},
-  "@savedPasswordHint": {"description": "Leave the field empty to retain the saved password"},
-  "@passwordRequired": {"description": "Provide a password now or choose to be prompted when connecting"},
+  "@connectionSystemError": {
+    "description": "Safe connection failure with a numeric operating-system error code, never the raw exception",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "@passwordEntry": {
+    "description": "Choice of when to provide the login password"
+  },
+  "@passwordInForm": {
+    "description": "Enter the password in the host editor"
+  },
+  "@savedPasswordHint": {
+    "description": "Leave the field empty to retain the saved password"
+  },
+  "@passwordRequired": {
+    "description": "Provide a password now or choose to be prompted when connecting"
+  },
   "passwordEntry": "Password entry",
   "passwordInForm": "In form",
   "savedPasswordHint": "Saved password · leave blank to keep",
   "passwordRequired": "Enter a password or choose Ask when connecting.",
   "copyPublicKey": "Copy public key",
-  "@copyPublicKey": {"description": "Copy an SSH public key for installation on a server"},
+  "@copyPublicKey": {
+    "description": "Copy an SSH public key for installation on a server"
+  },
   "secureStorageFailed": "System secure storage is unavailable. Please try again.",
-  "@secureStorageFailed": {"description": "System secure credential storage access failed"},
-  "@filePermissionDenied": {"description": "File access permission error"},
-  "@fileMissing": {"description": "Missing file or directory error"},
-  "@fileUnsupported": {"description": "Operation unsupported by the server or file type"},
-  "@fileChanged": {"description": "Transfer source changed during transfer"},
-  "@fileConflict": {"description": "Transfer destination changed after selection"},
-  "@fileOperationFailed": {"description": "Generic file operation failure"},
-  "@directoryLoading": {"description": "Directory loading state"},
-  "@refresh": {"description": "Refresh the current directory"},
-  "@previewBinary": {"description": "Non-text file preview message"},
-  "@previewTruncated": {"description": "Text preview size limit notice"},
-  "@transferComplete": {"description": "Completed transfer state"},
-  "@transferQueued": {"description": "Queued transfer state"},
-  "@deleteLocalNote": {"description": "Confirmation for deleting a local copy without affecting the remote file"},
-  "@localStorageFailed": {"description": "Local storage access failure"},
-  "@resumeTransfer": {"description": "Resume an interrupted transfer"},
-  "@resumeUnsafe": {"description": "File validation failed before resuming"},
+  "@secureStorageFailed": {
+    "description": "System secure credential storage access failed"
+  },
+  "@filePermissionDenied": {
+    "description": "File access permission error"
+  },
+  "@fileMissing": {
+    "description": "Missing file or directory error"
+  },
+  "@fileUnsupported": {
+    "description": "Operation unsupported by the server or file type"
+  },
+  "@fileChanged": {
+    "description": "Transfer source changed during transfer"
+  },
+  "@fileConflict": {
+    "description": "Transfer destination changed after selection"
+  },
+  "@fileOperationFailed": {
+    "description": "Generic file operation failure"
+  },
+  "@directoryLoading": {
+    "description": "Directory loading state"
+  },
+  "@refresh": {
+    "description": "Refresh the current directory"
+  },
+  "@previewBinary": {
+    "description": "Non-text file preview message"
+  },
+  "@previewTruncated": {
+    "description": "Text preview size limit notice"
+  },
+  "@transferComplete": {
+    "description": "Completed transfer state"
+  },
+  "@transferQueued": {
+    "description": "Queued transfer state"
+  },
+  "@deleteLocalNote": {
+    "description": "Confirmation for deleting a local copy without affecting the remote file"
+  },
+  "@localStorageFailed": {
+    "description": "Local storage access failure"
+  },
+  "@resumeTransfer": {
+    "description": "Resume an interrupted transfer"
+  },
+  "@resumeUnsafe": {
+    "description": "File validation failed before resuming"
+  },
   "filePermissionDenied": "Permission denied",
   "fileMissing": "File or directory not found",
   "fileUnsupported": "This operation is not supported here",
   "fileChanged": "The file changed. Start the transfer again.",
   "fileConflict": "The destination changed. Review it before uploading.",
   "reconfirmUpload": "Confirm again",
-  "@reconfirmUpload": {"description":"Ask for a new confirmation before retrying an upload conflict"},
+  "@reconfirmUpload": {
+    "description": "Ask for a new confirmation before retrying an upload conflict"
+  },
   "fileOperationFailed": "File operation failed. Please retry.",
   "directoryLoading": "Loading directory…",
   "refresh": "Refresh",
@@ -493,28 +1112,50 @@
   "resumeUnsafe": "Cannot safely resume. Start again.",
   "@@locale": "en",
   "previewAdded": "New file",
-  "@previewAdded": {"description": "Added-file line in the read-only theme specimen"},
+  "@previewAdded": {
+    "description": "Added-file line in the read-only theme specimen"
+  },
   "previewModified": "Modified",
-  "@previewModified": {"description": "Changed-file line in the read-only theme specimen"},
+  "@previewModified": {
+    "description": "Changed-file line in the read-only theme specimen"
+  },
   "previewDeleted": "Deleted",
-  "@previewDeleted": {"description": "Deleted-file line in the read-only theme specimen"},
+  "@previewDeleted": {
+    "description": "Deleted-file line in the read-only theme specimen"
+  },
   "previewPrimaryHost": "Example server",
-  "@previewPrimaryHost": {"description": "Fictional host label shown only in theme previews"},
+  "@previewPrimaryHost": {
+    "description": "Fictional host label shown only in theme previews"
+  },
   "previewBackupHost": "Backup server",
-  "@previewBackupHost": {"description": "Fictional backup host label shown only in theme previews"},
+  "@previewBackupHost": {
+    "description": "Fictional backup host label shown only in theme previews"
+  },
   "appTitle": "OxideTerm",
   "connecting": "Connecting…",
-  "@connecting": {"description": "Connecting…"},
+  "@connecting": {
+    "description": "Connecting…"
+  },
   "shellExited": "Shell exited",
-  "@shellExited": {"description": "Shell exited"},
+  "@shellExited": {
+    "description": "Shell exited"
+  },
   "connectionFailed": "Connection failed. Check the address and network.",
-  "@connectionFailed": {"description": "Connection failed. Check the address and network."},
+  "@connectionFailed": {
+    "description": "Connection failed. Check the address and network."
+  },
   "authenticationFailed": "Authentication failed. Check your credentials.",
-  "@authenticationFailed": {"description": "Authentication failed. Check your credentials."},
+  "@authenticationFailed": {
+    "description": "Authentication failed. Check your credentials."
+  },
   "connectionCancelled": "Connection cancelled",
-  "@connectionCancelled": {"description": "Connection cancelled"},
+  "@connectionCancelled": {
+    "description": "Connection cancelled"
+  },
   "shellFailed": "Could not start the terminal.",
-  "@shellFailed": {"description": "Could not start the terminal."},
+  "@shellFailed": {
+    "description": "Could not start the terminal."
+  },
   "@appTitle": {
     "description": "Application name."
   },
@@ -871,10 +1512,21 @@
   },
   "details": "Details",
   "keyReferenceCount": "{count} linked",
-  "@keyReferenceCount": {"description": "Number of hosts using a private key", "placeholders": {"count": {"type": "int"}}},
-  "@details": {"description": "Open item details"},
+  "@keyReferenceCount": {
+    "description": "Number of hosts using a private key",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@details": {
+    "description": "Open item details"
+  },
   "localStaging": "Local files",
-  "@localStaging": {"description": "Locally staged files"},
+  "@localStaging": {
+    "description": "Locally staged files"
+  },
   "create": "Create",
   "@create": {
     "description": "Create"
@@ -1556,5 +2208,29 @@
         "type": "String"
       }
     }
+  },
+  "biometricLock": "Biometric lock",
+  "@biometricLock": {
+    "description": "Biometric lock settings toggle"
+  },
+  "biometricLocked": "OxideTerm is locked",
+  "@biometricLocked": {
+    "description": "Lock overlay title"
+  },
+  "biometricUnlock": "Unlock",
+  "@biometricUnlock": {
+    "description": "Biometric unlock button"
+  },
+  "biometricPromptReason": "Verify your identity to unlock OxideTerm",
+  "@biometricPromptReason": {
+    "description": "Biometric authentication prompt reason"
+  },
+  "biometricUnavailable": "Biometrics or device passcode is unavailable on this device",
+  "@biometricUnavailable": {
+    "description": "Shown when device lacks biometrics and passcode"
+  },
+  "biometricFailed": "Authentication failed",
+  "@biometricFailed": {
+    "description": "Shown when biometric check fails or cancels"
   }
 }

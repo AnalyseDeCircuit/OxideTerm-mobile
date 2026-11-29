@@ -1,9 +1,14 @@
+mod bridge;
 mod reader;
+mod session;
+mod state;
+
+pub use oxideterm_sync_core::{FieldValue, SyncField, SyncResource, SyncValues};
+pub use reader::Reader;
+pub use state::ReplicaStore;
 
 use std::{ffi::c_char, io::Write, slice};
 use zeroize::{Zeroize, Zeroizing};
-
-use reader::Reader;
 
 fn input(p: *const u8, len: usize) -> &'static [u8] {
     // All input spans belong to the calling isolate for the duration of the call.

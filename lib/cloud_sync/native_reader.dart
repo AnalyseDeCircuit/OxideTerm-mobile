@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+part 'replica.dart';
+
 @Native<Pointer<Void> Function(Pointer<Uint8>, Size)>(symbol: 'oxide_sync_open')
 external Pointer<Void> _open(Pointer<Uint8> password, int length);
 

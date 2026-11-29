@@ -15,7 +15,12 @@ class Workspace extends ChangeNotifier {
     this._groups,
     this._tunnelRules,
     this._quickCommands,
+    this._syncReceipts,
   );
+  Map<String, String> _syncReceipts;
+  int _revision = 0;
+  int get revision => _revision;
+  String syncReceipt(String space) => _syncReceipts[space] ?? '';
   final SharedPreferencesAsync _storage;
   List<HostProfile> _hosts;
   List<HostGroup> _groups;
@@ -30,7 +35,7 @@ class Workspace extends ChangeNotifier {
   static Future<Workspace> load() async {
     final storage = SharedPreferencesAsync();
     final saved = await storage.getString('workspace');
-    if (saved == null) return Workspace._(storage, [], [], [], []);
+    if (saved == null) return Workspace._(storage, [], [], [], [], {});
     final data = jsonDecode(saved) as Map<String, dynamic>;
     return Workspace._(
       storage,
@@ -46,6 +51,7 @@ class Workspace extends ChangeNotifier {
       (data['quickCommands'] as List? ?? const [])
           .map((entry) => QuickCommand.fromJson(entry as Map<String, dynamic>))
           .toList(),
+      (data['syncReceipts'] as Map? ?? {}).cast<String, String>(),
     );
   }
 
@@ -54,6 +60,7 @@ class Workspace extends ChangeNotifier {
     List<HostGroup> groups,
     List<TunnelRule> rules, {
     List<QuickCommand>? quickCommands,
+    Map<String, String>? receipts,
   }) async {
     final commands = quickCommands ?? _quickCommands;
     await _storage.setString(
@@ -62,15 +69,83 @@ class Workspace extends ChangeNotifier {
         'hosts': hosts.map((h) => h.toJson()).toList(),
         'groups': groups.map((g) => {'id': g.id, 'name': g.name}).toList(),
         'tunnelRules': rules.map((r) => r.toJson()).toList(),
+        'syncReceipts': receipts ?? _syncReceipts,
         'quickCommands': commands.map((command) => command.toJson()).toList(),
       }),
     );
+    _syncReceipts = receipts ?? _syncReceipts;
+    _revision++;
     _hosts = hosts;
     _groups = groups;
     _tunnelRules = rules;
     _quickCommands = commands;
     notifyListeners();
   }
+
+  Future<void> applyCloudChanges({
+    required int revision,
+    required String space,
+    required String transaction,
+    required List<({HostProfile host, String? group})> updates,
+    required Set<String> deleted,
+    List<TunnelRule> forwardUpdates = const [],
+    Set<String> deletedForwards = const {},
+    List<QuickCommand> commandUpdates = const [],
+    Set<String> deletedCommands = const {},
+  }) => _write(() async {
+    if (revision != _revision) {
+      throw StateError('Workspace changed since preview');
+    }
+    final groups = [..._groups];
+    final hosts = {for (final h in _hosts) h.id: h}
+      ..removeWhere((id, _) => deleted.contains(id));
+    for (final item in updates) {
+      final name = item.group;
+      HostGroup? group;
+      if (name != null && name.isNotEmpty) {
+        group = groups.where((g) => g.name == name).firstOrNull;
+        if (group == null) {
+          group = HostGroup(const Uuid().v4(), name);
+          groups.add(group);
+        }
+      }
+      hosts[item.host.id] = item.host.withGroup(group?.id);
+    }
+    final rules = {
+      for (final r in _tunnelRules)
+        if (!deleted.contains(r.hostId) && !deletedForwards.contains(r.id))
+          r.id: r,
+    };
+    for (final rule in forwardUpdates) {
+      if (hosts.containsKey(rule.hostId) && rule.valid) {
+        rules[rule.id] = rule;
+      }
+    }
+    final commands = {
+      for (final c in _quickCommands)
+        if (!deletedCommands.contains(c.id))
+          c.id: c.hostId != null && !hosts.containsKey(c.hostId)
+              ? QuickCommand(
+                  id: c.id,
+                  name: c.name,
+                  body: c.body,
+                  favorite: c.favorite,
+                )
+              : c,
+    };
+    for (final cmd in commandUpdates) {
+      if (cmd.name.trim().isNotEmpty && QuickCommand.canInsert(cmd.body)) {
+        commands[cmd.id] = cmd;
+      }
+    }
+    await _persist(
+      hosts.values.toList(),
+      groups,
+      rules.values.toList(),
+      quickCommands: commands.values.toList(),
+      receipts: {..._syncReceipts, space: transaction},
+    );
+  });
 
   Future<void> saveHost(HostProfile host) => _write(
     () => _persist(

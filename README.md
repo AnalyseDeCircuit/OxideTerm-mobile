@@ -39,7 +39,7 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 - Organize saved servers in groups, search and filter the host list, or open a temporary connection without saving it
 - SSH sign-in with passwords (saved, asked on every connect, or an explicit empty password), managed private keys, and multi-round `keyboard-interactive` prompts (2FA / OTP)
 - Configure a jump-host path before connecting, with separate sign-in for each hop and a test that pinpoints connection failures
-- In **Settings → Pull from cloud**, preview and add selected SSH hosts and jump paths from a desktop v3 sync space. Choose HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive, or Google Drive. Use the desktop namespace and sync password, plus read credentials for the chosen storage. The app does not overwrite existing hosts, import SSH credentials, or write to the cloud.
+- Under **Settings → Cloud sync**, import SSH hosts without writing to the cloud, or preview two-way changes to hosts, group membership and jump paths. Choose a version for each conflict before confirming. Interrupted uploads can resume in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive. Local passwords, tokens and private keys are not published.
 
   Dropbox, OneDrive, and Google Drive use an access token entered manually. For an app folder, use a token issued for the same cloud app and account as on desktop.
 - Open several connections at once — including independent connections to the same server — and switch between them from the session popover
@@ -103,7 +103,7 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 
 ## Build from source
 
-You need Flutter (`>=3.50.0`, Dart `^3.14.0`) and Rust with the targets you build for, plus Xcode for iOS or the Android SDK and NDK for Android. Flutter builds the Rust cloud reader automatically.
+You need Flutter (`>=3.50.0`, Dart `^3.14.0`) and Rust with the targets you build for, plus Xcode for iOS or the Android SDK and NDK for Android. Flutter builds the Rust sync core automatically.
 
 ```bash
 # Install dependencies and generate localizations

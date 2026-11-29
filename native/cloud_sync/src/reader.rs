@@ -1,12 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use argon2::{Algorithm, Argon2, Params, Version};
-use automerge::{Automerge, ROOT, ReadDoc, Value as RegisterValue};
 use chacha20poly1305::{
     ChaCha20Poly1305, KeyInit, Nonce,
     aead::{AeadInPlace, Tag},
 };
-use serde::{Deserialize, Serialize};
+use oxideterm_sync_core::{PublicationId, ReplicaSnapshot, SnapshotPayload, SyncReplica};
+use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -20,45 +20,6 @@ const MAX_BYTES: usize = 10 * 1024 * 1024;
 const PREFIX: usize = 65;
 const TAG: usize = 16;
 
-#[derive(Deserialize)]
-struct Publication {
-    schema: u32,
-    writer: Uuid,
-    sequence: u64,
-    snapshot: Replica,
-}
-
-#[derive(Deserialize)]
-struct Replica {
-    schema: u32,
-    document: Vec<u8>,
-    values: BTreeMap<String, FieldBytes>,
-}
-
-#[derive(Deserialize)]
-struct FieldBytes(#[serde(with = "serde_byte_list")] Zeroizing<Vec<u8>>);
-
-mod serde_byte_list {
-    use serde::{Deserialize, Deserializer};
-    use zeroize::Zeroizing;
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Zeroizing<Vec<u8>>, D::Error> {
-        Vec::<u8>::deserialize(d).map(Zeroizing::new)
-    }
-}
-
-#[derive(Deserialize, Ord, PartialOrd, Eq, PartialEq)]
-struct Identity {
-    kind: String,
-    id: String,
-}
-
-#[derive(Deserialize)]
-struct Field {
-    resource: Identity,
-    group: String,
-}
-
 #[derive(Serialize)]
 pub struct Record {
     kind: String,
@@ -70,17 +31,21 @@ pub struct Record {
 pub struct Reader {
     password: Zeroizing<Vec<u8>>,
     last_key: Option<(u32, [u8; 32], Zeroizing<[u8; 32]>)>,
-    document: Option<Automerge>,
-    values: BTreeMap<String, FieldBytes>,
+    writer: Uuid,
+    replica: SyncReplica,
 }
 
 impl Reader {
     pub fn new(password: Zeroizing<Vec<u8>>) -> Self {
+        Self::for_device(password, Uuid::nil())
+    }
+
+    pub fn for_device(password: Zeroizing<Vec<u8>>, writer: Uuid) -> Self {
         Self {
             password,
             last_key: None,
-            document: None,
-            values: BTreeMap::new(),
+            writer,
+            replica: SyncReplica::new(writer),
         }
     }
 
@@ -121,6 +86,15 @@ impl Reader {
     }
 
     pub fn add(&mut self, path: &str, bytes: &[u8]) -> Result<(), i32> {
+        let snapshot = self.decode_snapshot(path, bytes)?;
+        self.replica.merge(snapshot).map_err(|_| INVALID)
+    }
+
+    pub(crate) fn decode_snapshot(
+        &mut self,
+        path: &str,
+        bytes: &[u8],
+    ) -> Result<ReplicaSnapshot, i32> {
         if !(PREFIX + TAG + 1..=MAX_BYTES).contains(&bytes.len()) || &bytes[..5] != b"OXIDE" {
             return Err(INVALID);
         }
@@ -133,11 +107,8 @@ impl Reader {
         if number(13) != 0 || number(17) as usize != end - PREFIX {
             return Err(INVALID);
         }
-        if path
-            .rsplit_once('-')
-            .map(|(_, digest)| digest.strip_suffix(".oxide"))
-            != Some(Some(&format!("{:x}", Sha256::digest(bytes))))
-        {
+        let id = PublicationId::parse(path).map_err(|_| INVALID)?;
+        if id.digest != format!("{:x}", Sha256::digest(bytes)) {
             return Err(INVALID);
         }
         let key = self.key(kdf, bytes[21..53].try_into().map_err(|_| INVALID)?)?;
@@ -153,110 +124,125 @@ impl Reader {
         if plain[0] != 2 {
             return Err(INVALID);
         }
-        let Publication {
+        let SnapshotPayload {
             schema,
             writer,
             sequence,
             snapshot,
-        } = rmp_serde::from_slice(&plain[1..]).map_err(|_| INVALID)?;
-        if schema != 3 || snapshot.schema != 3 {
+            ..
+        } = SnapshotPayload::<ReplicaSnapshot>::decode(&plain[1..]).map_err(|_| INVALID)?;
+        if schema != 3 || snapshot.schema() != 3 {
             return Err(VERSION);
         }
-        let expected = format!("sync-v3/{writer}/{sequence}-");
-        if writer.is_nil() || sequence == 0 || !path.starts_with(&expected) {
+        if id.writer != writer || id.sequence != sequence {
             return Err(INVALID);
         }
-        let mut document = Automerge::load(&snapshot.document).map_err(|_| INVALID)?;
-        for (hash, field) in &snapshot.values {
-            if *hash != format!("{:x}", Sha256::digest(&*field.0)) {
-                return Err(INVALID);
-            }
+        Ok(snapshot)
+    }
+
+    pub fn replica_mut(&mut self) -> &mut SyncReplica {
+        &mut self.replica
+    }
+
+    pub(crate) fn restore(
+        password: Zeroizing<Vec<u8>>,
+        writer: Uuid,
+        snapshot: ReplicaSnapshot,
+    ) -> Result<Self, i32> {
+        let replica = SyncReplica::load(snapshot, writer).map_err(|_| INVALID)?;
+        Ok(Self {
+            password,
+            last_key: None,
+            writer,
+            replica,
+        })
+    }
+
+    /// Reserve the sequence and persist the returned ciphertext before uploading it.
+    pub fn publication(
+        &mut self,
+        sequence: u64,
+        created_at_ms: i64,
+    ) -> Result<(String, Vec<u8>), i32> {
+        if self.writer.is_nil() || sequence == 0 || self.password.len() < 6 {
+            return Err(INVALID);
         }
-        // Validate each publication in isolation before allowing it into the merge.
-        scan(&document, &snapshot.values, None)?;
-        if let Some(current) = &mut self.document {
-            current.merge(&mut document).map_err(|_| INVALID)?;
-        } else {
-            self.document = Some(document);
+        let payload = SnapshotPayload {
+            schema: 3,
+            writer: self.writer,
+            sequence,
+            created_at_ms,
+            snapshot: self.replica.snapshot(),
         }
-        self.values.extend(snapshot.values);
-        Ok(())
+        .encode()
+        .map_err(|_| INVALID)?;
+        let length = payload.len().checked_add(1).ok_or(INVALID)?;
+        if length > MAX_BYTES - PREFIX - TAG {
+            return Err(INVALID);
+        }
+        let mut salt = [0; 32];
+        let mut nonce = [0; 12];
+        getrandom::getrandom(&mut salt).map_err(|_| INVALID)?;
+        getrandom::getrandom(&mut nonce).map_err(|_| INVALID)?;
+        let kdf = 1u32;
+        let mut bytes = Vec::with_capacity(PREFIX + length + TAG);
+        bytes.extend_from_slice(b"OXIDE");
+        for n in [2u32, kdf, 0, length as u32] {
+            bytes.extend_from_slice(&n.to_le_bytes());
+        }
+        bytes.extend_from_slice(&salt);
+        bytes.extend_from_slice(&nonce);
+        let mut body = Zeroizing::new(Vec::with_capacity(length));
+        body.push(2);
+        body.extend_from_slice(&payload);
+        let tag = ChaCha20Poly1305::new(self.key(kdf, salt)?.into())
+            .encrypt_in_place_detached(Nonce::from_slice(&nonce), &bytes, &mut body)
+            .map_err(|_| INVALID)?;
+        bytes.extend_from_slice(&body);
+        bytes.extend_from_slice(&tag);
+        let id = PublicationId {
+            writer: self.writer,
+            sequence,
+            digest: format!("{:x}", Sha256::digest(&bytes)),
+        };
+        Ok((id.path(), bytes))
     }
 
     pub fn records(&self, kinds: &[String]) -> Result<Vec<Record>, i32> {
-        let Some(document) = &self.document else {
-            return Ok(vec![]);
-        };
-        scan(document, &self.values, Some(kinds))
-    }
-}
-
-fn scan(
-    doc: &Automerge,
-    values: &BTreeMap<String, FieldBytes>,
-    kinds: Option<&[String]>,
-) -> Result<Vec<Record>, i32> {
-    let mut rows: BTreeMap<Identity, BTreeMap<String, BTreeSet<Option<&str>>>> = BTreeMap::new();
-    for key in doc.keys(ROOT) {
-        let Field { resource, group } = serde_json::from_str(&key).map_err(|_| INVALID)?;
-        if resource.id.is_empty() || resource.kind.is_empty() || group.is_empty() {
-            return Err(INVALID);
+        let mut rows = BTreeMap::new();
+        for field in self.replica.fields().map_err(|_| INVALID)? {
+            if !kinds.contains(&field.resource.kind) {
+                continue;
+            }
+            let values = self.replica.field_values(&field).map_err(|_| INVALID)?;
+            rows.entry(field.resource)
+                .or_insert_with(BTreeMap::new)
+                .insert(field.group, values);
         }
-        if kinds.is_some_and(|kinds| !kinds.contains(&resource.kind)) {
-            continue;
-        }
-        let cell = rows.entry(resource).or_default().entry(group).or_default();
-        for (value, _) in doc.get_all(ROOT, &key).map_err(|_| INVALID)? {
-            if let Some(reference) = value.as_str() {
-                let (digest, id) = reference.split_once(':').ok_or(INVALID)?;
-                Uuid::parse_str(id).map_err(|_| INVALID)?;
-                if !values.contains_key(digest) {
-                    return Err(INVALID);
+        let mut records = Vec::new();
+        for (resource, mut row) in rows {
+            let presence = row.remove("$present").ok_or(INVALID)?;
+            let present = presence
+                .into_iter()
+                .map(|v| v.ok_or(INVALID)?.decode::<bool>().map_err(|_| INVALID))
+                .collect::<Result<BTreeSet<_>, _>>()?;
+            if !present.contains(&true) {
+                continue;
+            }
+            let conflict = present.len() > 1 || row.values().any(|values| values.len() > 1);
+            let mut fields = BTreeMap::new();
+            for (group, values) in row {
+                if let [Some(value)] = values.as_slice() {
+                    fields.insert(group, value.decode().map_err(|_| INVALID)?);
                 }
-                cell.insert(Some(
-                    values.get_key_value(digest).ok_or(INVALID)?.0.as_str(),
-                ));
-            } else if matches!(value, RegisterValue::Scalar(ref v) if v.is_null()) {
-                cell.insert(None);
-            } else {
-                return Err(INVALID);
             }
+            records.push(Record {
+                kind: resource.kind,
+                id: resource.id,
+                conflict,
+                fields,
+            });
         }
+        Ok(records)
     }
-    let mut records = Vec::new();
-    for (Identity { kind, id }, mut row) in rows {
-        let presence = row.remove("$present").ok_or(INVALID)?;
-        if presence.is_empty() {
-            return Err(INVALID);
-        }
-        let present = presence
-            .iter()
-            .map(|x| {
-                let bytes = &values.get(x.ok_or(INVALID)?).ok_or(INVALID)?.0;
-                serde_json::from_slice::<bool>(bytes).map_err(|_| INVALID)
-            })
-            .collect::<Result<BTreeSet<_>, _>>()?;
-        if kinds.is_none() || !present.contains(&true) {
-            continue;
-        }
-        let conflict = present.len() > 1 || row.values().any(|cell| cell.len() > 1);
-        let mut fields = BTreeMap::new();
-        for (group, cell) in row {
-            if cell.len() == 1
-                && let Some(Some(digest)) = cell.first()
-            {
-                fields.insert(
-                    group,
-                    serde_json::from_slice(&values[*digest].0).map_err(|_| INVALID)?,
-                );
-            }
-        }
-        records.push(Record {
-            kind,
-            id,
-            conflict,
-            fields,
-        });
-    }
-    Ok(records)
 }

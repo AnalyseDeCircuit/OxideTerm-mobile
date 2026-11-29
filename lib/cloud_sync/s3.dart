@@ -47,14 +47,25 @@ String _query(Map<String, String> values) {
   return pairs.join('&');
 }
 
-Map<String, String> s3ReadHeaders(CloudSource source, Uri url, DateTime now) {
+Map<String, String> s3ReadHeaders(CloudSource source, Uri url, DateTime now) =>
+    s3Headers(source, url, now, method: 'GET', payload: const []);
+
+Map<String, String> s3Headers(
+  CloudSource source,
+  Uri url,
+  DateTime now, {
+  required String method,
+  required List<int> payload,
+  bool createOnly = false,
+}) {
   final utc = now.toUtc().toIso8601String();
   final date = utc.substring(0, 10).replaceAll('-', '');
   final stamp = '${date}T${utc.substring(11, 19).replaceAll(':', '')}Z';
-  final emptyHash = sha256.convert(const []).toString();
+  final payloadHash = sha256.convert(payload).toString();
   final headers = {
     'host': url.authority,
-    'x-amz-content-sha256': emptyHash,
+    if (createOnly) 'if-none-match': '*',
+    'x-amz-content-sha256': payloadHash,
     'x-amz-date': stamp,
     if (source.sessionToken.isNotEmpty)
       'x-amz-security-token': source.sessionToken,
@@ -64,7 +75,7 @@ Map<String, String> s3ReadHeaders(CloudSource source, Uri url, DateTime now) {
       .map((e) => '${e.key}:${e.value.trim()}\n')
       .join();
   final request =
-      'GET\n${url.path}\n${url.query}\n$canonicalHeaders\n$names\n$emptyHash';
+      '$method\n${url.path}\n${url.query}\n$canonicalHeaders\n$names\n$payloadHash';
   final region = source.region.isEmpty ? 'auto' : source.region;
   final scope = '$date/$region/s3/aws4_request';
   final toSign =

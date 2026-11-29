@@ -97,6 +97,11 @@ Future<void> main(List<String> args) async {
       output.dependencies.addAll([
         source.resolve('Cargo.toml'),
         source.resolve('Cargo.lock'),
+        if (crate == 'cloud_sync')
+          for (final f in Directory.fromUri(
+            source.resolve('vendor/oxideterm-sync-core/'),
+          ).listSync(recursive: true).whereType<File>())
+            f.uri,
         for (final f in Directory.fromUri(
           source.resolve('src/'),
         ).listSync(recursive: true).whereType<File>())

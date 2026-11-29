@@ -14,6 +14,7 @@ abstract interface class CloudTransport {
     String method = 'GET',
     Map<String, String> headers = const {},
     Map<String, Object>? json,
+    Uint8List? body,
     Set<int> accept = const {200},
     Set<int> unsupported = const {},
     int limit = objectLimit,
@@ -32,6 +33,7 @@ class CloudHttp implements CloudTransport {
     String method = 'GET',
     Map<String, String> headers = const {},
     Map<String, Object>? json,
+    Uint8List? body,
     Set<int> accept = const {200},
     Set<int> unsupported = const {},
     int limit = objectLimit,
@@ -46,6 +48,7 @@ class CloudHttp implements CloudTransport {
         method,
         headers,
         json,
+        body,
         accept,
         unsupported,
         limit,
@@ -62,6 +65,7 @@ class CloudHttp implements CloudTransport {
     String method,
     Map<String, String> headers,
     Map<String, Object>? json,
+    Uint8List? body,
     Set<int> accept,
     Set<int> unsupported,
     int limit,
@@ -69,7 +73,13 @@ class CloudHttp implements CloudTransport {
     final request = await _client.openUrl(method, url);
     request.followRedirects = false;
     headers.forEach(request.headers.set);
-    if (json != null) {
+    if (body != null && json != null) {
+      throw ArgumentError('Ambiguous request body');
+    }
+    if (body != null) {
+      request.contentLength = body.length;
+      request.add(body);
+    } else if (json != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(json)));
     }

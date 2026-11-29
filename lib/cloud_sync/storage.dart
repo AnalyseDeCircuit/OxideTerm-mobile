@@ -10,6 +10,8 @@ import 'native_reader.dart';
 import 's3.dart';
 import 'source.dart';
 
+part 'publish.dart';
+
 const _root = 'sync-v3';
 final _writer = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -72,14 +74,7 @@ class CloudStorage {
     final endpoint = _endpoint();
     final headers = _auth();
     final prefix = _space.isEmpty ? ['default'] : _prefix;
-    final folded = endpoint.pathSegments
-        .where((p) => p.isNotEmpty)
-        .join('/')
-        .toLowerCase();
-    final namespace = prefix.join('/').toLowerCase();
-    final scoped =
-        endpoint.host == 'dav.jianguoyun.com' &&
-        (folded == namespace || folded.endsWith('/$namespace'));
+    final scoped = _davEndpointIncludesSpace(endpoint, prefix);
     final base = scoped ? endpoint : _append(endpoint, prefix);
     final root = _append(base, [_root, '']);
     final rootSegments = root.pathSegments

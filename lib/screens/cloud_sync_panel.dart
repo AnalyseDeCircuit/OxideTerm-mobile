@@ -1,0 +1,710 @@
+part of 'cloud_pull_page.dart';
+
+extension _SyncPanel on _CloudPullBodyState {
+  String _forwardConfigText(
+    Map value,
+    Map<String, dynamic> hosts,
+    AppLocalizations s,
+  ) {
+    final type = value['forward_type'] as String? ?? 'local';
+    final kind = switch (type) {
+      'remote' => 'R',
+      'dynamic' => 'D',
+      _ => 'L',
+    };
+    final bind = '${value['bind_address']}:${value['bind_port']}';
+    final ownerId = value['owner_connection_id'] as String? ?? '';
+    final hostName = (hosts[ownerId]?['name'] ?? ownerId).toString();
+    final route = type == 'dynamic'
+        ? '$kind · $bind'
+        : '$kind · $bind → ${value['target_host']}:${value['target_port']}';
+    return hostName.isEmpty ? route : '$route · $hostName';
+  }
+
+  String _valueText(
+    Object? value,
+    AppLocalizations s, {
+    String kind = 'connection',
+    Map<String, dynamic> hosts = const {},
+  }) {
+    if (value == null) return s.none;
+    if (value is bool) return value ? s.syncKeep : s.delete;
+    if (kind == 'forward' && value is Map) {
+      return _forwardConfigText(value, hosts, s);
+    }
+    if (kind == 'quick_command' && value is Map) {
+      return value['body']?.toString() ?? s.none;
+    }
+    if (value is Map && value.containsKey('target')) {
+      String endpoint(Map e) =>
+          "${e['username']}@${e['host']}:${e['port']} · ${s.authName(e['auth_type'] == 'keyboard_interactive' ? 'keyboardInteractive' : e['auth_type'] as String)}${e['empty_password'] == true ? ' · ${s.emptyPassword}' : ''}";
+      return [
+        ...(value['hops'] as List).cast<Map>(),
+        value['target'] as Map,
+      ].map(endpoint).join(' → ');
+    }
+    return value.toString();
+  }
+
+  String _fieldLabel(
+    String key,
+    AppLocalizations s, {
+    String kind = 'connection',
+  }) => switch (kind) {
+    'forward' => switch (key) {
+      'description' => s.name,
+      'configuration' => s.portTunnels,
+      _ => s.delete,
+    },
+    'quick_command' => switch (key) {
+      'name' => s.name,
+      'configuration' => s.commandText,
+      _ => s.delete,
+    },
+    _ => switch (key) {
+      'name' => s.name,
+      'group' => s.hostGroups,
+      'configuration' => s.address,
+      _ => s.delete,
+    },
+  };
+
+  String _itemTitle(
+    String kind,
+    String id,
+    Map? row,
+    Map? fallback,
+    Map<String, dynamic> hosts,
+  ) {
+    final data = row ?? fallback;
+    if (kind == 'forward') {
+      final desc = data?['description']?.toString().trim() ?? '';
+      if (desc.isNotEmpty) return desc;
+      final cfg = data?['configuration'];
+      if (cfg is Map) {
+        final type = cfg['forward_type'] as String? ?? 'local';
+        final bind = '${cfg['bind_address']}:${cfg['bind_port']}';
+        return type == 'dynamic'
+            ? bind
+            : '$bind → ${cfg['target_host']}:${cfg['target_port']}';
+      }
+      return id;
+    }
+    return (data?['name'] ?? id).toString();
+  }
+
+  bool _needsLocalKeyForInbound(String id, Map<String, dynamic> merged) {
+    final host = syncUpdates(widget.workspace, merged, [id]).single.host;
+    return (host.authentication == Authentication.key && host.keyId == null) ||
+        host.proxyChain.any(
+          (hop) =>
+              hop.authentication == Authentication.key && hop.keyId == null,
+        );
+  }
+
+  List<Widget> _buildSyncPanel(
+    BuildContext context,
+    AppPalette p,
+    AppLocalizations s,
+  ) {
+    final w = _worker;
+    if (w == null) {
+      return [
+        _banner(
+          p: p,
+          icon: 'check',
+          text: s.syncComplete,
+          foreground: p.accent,
+          background: p.colors['accent-soft']!,
+          border: p.accent.withValues(alpha: .35),
+        ),
+        const SizedBox(height: 16),
+        if (widget.onOpenHosts != null) ...[
+          ActionButton(
+            label: s.cloudViewHosts,
+            palette: p,
+            primary: true,
+            onPressed: widget.onOpenHosts,
+          ),
+          const SizedBox(height: 8),
+        ],
+        ActionButton(
+          label: s.cloudChangeSource,
+          palette: p,
+          primary: widget.onOpenHosts == null,
+          onPressed: _switchSource,
+        ),
+      ];
+    }
+
+    final preview = w.preview;
+    final local = (preview?['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloud = (preview?['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        merged = (preview?['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final forwardsSection =
+        (preview?['forwards'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final localForwards =
+            (forwardsSection['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloudForwards =
+            (forwardsSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        mergedForwards =
+            (forwardsSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final commandsSection =
+        (preview?['quick_commands'] as Map?)?.cast<String, dynamic>() ??
+        const {};
+    final localCommands =
+            (commandsSection['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloudCommands =
+            (commandsSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        mergedCommands =
+            (commandsSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final conflicts = (preview?['conflicts'] as List?) ?? [];
+    final allConflictsStaged = conflicts.every(
+      (c) => _stagedChoices.containsKey((c as Map)['token'] as String),
+    );
+    final hostContext = merged.isEmpty ? cloud : merged;
+    final excludedItems = <(String, String, String)>[
+      for (final rawId in (preview?['excluded'] as List?) ?? const [])
+        (
+          'connection',
+          rawId.toString(),
+          _itemTitle(
+            'connection',
+            rawId.toString(),
+            local[rawId.toString()] as Map?,
+            cloud[rawId.toString()] as Map?,
+            hostContext,
+          ),
+        ),
+      for (final rawId in (forwardsSection['excluded'] as List?) ?? const [])
+        (
+          'forward',
+          rawId.toString(),
+          _itemTitle(
+            'forward',
+            rawId.toString(),
+            localForwards[rawId.toString()] as Map?,
+            cloudForwards[rawId.toString()] as Map?,
+            hostContext,
+          ),
+        ),
+      for (final rawId in (commandsSection['excluded'] as List?) ?? const [])
+        (
+          'quick_command',
+          rawId.toString(),
+          _itemTitle(
+            'quick_command',
+            rawId.toString(),
+            localCommands[rawId.toString()] as Map?,
+            cloudCommands[rawId.toString()] as Map?,
+            hostContext,
+          ),
+        ),
+    ];
+    final resolved = preview?['resolved'] as bool? ?? false;
+    final stale = !w.pending && widget.workspace.revision != _revision;
+
+    List<({String kind, String id, Map? before, Map? after, bool deletedItem})>
+    collectSectionChanges(
+      String kind,
+      Map<String, dynamic> before,
+      Map<String, dynamic> after,
+      List deletedList,
+      List outgoingList,
+      bool outbound,
+    ) {
+      final deletedSet = deletedList.toSet();
+      final outgoingSet = outgoingList.toSet();
+      final ids = {...before.keys, ...after.keys}.where((id) {
+        if (!after.containsKey(id) && !deletedSet.contains(id)) return false;
+        if (outbound && !outgoingSet.contains(id) && !resolved) {
+          return false;
+        }
+        return jsonEncode(before[id]) != jsonEncode(after[id]);
+      });
+      return [
+        for (final id in ids)
+          (
+            kind: kind,
+            id: id,
+            before: before[id] as Map?,
+            after: after[id] as Map?,
+            deletedItem: !outbound && deletedSet.contains(id),
+          ),
+      ];
+    }
+
+    List<Widget> changes(String title, bool outbound) {
+      final items = [
+        ...collectSectionChanges(
+          'connection',
+          outbound ? cloud : local,
+          merged,
+          (preview?['deleted'] as List?) ?? const [],
+          (preview?['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
+        ...collectSectionChanges(
+          'forward',
+          outbound ? cloudForwards : localForwards,
+          mergedForwards,
+          (forwardsSection['deleted'] as List?) ?? const [],
+          (forwardsSection['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
+        ...collectSectionChanges(
+          'quick_command',
+          outbound ? cloudCommands : localCommands,
+          mergedCommands,
+          (commandsSection['deleted'] as List?) ?? const [],
+          (commandsSection['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
+      ];
+
+      return [
+        SectionLabel(
+          title,
+          palette: p,
+          trailing: items.isEmpty ? null : '${items.length}',
+        ),
+        const SizedBox(height: 6),
+        SurfaceGroup(
+          palette: p,
+          child: Column(
+            children: [
+              if (items.isEmpty)
+                SettingsRow(
+                  title: s.syncNoChanges,
+                  trailing: const SizedBox.shrink(),
+                ),
+              for (final (index, item) in items.indexed) ...[
+                if (index != 0) Hairline(palette: p),
+                _changeRow(
+                  context: context,
+                  p: p,
+                  s: s,
+                  kind: item.kind,
+                  id: item.id,
+                  before: item.before,
+                  after: item.after,
+                  hosts: hostContext,
+                  needsKey:
+                      item.kind == 'connection' &&
+                      !outbound &&
+                      item.after != null &&
+                      _needsLocalKeyForInbound(item.id, merged),
+                  deletedTunnelCount:
+                      item.kind == 'connection' && item.deletedItem
+                      ? widget.workspace.tunnelRules
+                            .where((r) => r.hostId == item.id)
+                            .length
+                      : 0,
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ];
+    }
+
+    final errorMessage = stale
+        ? s.syncRefresh
+        : _failure == CloudPullFailure.authorization
+        ? _writeAccessMessage(s)
+        : _saveFailed
+        ? s.cloudSaveError
+        : _failure == CloudPullFailure.network
+        ? s.cloudNetworkError
+        : _failure != null
+        ? s.cloudInvalidSnapshot
+        : null;
+
+    return [
+      if (!w.pending) ...[
+        ...changes(s.syncToPhone, false),
+        ...changes(s.syncToCloud, true),
+        if (excludedItems.isNotEmpty) ...[
+          SectionLabel(
+            s.cloudUnsupported,
+            palette: p,
+            trailing: '${excludedItems.length}',
+          ),
+          const SizedBox(height: 6),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (final (index, entry) in excludedItems.indexed) ...[
+                  if (index != 0) Hairline(palette: p),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        if (entry.$1 != 'connection') ...[
+                          _pillTag(
+                            label: entry.$1 == 'forward'
+                                ? s.portTunnels
+                                : s.quickCommands,
+                            fg: p.secondary,
+                            bg: p.colors['ui-inset-well']!,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: Text(
+                            entry.$3,
+                            style: TextStyle(fontSize: 14, color: p.secondary),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _pillTag(
+                          label: s.cloudUnsupported,
+                          fg: p.muted,
+                          bg: p.colors['ui-inset-well']!,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (conflicts.isNotEmpty) ...[
+          SectionLabel(
+            s.syncConflicts,
+            palette: p,
+            trailing: '${conflicts.length}',
+          ),
+          const SizedBox(height: 6),
+          for (final c in conflicts) ...[
+            () {
+              final kind = (c as Map)['kind'] as String? ?? 'connection';
+              final id = c['id'].toString();
+              final (beforeMap, afterMap) = switch (kind) {
+                'forward' => (localForwards, cloudForwards),
+                'quick_command' => (localCommands, cloudCommands),
+                _ => (local, cloud),
+              };
+              return _conflictCard(
+                context: context,
+                p: p,
+                s: s,
+                w: w,
+                kind: kind,
+                conflict: c,
+                itemName: _itemTitle(
+                  kind,
+                  id,
+                  beforeMap[id] as Map?,
+                  afterMap[id] as Map?,
+                  hostContext,
+                ),
+                hosts: hostContext,
+                stale: stale,
+              );
+            }(),
+            const SizedBox(height: 10),
+          ],
+          const SizedBox(height: 2),
+        ],
+      ],
+      if (errorMessage != null) ...[
+        _banner(
+          p: p,
+          icon: 'alert',
+          text: errorMessage,
+          foreground: p.colors['danger']!,
+          background: p.colors['danger-soft']!,
+          border: p.colors['danger']!.withValues(alpha: .35),
+        ),
+        const SizedBox(height: 12),
+      ],
+      ActionButton(
+        label: w.pending ? s.syncResume : s.syncConfirm,
+        palette: p,
+        primary: true,
+        onPressed: _busy || stale || (!w.pending && !allConflictsStaged)
+            ? null
+            : () => _syncAction(_confirmSync),
+      ),
+      const SizedBox(height: 8),
+      ActionButton(
+        label: s.cloudChangeSource,
+        palette: p,
+        onPressed: _busy ? null : _switchSource,
+      ),
+      if (_busy) ...[
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(
+            color: p.accent,
+            backgroundColor: p.colors['ui-inset-well'],
+            minHeight: 3,
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _changeRow({
+    required BuildContext context,
+    required AppPalette p,
+    required AppLocalizations s,
+    required String kind,
+    required String id,
+    required Map? before,
+    required Map? after,
+    required Map<String, dynamic> hosts,
+    required bool needsKey,
+    required int deletedTunnelCount,
+  }) {
+    final isAdd = before == null;
+    final isDelete = after == null;
+    final badgeLabel = isAdd
+        ? s.add
+        : isDelete
+        ? s.delete
+        : s.edit;
+    final badgeFg = isAdd
+        ? p.accent
+        : isDelete
+        ? p.colors['danger']!
+        : p.secondary;
+    final badgeBg = isAdd
+        ? p.colors['accent-soft']!
+        : isDelete
+        ? p.colors['danger-soft']!
+        : p.colors['ui-inset-well']!;
+    final title = _itemTitle(kind, id, after, before, hosts);
+    final keys = switch (kind) {
+      'forward' => const ['description', 'configuration'],
+      'quick_command' => const ['name', 'configuration'],
+      _ => const ['name', 'group', 'configuration'],
+    };
+    final diffs = [
+      if (after != null)
+        for (final k in keys)
+          if (!(before == null && (k == 'name' || k == 'description')) &&
+              jsonEncode(before?[k]) != jsonEncode(after[k]))
+            (
+              key: k,
+              label: _fieldLabel(k, s, kind: kind),
+              text: [
+                if (before != null)
+                  _valueText(before[k], s, kind: kind, hosts: hosts),
+                _valueText(after[k], s, kind: kind, hosts: hosts),
+              ].join(' → '),
+            ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _pillTag(label: badgeLabel, fg: badgeFg, bg: badgeBg),
+              if (kind != 'connection') ...[
+                const SizedBox(width: 6),
+                _pillTag(
+                  label: kind == 'forward' ? s.portTunnels : s.quickCommands,
+                  fg: p.secondary,
+                  bg: p.colors['ui-inset-well']!,
+                ),
+              ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          for (final diff in diffs) ...[
+            const SizedBox(height: 6),
+            Text(
+              diff.label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: p.muted,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              diff.text,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                fontFamily: diff.key == 'configuration'
+                    ? monoFont(context)
+                    : null,
+                color: p.secondary,
+              ),
+            ),
+          ],
+          if (needsKey || deletedTunnelCount > 0) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (needsKey)
+                  _pillTag(
+                    label: s.cloudBindKey,
+                    fg: p.accent,
+                    bg: p.colors['accent-soft']!,
+                    icon: 'key',
+                  ),
+                if (deletedTunnelCount > 0)
+                  _pillTag(
+                    label:
+                        '${s.delete} · ${s.portTunnels} ($deletedTunnelCount)',
+                    fg: p.colors['danger']!,
+                    bg: p.colors['danger-soft']!,
+                    icon: 'alert',
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _conflictCard({
+    required BuildContext context,
+    required AppPalette p,
+    required AppLocalizations s,
+    required CloudSyncWorker w,
+    required String kind,
+    required Map conflict,
+    required String itemName,
+    required Map<String, dynamic> hosts,
+    required bool stale,
+  }) {
+    final field = conflict['field'] as String;
+    final candidates = (conflict['candidates'] as List).cast<Map>();
+    final token = conflict['token'] as String;
+    return SurfaceGroup(
+      palette: p,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: p.colors['danger-soft'],
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                DesignIcon('alert', size: 14, color: p.colors['danger']),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$itemName · ${_fieldLabel(field, s, kind: kind)}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: p.colors['danger'],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final (index, v) in candidates.indexed) ...[
+            if (index != 0) Hairline(palette: p),
+            () {
+              final operation = v['operation'] as String;
+              final selected = _stagedChoices[token] == operation;
+              return Semantics(
+                selected: selected,
+                button: true,
+                child: InkWell(
+                  onTap: _busy || stale
+                      ? null
+                      : () => _stageChoice(token, operation),
+                  child: ColoredBox(
+                    color: selected
+                        ? p.colors['accent-soft']!
+                        : Colors.transparent,
+                    child: Opacity(
+                      opacity: _busy || stale ? .55 : 1,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    v['phone'] == true
+                                        ? s.syncPhone
+                                        : s.syncCloud,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: v['phone'] == true
+                                          ? p.accent
+                                          : p.secondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    _valueText(
+                                      v['value'],
+                                      s,
+                                      kind: kind,
+                                      hosts: hosts,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                      fontFamily: field == 'configuration'
+                                          ? monoFont(context)
+                                          : null,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
+                              color: selected ? p.accent : p.muted,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }(),
+          ],
+        ],
+      ),
+    );
+  }
+}

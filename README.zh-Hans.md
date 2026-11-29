@@ -39,7 +39,7 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 - 按分组整理已保存的服务器，支持搜索和筛选，也可以不保存直接发起临时连接
 - SSH 登录支持密码（保存密码、每次连接询问，或显式空密码）、托管私钥，以及多轮 `keyboard-interactive` 交互式验证（2FA / 动态口令）
 - 连接前可配置多级跳板机，每一跳独立认证，可测试整条路径并定位失败的跳点
-- 在 **设置 → 从云端拉取** 中预览并添加桌面 v3 同步空间里的 SSH 主机和跳板路径。支持 HTTP JSON、WebDAV、S3 / 阿里云 OSS、Git（兼容 GitHub API）、GitHub Gist、Dropbox、OneDrive 和 Google Drive。填写桌面端的命名空间、同步密码和所选存储的读取凭据。不覆盖已有主机，不导入 SSH 凭据，也不写回云端。
+- 在 **设置 → 云同步** 中，选择只读导入或双向同步 SSH 主机、分组归属和跳板路径。双向预览会分别列出手机和云端的变更；选定冲突版本并确认后才会写入。中断的上传可在同一空间继续。支持 HTTP JSON、WebDAV、S3 / 阿里云 OSS、Git（兼容 GitHub API）、GitHub Gist、Dropbox、OneDrive 和 Google Drive。密码、令牌和私钥不会从手机上传。
 
   Dropbox、OneDrive 和 Google Drive 使用手动填写的访问令牌。如果同步空间位于应用专用文件夹，令牌须由桌面端使用的同一云端应用为同一个账号签发。
 - 支持同时保持多条连接（包括同一台服务器的多条独立连接），可在会话浮层中快速切换
@@ -103,7 +103,7 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 
 ## 从源码构建
 
-需要安装 Flutter（`>=3.50.0`，Dart `^3.14.0`）及对应目标的 Rust 工具链。构建 iOS 需要 Xcode，构建 Android 需要 Android SDK 和 NDK。Flutter 会自动编译 Rust 云同步读取器。
+需要安装 Flutter（`>=3.50.0`，Dart `^3.14.0`）及对应目标的 Rust 工具链。构建 iOS 需要 Xcode，构建 Android 需要 Android SDK 和 NDK。Flutter 会自动编译 Rust 云同步核心。
 
 ```bash
 # 安装依赖并生成多语言代码

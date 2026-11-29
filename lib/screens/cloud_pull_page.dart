@@ -1,3 +1,11 @@
+import 'dart:convert';
+
+import 'package:uuid/uuid.dart';
+
+import '../cloud_sync/sync_profile.dart';
+import '../cloud_sync/sync_worker.dart';
+import '../cloud_sync/workspace_sync.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../cloud_sync/pull.dart';
@@ -7,8 +15,11 @@ import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
+import '../workspace/host_profile.dart';
 import '../workspace/workspace.dart';
 import 'connection_sheets.dart' show sheetTitle;
+
+part 'cloud_sync_panel.dart';
 
 class CloudPullBody extends StatefulWidget {
   const CloudPullBody({
@@ -32,28 +43,268 @@ class _CloudPullBodyState extends State<CloudPullBody> {
   };
   final _revealed = <_SourceField>{};
   final _selection = <String>{};
+  final _stagedChoices = <String, String>{};
   CloudProvider _provider = CloudProvider.httpJson;
   CloudAuth _auth = CloudAuth.token;
   List<SshImportCandidate>? _preview;
   CloudPullFailure? _failure;
+  CloudSyncWorker? _worker;
+  String _space = '';
+  int _revision = 0;
+  bool _syncDone = false;
+  bool _syncMode = false;
+  @override
+  void initState() {
+    super.initState();
+    _restoreSource();
+  }
+
+  Future<void> _restoreSource() async {
+    try {
+      final saved = await SyncProfile.lastSource();
+      if (!mounted || saved == null || _touched || _busy) return;
+      final provider = CloudProvider.values.byName(saved['provider'] as String);
+      final auth = CloudAuth.values.byName(saved['auth'] as String);
+      final hint = await SyncProfile.hasPending(
+        saved,
+        widget.workspace.syncReceipt,
+      );
+      if (!mounted || _busy || _touched) return;
+      setState(() {
+        _pendingHint = hint;
+        _provider = provider;
+        _auth = auth;
+        for (final field in [
+          _SourceField.endpoint,
+          _SourceField.namespace,
+          _SourceField.repository,
+          _SourceField.branch,
+          _SourceField.region,
+          _SourceField.bucket,
+        ]) {
+          _fields[field]!.text = saved[field.name] as String? ?? '';
+        }
+      });
+    } on Exception {
+      /* A saved source is optional; manual entry remains available. */
+    }
+  }
+
+  Future<void> _startSync() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _syncMode = true;
+      _touched = true;
+      _failure = null;
+      _saveFailed = false;
+    });
+    try {
+      final source = _source(), password = _fields[_SourceField.password]!.text;
+      if (utf8.encode(password).length < 6) {
+        throw CloudPullFailure.configuration;
+      }
+      final profile = await SyncProfile.open(source);
+      if (!mounted) {
+        profile.key.fillRange(0, profile.key.length, 0);
+        return;
+      }
+      final workspace = widget.workspace;
+      _revision = workspace.revision;
+      final worker = await CloudSyncWorker.start(
+        profile,
+        source,
+        password,
+        workspace.syncReceipt(profile.id),
+        localSyncHosts(workspace),
+        forwards: localSyncForwards(workspace),
+        commands: localSyncQuickCommands(workspace),
+      );
+      if (!mounted) {
+        worker.close();
+        return;
+      }
+      _worker = worker;
+      _space = profile.id;
+      _stagedChoices.clear();
+      _clearCredentials();
+      await SyncProfile.remember(source, profile.id);
+    } catch (e) {
+      if (mounted) {
+        _failure = e is CloudPullFailure ? e : CloudPullFailure.invalid;
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _syncAction(Future<void> Function() run) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _failure = null;
+      _saveFailed = false;
+    });
+    try {
+      await run();
+    } catch (e) {
+      if (mounted) {
+        if (e is CloudPullFailure) {
+          _failure = e;
+        } else {
+          _saveFailed = true;
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _stageChoice(String token, String operation) {
+    if (_busy) return;
+    setState(() => _stagedChoices[token] = operation);
+  }
+
+  Future<void> _confirmSync() async {
+    final worker = _worker!, workspace = widget.workspace;
+    if (!worker.pending) {
+      if (workspace.revision != _revision) throw StateError('Refresh preview');
+      final pendingConflicts = ((worker.preview?['conflicts'] as List?) ?? [])
+          .cast<Map>();
+      for (final c in pendingConflicts) {
+        final token = c['token'] as String;
+        final operation = _stagedChoices[token];
+        if (operation == null) {
+          throw StateError('Unresolved conflict');
+        }
+        await worker.choose(token, operation);
+        _stagedChoices.remove(token);
+      }
+      final p = worker.preview!,
+          merged = p['merged'] as Map<String, dynamic>,
+          local = p['local'] as Map<String, dynamic>,
+          forwards =
+              (p['forwards'] as Map?)?.cast<String, dynamic>() ?? const {},
+          mergedForwards =
+              (forwards['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
+          localForwards =
+              (forwards['local'] as Map?)?.cast<String, dynamic>() ?? const {},
+          commands =
+              (p['quick_commands'] as Map?)?.cast<String, dynamic>() ??
+              const {},
+          mergedCommands =
+              (commands['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
+          localCommands =
+              (commands['local'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final updates = syncUpdates(
+        workspace,
+        merged,
+        merged.keys.where(
+          (id) => jsonEncode(merged[id]) != jsonEncode(local[id]),
+        ),
+      );
+      final deleted = (p['deleted'] as List)
+          .cast<String>()
+          .where(local.containsKey)
+          .toSet();
+      final forwardUpdates = syncForwardUpdates(
+        workspace,
+        mergedForwards,
+        mergedForwards.keys.where(
+          (id) =>
+              jsonEncode(mergedForwards[id]) != jsonEncode(localForwards[id]),
+        ),
+      );
+      final deletedForwards = ((forwards['deleted'] as List?) ?? const [])
+          .cast<String>()
+          .where(localForwards.containsKey)
+          .toSet();
+      final nextHosts = {
+        for (final h in workspace.hosts)
+          if (!deleted.contains(h.id)) h.id,
+        for (final u in updates) u.host.id,
+      };
+      final commandUpdates = syncQuickCommandUpdates(
+        workspace,
+        mergedCommands,
+        mergedCommands.keys.where(
+          (id) =>
+              jsonEncode(mergedCommands[id]) != jsonEncode(localCommands[id]),
+        ),
+        validHostIds: nextHosts,
+      );
+      final deletedCommands = ((commands['deleted'] as List?) ?? const [])
+          .cast<String>()
+          .where(localCommands.containsKey)
+          .toSet();
+      final receipt = const Uuid().v4();
+      await worker.prepare(
+        merged.keys,
+        receipt,
+        forwardIds: mergedForwards.keys,
+        commandIds: mergedCommands.keys,
+      );
+      if (!mounted) return;
+      try {
+        await workspace.applyCloudChanges(
+          revision: _revision,
+          space: _space,
+          transaction: receipt,
+          updates: updates,
+          deleted: deleted,
+          forwardUpdates: forwardUpdates,
+          deletedForwards: deletedForwards,
+          commandUpdates: commandUpdates,
+          deletedCommands: deletedCommands,
+        );
+        await worker.finish(receipt);
+      } catch (_) {
+        worker.close();
+        _worker = null;
+        rethrow;
+      }
+    }
+    if (worker.pending) await worker.upload();
+    worker.close();
+    _worker = null;
+    _pendingHint = false;
+    _syncDone = true;
+  }
+
+  bool _pendingHint = false;
+  bool _touched = false;
   bool _busy = false;
   bool _saveFailed = false;
   int _lastAddedCount = 0;
 
   @override
   void dispose() {
+    _worker?.close();
     for (final controller in _fields.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
+  String _writeAccessMessage(AppLocalizations s) {
+    final scopes = switch (_provider) {
+      CloudProvider.dropbox => 'account_info.read · files.metadata.read · files.content.read · files.content.write',
+      CloudProvider.oneDrive => 'Files.ReadWrite.AppFolder',
+      CloudProvider.googleDrive => 'drive.appdata',
+      _ => '',
+    };
+    return [s.syncWriteAccess, if (scopes.isNotEmpty) scopes].join('\n');
+  }
+
   void _clearFormError() {
+    _touched = true;
     if (_failure != null) setState(() => _failure = null);
   }
 
   Future<void> _load() async {
     FocusScope.of(context).unfocus();
+    _touched = true;
+    _syncMode = false;
     setState(() {
       _busy = true;
       _failure = null;
@@ -61,24 +312,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _lastAddedCount = 0;
     });
     try {
-      String value(_SourceField field) => _fields[field]!.text.trim();
       final preview = await pullCloudRecords(
-        source: CloudSource(
-          provider: _provider,
-          namespace: value(_SourceField.namespace),
-          endpoint: value(_SourceField.endpoint),
-          token: _usesHttpAuth && _auth == CloudAuth.basic
-              ? _fields[_SourceField.token]!.text
-              : value(_SourceField.token),
-          auth: _auth,
-          username: value(_SourceField.username),
-          repository: value(_SourceField.repository),
-          branch: value(_SourceField.branch),
-          bucket: value(_SourceField.bucket),
-          region: value(_SourceField.region),
-          accessKey: value(_SourceField.accessKey),
-          sessionToken: value(_SourceField.sessionToken),
-        ),
+        source: _source(),
         password: _fields[_SourceField.password]!.text,
         resourceKinds: const [sshSyncResource],
         mapRecords: mapSshImportCandidates,
@@ -97,6 +332,26 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  CloudSource _source() {
+    String value(_SourceField field) => _fields[field]!.text.trim();
+    return CloudSource(
+      provider: _provider,
+      namespace: value(_SourceField.namespace),
+      endpoint: value(_SourceField.endpoint),
+      token: _usesHttpAuth && _auth == CloudAuth.basic
+          ? _fields[_SourceField.token]!.text
+          : value(_SourceField.token),
+      auth: _auth,
+      username: value(_SourceField.username),
+      repository: value(_SourceField.repository),
+      branch: value(_SourceField.branch),
+      bucket: value(_SourceField.bucket),
+      region: value(_SourceField.region),
+      accessKey: value(_SourceField.accessKey),
+      sessionToken: value(_SourceField.sessionToken),
+    );
   }
 
   Future<void> _apply() async {
@@ -129,8 +384,14 @@ class _CloudPullBodyState extends State<CloudPullBody> {
 
   void _switchSource() {
     setState(() {
+      _pendingHint = _worker?.pending ?? false;
+      _worker?.close();
+      _worker = null;
+      _syncDone = false;
+      _syncMode = false;
       _preview = null;
       _selection.clear();
+      _stagedChoices.clear();
       _failure = null;
       _saveFailed = false;
       _lastAddedCount = 0;
@@ -193,6 +454,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
   }
 
   Future<void> _pickProvider(AppPalette p, AppLocalizations s) async {
+    _touched = true;
     final provider = await _pick(
       p,
       s.cloudProvider,
@@ -215,6 +477,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
   }
 
   Future<void> _pickAuth(AppPalette p, AppLocalizations s) async {
+    _touched = true;
     final auth = await _pick(
       p,
       s.authentication,
@@ -243,7 +506,9 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            if (preview == null)
+            if (_worker != null || _syncDone)
+              ..._buildSyncPanel(context, p, s)
+            else if (preview == null)
               ..._buildSourceForm(p, s)
             else
               ..._buildPreviewList(p, s, preview),
@@ -257,12 +522,13 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     final error = switch (_failure) {
       CloudPullFailure.configuration => s.cloudInputError,
       CloudPullFailure.network => s.cloudNetworkError,
-      CloudPullFailure.authorization => s.cloudAuthError,
+      CloudPullFailure.authorization =>
+        _syncMode ? _writeAccessMessage(s) : s.cloudAuthError,
       CloudPullFailure.protocol => s.cloudProtocolError,
       CloudPullFailure.unlock => s.cloudUnlockError,
       CloudPullFailure.memory => s.cloudMemoryError,
       CloudPullFailure.invalid => s.cloudInvalidSnapshot,
-      null => null,
+      null => _saveFailed ? s.cloudSaveError : null,
     };
 
     final rows = _sourceRows(p, s);
@@ -305,10 +571,20 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         const SizedBox(height: 12),
       ],
       ActionButton(
-        label: _busy ? s.cloudLoadingPreview : s.cloudPreview,
+        label: _pendingHint
+            ? s.syncResume
+            : (_busy && !_syncMode ? s.cloudLoadingPreview : s.cloudPreview),
         palette: p,
         primary: true,
-        onPressed: _busy ? null : _load,
+        onPressed: _busy ? null : (_pendingHint ? _startSync : _load),
+      ),
+      const SizedBox(height: 8),
+      ActionButton(
+        label: _pendingHint
+            ? (_busy && !_syncMode ? s.cloudLoadingPreview : s.cloudPreview)
+            : s.syncTwoWay,
+        palette: p,
+        onPressed: _busy ? null : (_pendingHint ? _load : _startSync),
       ),
       if (_busy) ...[
         const SizedBox(height: 12),
@@ -341,7 +617,10 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         enabled: !_busy,
         keyboardType: keyboardType,
         textInputAction: TextInputAction.next,
-        onChanged: (_) => _clearFormError(),
+        onChanged: (_) {
+          if (_pendingHint) setState(() => _pendingHint = false);
+          _clearFormError();
+        },
       ),
     );
     Widget secret(_SourceField field, String label, {bool optional = false}) {
@@ -359,7 +638,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           if (!_revealed.remove(field)) _revealed.add(field);
         }),
         onSubmitted: !_busy && field == _SourceField.password
-            ? (_) => _load()
+            ? (_) => _pendingHint ? _startSync() : _load()
             : null,
       );
     }

@@ -1,5 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,7 +63,192 @@ Future<(HttpServer, String)> _startFixtureServer() async {
   return (server, 'http://127.0.0.1:${server.port}/storage');
 }
 
+class _SupportDirectory extends PathProviderPlatform {
+  _SupportDirectory(this.path);
+  final String path;
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
+}
+
 void main() {
+  testWidgets(
+    'two-way preview waits for a conflict choice and keeps a denied upload resumable',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 680);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final dir = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('oxide-sync-ui'),
+      ))!;
+      final old = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _SupportDirectory(dir.path);
+      FlutterSecureStorage.setMockInitialValues({});
+      addTearDown(() async {
+        PathProviderPlatform.instance = old;
+        await dir.delete(recursive: true);
+      });
+      final (server, endpoint) = (await tester.runAsync(_startFixtureServer))!;
+      addTearDown(() => server.close(force: true));
+      final settings = (await tester.runAsync(AppSettings.load))!,
+          ws = (await tester.runAsync(Workspace.load))!;
+      addTearDown(settings.dispose);
+      addTearDown(ws.dispose);
+      final capture = GlobalKey();
+      final font = Platform.environment['UI_LATIN_FONT'];
+      if (font != null) {
+        await tester.runAsync(() async {
+          await (FontLoader('SyncVisual')
+                ..addFont(File(font).readAsBytes().then(ByteData.sublistView)))
+              .load();
+        });
+      }
+      final app = RepaintBoundary(
+        key: capture,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme.copyWith(
+            textTheme: settings.palette.theme.textTheme.apply(
+              fontFamily: font == null ? null : 'SyncVisual',
+            ),
+          ),
+          home: Scaffold(
+            body: CloudPullBody(settings: settings, workspace: ws),
+          ),
+        ),
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      for (final (i, value) in [
+        endpoint,
+        'preview space',
+        'fixture-token',
+        'synthetic sync fixture password',
+      ].indexed) {
+        await tester.enterText(fields.at(i), value);
+      }
+      Future<void> tapUntil(String button, String target) async {
+        if (find.text(button).evaluate().isEmpty) {
+          await tester.scrollUntilVisible(find.text(button), 150);
+        }
+        await tester.ensureVisible(find.text(button));
+        await tester.runAsync(() async {
+          await tester.tap(find.text(button));
+          await tester.pump();
+          for (
+            var n = 0;
+            n < 160 && find.text(target).evaluate().isEmpty;
+            n++
+          ) {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+            await tester.pump();
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(find.text(target), findsOneWidget);
+      }
+
+      await tapUntil('Preview two-way sync', 'Choose a version');
+      expect(find.text('Choose a local key before connecting'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ActionButton, 'Confirm sync'),
+        150,
+      );
+      expect(
+        tester
+            .widget<ActionButton>(
+              find.widgetWithText(ActionButton, 'Confirm sync'),
+            )
+            .onPressed,
+        isNull,
+      );
+      final output = Platform.environment['SYNC_PREVIEW_PNG'];
+      if (output != null) {
+        await tester.runAsync(() async {
+          final img =
+              await (capture.currentContext!.findRenderObject()
+                      as RenderRepaintBoundary)
+                  .toImage();
+          final b = await img.toByteData(format: ui.ImageByteFormat.png);
+          await File(output).writeAsBytes(b!.buffer.asUint8List());
+          img.dispose();
+        });
+      }
+      await tester.scrollUntilVisible(find.text('Conflict A'), -150);
+      await tester.tap(find.text('Conflict A'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a version'), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
+      expect(
+        tester
+            .widget<ActionButton>(
+              find.widgetWithText(ActionButton, 'Confirm sync'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await tester.scrollUntilVisible(find.text('Conflict B'), -150);
+      await tester.tap(find.text('Conflict B'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a version'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Conflict B'),
+            matching: find.byType(InkWell),
+          ),
+          matching: find.byIcon(Icons.radio_button_checked),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Conflict A'),
+            matching: find.byType(InkWell),
+          ),
+          matching: find.byIcon(Icons.radio_button_unchecked),
+        ),
+        findsOneWidget,
+      );
+      await tapUntil(
+        'Confirm sync',
+        'Check that your cloud account or token can both read and write in this sync space.',
+      );
+      expect(find.text('Resume pending upload'), findsOneWidget);
+      expect(ws.hosts.any((h) => h.name == 'Conflict B'), true);
+      expect(find.textContaining('can both read and write'), findsOneWidget);
+      await tester.ensureVisible(find.text('Switch sync source'));
+      await tester.tap(find.text('Switch sync source'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await tester.pumpWidget(app);
+        for (
+          var i = 0;
+          i < 100 && find.text('Resume pending upload').evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          await tester.pump();
+        }
+      });
+      expect(find.text('Resume pending upload'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(2)).controller!.text,
+        '',
+      );
+      expect(tester.takeException(), isNull);
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   setUp(
     () => SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty(),
