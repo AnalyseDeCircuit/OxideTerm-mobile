@@ -28,6 +28,7 @@ class AppSettings extends ChangeNotifier {
     this._terminalBackground,
     this._terminalBackgroundStrength,
     this._highlights,
+    this._biometricLock,
   );
 
   final SharedPreferencesAsync _storage;
@@ -44,11 +45,13 @@ class AppSettings extends ChangeNotifier {
   File? _terminalBackground;
   double _terminalBackgroundStrength;
   HighlightSettings _highlights;
+  bool _biometricLock;
   HighlightSettings get highlights => _highlights;
 
   static const _backgroundKey = 'terminalBackgroundImage';
   static const _strengthKey = 'terminalBackgroundStrength';
   static const _highlightKey = 'terminalHighlights';
+  static const _biometricKey = 'biometricLock';
 
   static const fonts = [
     'JetBrains Mono',
@@ -69,6 +72,7 @@ class AppSettings extends ChangeNotifier {
   bool get cursorBlink => _cursorBlink;
   File? get terminalBackground => _terminalBackground;
   double get terminalBackgroundStrength => _terminalBackgroundStrength;
+  bool get biometricLock => _biometricLock;
 
   Locale? get locale => _locale;
   AppPalette get palette => palettes.firstWhere((item) => item.id == _themeId);
@@ -106,6 +110,7 @@ class AppSettings extends ChangeNotifier {
       image,
       (await storage.getDouble(_strengthKey) ?? .6).clamp(0, 1),
       _readHighlights(await storage.getString(_highlightKey)),
+      await storage.getBool(_biometricKey) ?? false,
     );
   }
 
@@ -244,6 +249,12 @@ class AppSettings extends ChangeNotifier {
     final strength = value.clamp(0.0, 1.0);
     await _storage.setDouble(_strengthKey, strength);
     _terminalBackgroundStrength = strength;
+    notifyListeners();
+  }
+
+  Future<void> setBiometricLock(bool value) async {
+    await _storage.setBool(_biometricKey, value);
+    _biometricLock = value;
     notifyListeners();
   }
 }

@@ -17,6 +17,7 @@ import '../design/navigation_dock.dart';
 import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
+import '../settings/biometric_lock.dart';
 import '../settings/settings_controls.dart';
 import 'theme_picker.dart';
 import 'about_page.dart';
@@ -58,6 +59,7 @@ class _AppShellState extends State<AppShell>
     implements ConnectionPrompts {
   final _known = KnownHosts();
   final _vault = Credentials();
+  final _fallbackBiometricGate = BiometricGate();
   late final Future<void> _vaultReady;
   bool _vaultError = false;
   late final SshConnections _connections;
@@ -704,6 +706,24 @@ class _AppShellState extends State<AppShell>
       },
     ),
   );
+
+  Future<void> _toggleBiometricLock(bool value) async {
+    if (_saving) return;
+    final gate = BiometricGate.maybeOf(context) ?? _fallbackBiometricGate;
+    final result = await gate.verify(strings.biometricPromptReason);
+    if (!mounted) return;
+    switch (result) {
+      case BiometricResult.authenticated:
+        await _save(() => settings.setBiometricLock(value));
+      case BiometricResult.unavailable:
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(strings.biometricUnavailable)));
+      case BiometricResult.failed:
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.biometricFailed)));
+    }
+  }
 
   Future<void> _save(Future<void> Function() operation) async {
     if (_saving) return;
@@ -1430,6 +1450,19 @@ class _AppShellState extends State<AppShell>
                 },
         ),
         onTap: () => _openSettingsPage('language'),
+      ),
+    ),
+    const SizedBox(height: 16),
+    SurfaceGroup(
+      palette: palette,
+      child: SettingsRow(
+        title: strings.biometricLock,
+        trailing: CompactSwitch(
+          value: settings.biometricLock,
+          label: strings.biometricLock,
+          palette: palette,
+          onChanged: _saving ? null : _toggleBiometricLock,
+        ),
       ),
     ),
     const SizedBox(height: 16),

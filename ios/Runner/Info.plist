@@ -10,6 +10,8 @@
 	<string>OxideTerm</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to SSH servers on your local network.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock OxideTerm and stored credentials with Face ID.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
