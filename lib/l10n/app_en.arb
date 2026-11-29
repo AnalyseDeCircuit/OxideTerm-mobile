@@ -2352,5 +2352,85 @@
   "backgroundCenter": "Center",
   "@backgroundCenter": {
     "description": "Reset background focal point to center"
+  },
+  "editorPreview": "Preview",
+  "@editorPreview": {
+    "description": "Read-only preview mode toggle in remote text editor"
+  },
+  "editorSaving": "Saving…",
+  "@editorSaving": {
+    "description": "Status while saving remote text file"
+  },
+  "editorSaved": "Saved",
+  "@editorSaved": {
+    "description": "Status after atomic save succeeds"
+  },
+  "editorSavedDirect": "Saved (direct write)",
+  "@editorSavedDirect": {
+    "description": "Status after direct non-atomic save succeeds"
+  },
+  "editorModified": "Modified",
+  "@editorModified": {
+    "description": "Badge when remote text buffer has unsaved edits"
+  },
+  "editorTooLarge": "File exceeds 4 MiB. Download it to view locally.",
+  "@editorTooLarge": {
+    "description": "Error when file exceeds 4 MiB remote text editor limit"
+  },
+  "editorEncodingUnsupported": "This file is not valid UTF-8 and cannot be edited here.",
+  "@editorEncodingUnsupported": {
+    "description": "Error when remote file is not valid UTF-8"
+  },
+  "editorConflict": "This file changed on the server since you opened it.",
+  "@editorConflict": {
+    "description": "Warning when remote file version changed before saving"
+  },
+  "editorOverwrite": "Overwrite",
+  "@editorOverwrite": {
+    "description": "Action to overwrite changed remote file"
+  },
+  "editorUnsavedConfirm": "You have unsaved changes. Discard them?",
+  "@editorUnsavedConfirm": {
+    "description": "Confirmation when leaving editor with unsaved changes"
+  },
+  "editorDiscard": "Discard",
+  "@editorDiscard": {
+    "description": "Action to discard unsaved edits"
+  },
+  "editorNetworkError": "Connection lost. Check the connection and retry.",
+  "@editorNetworkError": {
+    "description": "Error when saving fails due to network disconnect"
+  },
+  "editorRetry": "Retry",
+  "@editorRetry": {
+    "description": "Action to retry saving"
+  },
+  "editorWrap": "Wrap",
+  "@editorWrap": {
+    "description": "Word wrap toggle in remote text editor"
+  },
+  "editorFindHint": "Find in file",
+  "@editorFindHint": {
+    "description": "Search field hint in remote text editor"
+  },
+  "editorReplaceHint": "Replace with",
+  "@editorReplaceHint": {
+    "description": "Replace field hint in remote text editor"
+  },
+  "editorReplace": "Replace",
+  "@editorReplace": {
+    "description": "Replace current match button"
+  },
+  "editorReplaceAll": "All",
+  "@editorReplaceAll": {
+    "description": "Replace all matches button"
+  },
+  "editorUndo": "Undo",
+  "@editorUndo": {
+    "description": "Undo edit action"
+  },
+  "editorRedo": "Redo",
+  "@editorRedo": {
+    "description": "Redo edit action"
   }
 }

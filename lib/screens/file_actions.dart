@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../design/page_parts.dart';
 import '../files/local_files.dart';
+import '../files/remote_text_document.dart';
 import '../files/sftp_transfers.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
@@ -14,6 +15,7 @@ import '../ssh/connections.dart';
 import '../workspace/session_info.dart';
 import 'connection_sheets.dart';
 import 'file_sheets.dart';
+import 'remote_text_editor_page.dart';
 
 String fileSize(BuildContext context, num bytes) {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
@@ -283,18 +285,48 @@ class FileActions {
     try {
       final preview = await transfers.preview(session, path);
       if (!context.mounted) return;
+      final sizeBytes = (attributes ?? entry.attr).size ?? 0;
+      final canEdit =
+          !preview.binary &&
+          sizeBytes <= maxRemoteTextBytes &&
+          session.client != null;
       await showDesignSheet<void>(
         context,
         palette: settings.palette,
         builder: (ctx) => FilePreviewSheet(
           name: entry.filename,
-          size: fileSize(ctx, (attributes ?? entry.attr).size ?? 0),
+          size: fileSize(ctx, sizeBytes),
           content: preview.binary
               ? AppLocalizations.of(ctx).previewBinary
               : preview.content,
           truncated: preview.truncated,
           palette: settings.palette,
           transparency: settings.transparency,
+          onEdit: !canEdit
+              ? null
+              : () {
+                  Navigator.pop(ctx);
+                  final client = session.client;
+                  if (client == null || !context.mounted) return;
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => RemoteTextEditorPage(
+                        path: path,
+                        service: RemoteTextService(
+                          SftpRemoteTextBackend(client),
+                        ),
+                        settings: settings,
+                        onDownload: () {
+                          if (session.connection.status ==
+                              ConnectionStatus.connected) {
+                            download(session, path, entry.filename);
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                },
           onExport: () {
             Navigator.pop(ctx);
             if (session.connection.status == ConnectionStatus.connected) {

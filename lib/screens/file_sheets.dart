@@ -14,6 +14,7 @@ class FilePreviewSheet extends StatelessWidget {
     required this.palette,
     required this.transparency,
     this.local = false,
+    this.onEdit,
     this.onExport,
     this.onDelete,
     this.truncated = false,
@@ -22,7 +23,7 @@ class FilePreviewSheet extends StatelessWidget {
   final AppPalette palette;
   final double transparency;
   final bool local, truncated;
-  final VoidCallback? onExport, onDelete;
+  final VoidCallback? onEdit, onExport, onDelete;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -56,6 +57,13 @@ class FilePreviewSheet extends StatelessWidget {
             palette: palette,
             onPressed: () => Navigator.pop(context),
           ),
+          if (onEdit != null)
+            ActionButton(
+              label: s.edit,
+              palette: palette,
+              icon: 'edit',
+              onPressed: onEdit,
+            ),
           ActionButton(
             label: local ? s.share : s.downloadLocal,
             palette: palette,
