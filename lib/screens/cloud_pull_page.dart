@@ -119,6 +119,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         localSyncHosts(workspace),
         forwards: localSyncForwards(workspace),
         commands: localSyncQuickCommands(workspace),
+        telnets: localSyncTelnets(workspace),
+        moshes: localSyncMoshes(workspace),
       );
       if (!mounted) {
         worker.close();
@@ -195,7 +197,17 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           mergedCommands =
               (commands['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
           localCommands =
-              (commands['local'] as Map?)?.cast<String, dynamic>() ?? const {};
+              (commands['local'] as Map?)?.cast<String, dynamic>() ?? const {},
+          telnets = (p['telnets'] as Map?)?.cast<String, dynamic>() ?? const {},
+          mergedTelnets =
+              (telnets['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
+          localTelnets =
+              (telnets['local'] as Map?)?.cast<String, dynamic>() ?? const {},
+          moshes = (p['moshes'] as Map?)?.cast<String, dynamic>() ?? const {},
+          mergedMoshes =
+              (moshes['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
+          localMoshes =
+              (moshes['local'] as Map?)?.cast<String, dynamic>() ?? const {};
       final updates = syncUpdates(
         workspace,
         merged,
@@ -237,12 +249,36 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           .cast<String>()
           .where(localCommands.containsKey)
           .toSet();
+      final telnetUpdates = syncTelnetUpdates(
+        workspace,
+        mergedTelnets,
+        mergedTelnets.keys.where(
+          (id) => jsonEncode(mergedTelnets[id]) != jsonEncode(localTelnets[id]),
+        ),
+      );
+      final deletedTelnet = ((telnets['deleted'] as List?) ?? const [])
+          .cast<String>()
+          .where(localTelnets.containsKey)
+          .toSet();
+      final moshUpdates = syncMoshUpdates(
+        workspace,
+        mergedMoshes,
+        mergedMoshes.keys.where(
+          (id) => jsonEncode(mergedMoshes[id]) != jsonEncode(localMoshes[id]),
+        ),
+      );
+      final deletedMosh = ((moshes['deleted'] as List?) ?? const [])
+          .cast<String>()
+          .where(localMoshes.containsKey)
+          .toSet();
       final receipt = const Uuid().v4();
       await worker.prepare(
         merged.keys,
         receipt,
         forwardIds: mergedForwards.keys,
         commandIds: mergedCommands.keys,
+        telnetIds: mergedTelnets.keys,
+        moshIds: mergedMoshes.keys,
       );
       if (!mounted) return;
       try {
@@ -256,6 +292,10 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           deletedForwards: deletedForwards,
           commandUpdates: commandUpdates,
           deletedCommands: deletedCommands,
+          telnetUpdates: telnetUpdates,
+          deletedTelnet: deletedTelnet,
+          moshUpdates: moshUpdates,
+          deletedMosh: deletedMosh,
         );
         await worker.finish(receipt);
       } catch (_) {

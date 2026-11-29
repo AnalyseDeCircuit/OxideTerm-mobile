@@ -2,6 +2,8 @@ import 'host_profile.dart';
 
 enum ConnectionStatus { connected, disconnected, connecting }
 
+enum SessionProtocol { ssh, mosh, telnet }
+
 class StagedFileInfo {
   const StagedFileInfo({
     this.id = '',
@@ -33,6 +35,7 @@ class TerminalSessionInfo {
     required this.host,
     required this.command,
     required this.status,
+    this.protocol = SessionProtocol.ssh,
     this.latency = '',
     this.exited = false,
     this.exitCode,
@@ -40,6 +43,7 @@ class TerminalSessionInfo {
   final String id, connectionId, command, latency;
   final HostProfile host;
   final ConnectionStatus status;
+  final SessionProtocol protocol;
   final bool exited;
   final int? exitCode;
 }

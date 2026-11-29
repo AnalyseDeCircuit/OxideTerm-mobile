@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../workspace/host_profile.dart';
+import '../workspace/mosh_profile.dart';
 import '../workspace/quick_command.dart';
+import '../workspace/telnet_profile.dart';
 import '../workspace/tunnel_rule.dart';
 import '../workspace/workspace.dart';
 
@@ -202,6 +204,146 @@ List<QuickCommand> syncQuickCommandUpdates(
           body: cfg['body'] as String,
           hostId: keepHost,
           favorite: prior?.favorite ?? false,
+        );
+      }(),
+  ];
+}
+
+List<Map<String, Object?>> localSyncTelnets(Workspace workspace) {
+  final groups = {for (final g in workspace.groups) g.id: g.name};
+  return [
+    for (final t in workspace.telnetProfiles)
+      {
+        'id': t.id,
+        'name': t.name,
+        'group': groups[t.groupId],
+        'host': t.address,
+        'port': t.port,
+        'input_line_ending': t.inputLineEnding.wireName,
+        'output_line_ending': t.outputLineEnding.wireName,
+      },
+  ];
+}
+
+List<({TelnetProfile profile, String? group})> syncTelnetUpdates(
+  Workspace workspace,
+  Map<String, dynamic> rows,
+  Iterable<String> ids,
+) => [
+  for (final id in ids)
+    () {
+      final fields = rows[id] as Map;
+      final cfg = fields['configuration'] as Map;
+      return (
+        profile: TelnetProfile(
+          id: id,
+          name: fields['name'] as String? ?? id,
+          address: cfg['host'] as String,
+          port: cfg['port'] as int,
+          inputLineEnding: TelnetLineEnding.fromWire(
+            cfg['input_line_ending'] as String?,
+          ),
+          outputLineEnding: TelnetLineEnding.fromWire(
+            cfg['output_line_ending'] as String?,
+          ),
+        ),
+        group: fields['group'] as String?,
+      );
+    }(),
+];
+
+String _moshIdentity(String host, int port, String username, String authType) =>
+    jsonEncode([host, port, username, authType]);
+
+List<Map<String, Object?>> localSyncMoshes(Workspace workspace) {
+  final groups = {for (final g in workspace.groups) g.id: g.name};
+  return [
+    for (final m in workspace.moshProfiles)
+      {
+        'id': m.id,
+        'name': m.name,
+        'group': groups[m.groupId],
+        'host': m.address,
+        'ssh_port': m.sshPort,
+        'username': m.username,
+        'auth_type': switch (m.authentication) {
+          Authentication.keyboardInteractive => 'keyboard_interactive',
+          final auth => auth.name,
+        },
+        'empty_password':
+            m.useEmptyPassword && m.authentication == Authentication.password,
+        'server_executable': m.serverExecutable,
+        'udp_host_override': m.udpHostOverride,
+        'udp_port': m.udpPort.toJson(),
+        'ip_family': m.ipFamily.wireName,
+        'prediction': m.prediction.wireName,
+        'locale': m.locale,
+      },
+  ];
+}
+
+List<({MoshProfile profile, String? group})> syncMoshUpdates(
+  Workspace workspace,
+  Map<String, dynamic> rows,
+  Iterable<String> ids,
+) {
+  final old = {for (final m in workspace.moshProfiles) m.id: m};
+  return [
+    for (final id in ids)
+      () {
+        final fields = rows[id] as Map;
+        final cfg = fields['configuration'] as Map;
+        final authType = cfg['auth_type'] as String;
+        final prior = old[id];
+        final priorAuth = prior == null
+            ? null
+            : switch (prior.authentication) {
+                Authentication.keyboardInteractive => 'keyboard_interactive',
+                final auth => auth.name,
+              };
+        final sameIdentity =
+            prior != null &&
+            _moshIdentity(
+                  prior.address,
+                  prior.sshPort,
+                  prior.username,
+                  priorAuth!,
+                ) ==
+                _moshIdentity(
+                  cfg['host'] as String,
+                  cfg['ssh_port'] as int,
+                  cfg['username'] as String,
+                  authType,
+                );
+        return (
+          profile: MoshProfile(
+            id: id,
+            name: fields['name'] as String? ?? id,
+            address: cfg['host'] as String,
+            sshPort: cfg['ssh_port'] as int,
+            username: cfg['username'] as String,
+            authentication: switch (authType) {
+              'key' => Authentication.key,
+              'password' => Authentication.password,
+              'keyboard_interactive' => Authentication.keyboardInteractive,
+              _ => throw const FormatException(),
+            },
+            keyId: sameIdentity ? prior.keyId : null,
+            useEmptyPassword: cfg['empty_password'] == true,
+            serverExecutable:
+                cfg['server_executable'] as String? ??
+                MoshProfile.defaultServerExecutable,
+            udpHostOverride: cfg['udp_host_override'] as String?,
+            udpPort: MoshUdpPortSelection.fromJson(
+              (cfg['udp_port'] as Map?)?.cast<String, dynamic>(),
+            ),
+            ipFamily: MoshIpFamily.fromWire(cfg['ip_family'] as String?),
+            prediction: MoshPredictionMode.fromWire(
+              cfg['prediction'] as String?,
+            ),
+            locale: cfg['locale'] as String?,
+          ),
+          group: fields['group'] as String?,
         );
       }(),
   ];

@@ -7,11 +7,15 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../files/local_files.dart';
+import '../protocols/mosh_client.dart';
+import '../protocols/telnet_client.dart';
 import '../terminal/highlight.dart';
 import '../terminal/mobile_terminal.dart';
 import '../terminal/terminal_file_channel.dart';
 import '../workspace/host_profile.dart';
+import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
+import '../workspace/telnet_profile.dart';
 import '../workspace/tunnel_rule.dart';
 import 'known_hosts.dart';
 import 'credentials.dart';
@@ -86,9 +90,10 @@ abstract interface class ConnectionPrompts {
 }
 
 class SshConnection {
-  SshConnection(this.host);
+  SshConnection(this.host, {this.protocol = SessionProtocol.ssh});
   final id = const Uuid().v4();
   final HostProfile host;
+  final SessionProtocol protocol;
   ConnectionStatus status = ConnectionStatus.connecting;
   ConnectionFailure? failure;
   int? socketErrorCode;
@@ -130,14 +135,22 @@ class SshConnection {
 }
 
 class TerminalSession {
-  TerminalSession(this.connection);
+  TerminalSession(this.connection, {this.telnetProfile, this.moshProfile});
   final id = const Uuid().v4();
   final SshConnection connection;
+  final TelnetProfile? telnetProfile;
+  final MoshProfile? moshProfile;
+  SessionProtocol get protocol => connection.protocol;
   final terminal = MobileTerminal();
   ({bool custom, bool semantic, SemanticMode mode})? highlightOverride;
   SSHSession? _channel;
   TerminalFileChannel? _fileChannel;
   StreamSubscription<String>? _stderr;
+  TelnetClient? _telnet;
+  StreamSubscription<Uint8List>? _telnetOut;
+  MoshClientSession? _mosh;
+  StreamSubscription<Uint8List>? _moshOut;
+  StreamSubscription<MoshLinkState>? _moshStateSub;
   TerminalFileTransfer? _interruptedTransfer;
   TerminalFileTransfer? get fileTransfer =>
       _fileChannel?.transfer ?? _interruptedTransfer;
@@ -151,12 +164,16 @@ class TerminalSession {
   int? exitCode;
   bool opening = false;
   ConnectionFailure? failure;
+  TelnetFailure? telnetFailure;
+  MoshLaunchFailure? moshFailure;
+  MoshLinkState? moshLinkState;
   TerminalSessionInfo get info => TerminalSessionInfo(
     id: id,
     connectionId: connection.id,
     host: connection.host,
     command: '',
     status: connection.status,
+    protocol: protocol,
     exited: exited,
     exitCode: exitCode,
   );
@@ -1127,8 +1144,275 @@ class SshConnections extends ChangeNotifier {
     }
   }
 
+  TerminalSession openTelnet(TelnetProfile profile) {
+    final carrier = SshConnection(
+      HostProfile(
+        id: profile.id,
+        name: profile.name,
+        address: profile.address,
+        port: profile.port,
+        username: '',
+        authentication: Authentication.password,
+        groupId: profile.groupId,
+      ),
+      protocol: SessionProtocol.telnet,
+    );
+    _connections.add(carrier);
+    final session = TerminalSession(carrier, telnetProfile: profile);
+    _sessions.add(session);
+    _notify();
+    unawaited(reconnectTelnet(session));
+    return session;
+  }
+
+  Future<void> reconnectTelnet(TerminalSession session) async {
+    final profile = session.telnetProfile;
+    if (profile == null || !_sessions.contains(session)) return;
+    final connection = session.connection;
+    final generation = ++connection._generation;
+    bool current() =>
+        !_disposed &&
+        _sessions.contains(session) &&
+        connection._generation == generation;
+    _closeChannel(session);
+    connection.status = ConnectionStatus.connecting;
+    connection.failure = null;
+    connection.socketErrorCode = null;
+    session.opening = true;
+    session.exited = false;
+    session.exitCode = null;
+    session.failure = null;
+    session.telnetFailure = null;
+    _notify();
+    try {
+      final client = await TelnetClient.connect(
+        host: profile.address,
+        port: profile.port,
+        inputLineEnding: profile.inputLineEnding,
+        outputLineEnding: profile.outputLineEnding,
+        columns: session.terminal.viewWidth,
+        rows: session.terminal.viewHeight,
+      );
+      if (!current()) {
+        unawaited(client.close());
+        return;
+      }
+      session._telnet = client;
+      connection.status = ConnectionStatus.connected;
+      connection.everConnected = true;
+      session.terminal.inputEnabled = true;
+      session.terminal.onOutput = (text) {
+        if (current() && session.terminal.inputEnabled) {
+          client.sendText(text);
+        }
+      };
+      session.terminal.onResize = (width, height, _, _) {
+        if (current() && session.terminal.inputEnabled) {
+          client.resize(width, height);
+        }
+      };
+      session._telnetOut = client.stdout.listen((bytes) {
+        if (current() && session._telnet == client) {
+          session.terminal.write(utf8.decode(bytes, allowMalformed: true));
+        }
+      });
+      unawaited(
+        client.done.whenComplete(() {
+          if (!current() || session._telnet != client) return;
+          session.terminal.inputEnabled = false;
+          session.terminal.clearModifiers();
+          session.exited = true;
+          connection.status = ConnectionStatus.disconnected;
+          _notify();
+        }),
+      );
+    } on TelnetException catch (e) {
+      if (current()) {
+        session.telnetFailure = e.failure;
+        connection.socketErrorCode = e.socketErrorCode;
+        connection.status = ConnectionStatus.disconnected;
+        connection.failure = switch (e.failure) {
+          TelnetFailure.timeout => ConnectionFailure.timeout,
+          TelnetFailure.refused => ConnectionFailure.refused,
+          TelnetFailure.unreachable => ConnectionFailure.unreachable,
+          TelnetFailure.network => ConnectionFailure.network,
+        };
+      }
+    } catch (_) {
+      if (current()) {
+        session.telnetFailure = TelnetFailure.network;
+        connection.status = ConnectionStatus.disconnected;
+        connection.failure = ConnectionFailure.network;
+      }
+    } finally {
+      if (current()) {
+        session.opening = false;
+        _notify();
+      }
+    }
+  }
+
+  TerminalSession openMosh(MoshProfile profile, ConnectionPrompts prompts) {
+    final carrier = SshConnection(
+      profile.toBootstrapHost(),
+      protocol: SessionProtocol.mosh,
+    );
+    _connections.add(carrier);
+    final session = TerminalSession(carrier, moshProfile: profile);
+    _sessions.add(session);
+    _notify();
+    unawaited(reconnectMosh(session, prompts));
+    return session;
+  }
+
+  Future<void> reconnectMosh(
+    TerminalSession session,
+    ConnectionPrompts prompts,
+  ) async {
+    final profile = session.moshProfile;
+    if (profile == null || !_sessions.contains(session)) return;
+    final connection = session.connection;
+    final generation = ++connection._generation;
+    bool current() =>
+        !_disposed &&
+        _sessions.contains(session) &&
+        connection._generation == generation;
+    _closeChannel(session);
+    connection.status = ConnectionStatus.connecting;
+    connection.failure = null;
+    connection.socketErrorCode = null;
+    session.opening = true;
+    session.exited = false;
+    session.exitCode = null;
+    session.failure = null;
+    session.moshFailure = null;
+    session.moshLinkState = MoshLinkState.connecting;
+    _notify();
+    SSHClient? bootstrapClient;
+    try {
+      bootstrapClient = await _dial(
+        connection,
+        profile.toBootstrapHost(),
+        prompts,
+        current,
+        null,
+        null,
+        isTarget: true,
+        rememberPasswords: true,
+        useSavedPassword: true,
+      );
+      if (!current()) return;
+      final execChannel = await bootstrapClient.execute(
+        buildMoshBootstrapCommand(profile),
+      );
+      final stdoutBytes = <int>[];
+      final stderrBytes = <int>[];
+      await Future.wait([
+        execChannel.stdout.forEach(stdoutBytes.addAll),
+        execChannel.stderr.forEach(stderrBytes.addAll),
+        execChannel.done,
+      ]).timeout(const Duration(seconds: 15));
+      final exitCode = execChannel.exitCode;
+      final clientToClose = bootstrapClient;
+      bootstrapClient = null;
+      unawaited(_closeClient(clientToClose));
+      if (!current()) return;
+
+      final server = parseMoshBootstrapOutput(
+        stdout: utf8.decode(stdoutBytes, allowMalformed: true),
+        stderr: utf8.decode(stderrBytes, allowMalformed: true),
+        exitCode: exitCode,
+        connectHost: profile.udpHostOverride?.trim().isNotEmpty == true
+            ? profile.udpHostOverride!.trim()
+            : profile.address,
+      );
+      final mosh = await MoshClientSession.connect(
+        server: server,
+        ipFamily: profile.ipFamily,
+        columns: session.terminal.viewWidth,
+        rows: session.terminal.viewHeight,
+      );
+      if (!current()) {
+        unawaited(mosh.close());
+        return;
+      }
+      session._mosh = mosh;
+      session.moshLinkState = mosh.state;
+      connection.status = ConnectionStatus.connected;
+      connection.everConnected = true;
+      session.terminal.inputEnabled = true;
+      session.terminal.onOutput = (text) {
+        if (current() && session.terminal.inputEnabled) {
+          mosh.send(utf8.encode(text));
+        }
+      };
+      session.terminal.onResize = (width, height, _, _) {
+        if (current() && session.terminal.inputEnabled) {
+          mosh.resize(width, height);
+        }
+      };
+      session._moshOut = mosh.stdout.listen((bytes) {
+        if (current() && session._mosh == mosh) {
+          session.terminal.write(utf8.decode(bytes, allowMalformed: true));
+        }
+      });
+      session._moshStateSub = mosh.states.listen((state) {
+        if (current() && session._mosh == mosh) {
+          session.moshLinkState = state;
+          _notify();
+        }
+      });
+      unawaited(
+        mosh.done.whenComplete(() {
+          if (!current() || session._mosh != mosh) return;
+          session.terminal.inputEnabled = false;
+          session.terminal.clearModifiers();
+          session.moshLinkState = MoshLinkState.closed;
+          session.exited = true;
+          connection.status = ConnectionStatus.disconnected;
+          _notify();
+        }),
+      );
+    } on MoshLaunchException catch (e) {
+      if (current()) {
+        session.moshFailure = e.failure;
+        session.moshLinkState = MoshLinkState.closed;
+        connection.status = ConnectionStatus.disconnected;
+      }
+    } catch (e) {
+      if (current()) {
+        final (failure, code) = _classifyConnectionError(e);
+        connection.failure = failure;
+        connection.socketErrorCode = code;
+        session.moshFailure = failure == ConnectionFailure.cancelled
+            ? MoshLaunchFailure.cancelled
+            : MoshLaunchFailure.sshFailed;
+        session.moshLinkState = MoshLinkState.closed;
+        connection.status = ConnectionStatus.disconnected;
+      }
+    } finally {
+      if (bootstrapClient != null) {
+        unawaited(_closeClient(bootstrapClient));
+      }
+      if (current()) {
+        session.opening = false;
+        _notify();
+      }
+    }
+  }
+
+  void rehomeMoshSessions() {
+    for (final session in _sessions) {
+      final mosh = session._mosh;
+      if (mosh != null && !session.exited) {
+        unawaited(mosh.rehome().catchError((Object _) {}));
+      }
+    }
+  }
+
   Future<void> check(SshConnection connection) async {
-    if (connection._probing ||
+    if (connection.protocol != SessionProtocol.ssh ||
+        connection._probing ||
         connection.status != ConnectionStatus.connected) {
       return;
     }
@@ -1149,6 +1433,7 @@ class SshConnections extends ChangeNotifier {
     for (final connection in _connections) {
       unawaited(check(connection));
     }
+    rehomeMoshSessions();
   }
 
   void disconnect(SshConnection connection) {
@@ -1196,6 +1481,18 @@ class SshConnections extends ChangeNotifier {
     channel?.close();
     unawaited(session._stderr?.cancel());
     session._stderr = null;
+    final telnet = session._telnet;
+    session._telnet = null;
+    unawaited(session._telnetOut?.cancel());
+    session._telnetOut = null;
+    if (telnet != null) unawaited(telnet.close());
+    final mosh = session._mosh;
+    session._mosh = null;
+    unawaited(session._moshOut?.cancel());
+    session._moshOut = null;
+    unawaited(session._moshStateSub?.cancel());
+    session._moshStateSub = null;
+    if (mosh != null) unawaited(mosh.close());
   }
 
   void _release(SshConnection connection) {

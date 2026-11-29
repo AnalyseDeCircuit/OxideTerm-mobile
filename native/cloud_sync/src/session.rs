@@ -59,6 +59,58 @@ pub struct LocalQuickCommand {
     name: String,
     body: String,
 }
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TelnetView {
+    pub host: String,
+    pub port: u16,
+    pub input_line_ending: String,
+    pub output_line_ending: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalTelnet {
+    id: String,
+    name: String,
+    group: Option<String>,
+    host: String,
+    port: u16,
+    input_line_ending: String,
+    output_line_ending: String,
+}
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct MoshView {
+    pub host: String,
+    pub ssh_port: u16,
+    pub username: String,
+    pub auth_type: String,
+    pub empty_password: bool,
+    pub server_executable: String,
+    pub udp_host_override: Option<String>,
+    pub udp_port: Value,
+    pub ip_family: String,
+    pub prediction: String,
+    pub locale: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalMosh {
+    id: String,
+    name: String,
+    group: Option<String>,
+    host: String,
+    ssh_port: u16,
+    username: String,
+    auth_type: String,
+    empty_password: bool,
+    server_executable: String,
+    udp_host_override: Option<String>,
+    udp_port: Value,
+    ip_family: String,
+    prediction: String,
+    locale: Option<String>,
+}
 
 fn check(e: &Endpoint) -> Result<()> {
     ensure!(
@@ -405,6 +457,275 @@ fn command_config(base: Option<&Value>, c: &LocalQuickCommand, created_ms: u64) 
     Ok(out)
 }
 
+fn normalize_line_ending(value: Option<&str>) -> Result<String> {
+    let ending = value.unwrap_or("none");
+    ensure!(
+        matches!(ending, "none" | "lf" | "crlf" | "cr"),
+        "Invalid Telnet line ending"
+    );
+    Ok(ending.into())
+}
+fn telnet_view(config: &Value) -> Result<TelnetView> {
+    ensure!(
+        matches!(
+            config["upstream_proxy"]["mode"].as_str(),
+            None | Some("direct" | "use_global")
+        ) && config["pre_connect_command"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty()),
+        "Unsupported Telnet configuration"
+    );
+    let host = config["host"].as_str().unwrap_or_default().trim();
+    let port: u16 = config["port"]
+        .as_u64()
+        .and_then(|n| n.try_into().ok())
+        .unwrap_or(0);
+    ensure!(!host.is_empty() && port > 0, "Invalid Telnet endpoint");
+    Ok(TelnetView {
+        host: host.into(),
+        port,
+        input_line_ending: normalize_line_ending(config["input_line_ending"].as_str())?,
+        output_line_ending: normalize_line_ending(config["output_line_ending"].as_str())?,
+    })
+}
+fn telnet_config(base: Option<&Value>, t: &LocalTelnet, created: &str) -> Result<Value> {
+    let view = TelnetView {
+        host: t.host.trim().into(),
+        port: t.port,
+        input_line_ending: normalize_line_ending(Some(t.input_line_ending.as_str()))?,
+        output_line_ending: normalize_line_ending(Some(t.output_line_ending.as_str()))?,
+    };
+    ensure!(
+        !t.name.trim().is_empty() && !view.host.is_empty() && view.port > 0,
+        "Invalid Telnet profile"
+    );
+    if let Some(prev) = base {
+        if let Ok(old) = telnet_view(prev) {
+            if old == view {
+                return Ok(prev.clone());
+            }
+        }
+    }
+    let mut out = base.cloned().unwrap_or_else(|| {
+        json!({
+            "id": t.id,
+            "created_at": created,
+        })
+    });
+    out["host"] = json!(view.host);
+    out["port"] = json!(view.port);
+    out["input_line_ending"] = json!(view.input_line_ending);
+    out["output_line_ending"] = json!(view.output_line_ending);
+    if !out["created_at"].is_string() && !created.is_empty() {
+        out["created_at"] = json!(created);
+    }
+    Ok(out)
+}
+fn normalize_optional_text(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+}
+fn normalize_mosh_udp_port(value: &Value) -> Result<Value> {
+    if value.is_null() {
+        return Ok(json!({"mode": "automatic"}));
+    }
+    match value["mode"].as_str() {
+        Some("automatic") => Ok(json!({"mode": "automatic"})),
+        Some("fixed") => {
+            let port: u16 = value["port"]
+                .as_u64()
+                .and_then(|n| n.try_into().ok())
+                .unwrap_or(0);
+            ensure!(port > 0, "Invalid fixed Mosh UDP port");
+            Ok(json!({"mode": "fixed", "port": port}))
+        }
+        Some("range") => {
+            let start: u16 = value["start"]
+                .as_u64()
+                .and_then(|n| n.try_into().ok())
+                .unwrap_or(0);
+            let end: u16 = value["end"]
+                .as_u64()
+                .and_then(|n| n.try_into().ok())
+                .unwrap_or(0);
+            ensure!(start > 0 && end >= start, "Invalid Mosh UDP port range");
+            Ok(json!({"mode": "range", "start": start, "end": end}))
+        }
+        _ => bail!("Invalid Mosh UDP port selection"),
+    }
+}
+fn normalize_mosh_ip_family(value: Option<&str>) -> Result<String> {
+    let family = value.unwrap_or("auto");
+    ensure!(
+        matches!(family, "auto" | "ipv4" | "ipv6"),
+        "Invalid Mosh IP family"
+    );
+    Ok(family.into())
+}
+fn normalize_mosh_prediction(value: Option<&str>) -> Result<String> {
+    let mode = value.unwrap_or("adaptive");
+    ensure!(
+        matches!(mode, "adaptive" | "always" | "never"),
+        "Invalid Mosh prediction mode"
+    );
+    Ok(mode.into())
+}
+fn mosh_view(config: &Value) -> Result<MoshView> {
+    ensure!(
+        config["proxy_chain"].as_array().is_none_or(Vec::is_empty)
+            && config["legacy_ssh_compatibility"] != true
+            && config["ssh_algorithms"]
+                .as_object()
+                .is_none_or(|m| m.values().all(|x| x.as_array().is_some_and(Vec::is_empty)))
+            && config["pre_connect_command"]
+                .as_str()
+                .is_none_or(|s| s.trim().is_empty()),
+        "Unsupported Mosh configuration"
+    );
+    let host = config["host"].as_str().unwrap_or_default().trim();
+    let ssh_port: u16 = config["ssh_port"]
+        .as_u64()
+        .and_then(|n| n.try_into().ok())
+        .unwrap_or(22);
+    let username = config["username"].as_str().unwrap_or_default().trim();
+    ensure!(
+        !host.is_empty() && ssh_port > 0 && !username.is_empty(),
+        "Invalid Mosh endpoint"
+    );
+    let auth = &config["auth"];
+    let raw_type = auth["type"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("Missing Mosh authentication"))?;
+    let (auth_type, empty_password) = match raw_type {
+        "password" => ("password", auth["empty_password"] == true),
+        "key" | "managed_key" => ("key", false),
+        "keyboard_interactive" => ("keyboard_interactive", false),
+        _ => bail!("Unsupported Mosh authentication"),
+    };
+    let server_executable = config["server_executable"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("mosh-server");
+    Ok(MoshView {
+        host: host.into(),
+        ssh_port,
+        username: username.into(),
+        auth_type: auth_type.into(),
+        empty_password,
+        server_executable: server_executable.into(),
+        udp_host_override: normalize_optional_text(config["udp_host_override"].as_str()),
+        udp_port: normalize_mosh_udp_port(&config["udp_port"])?,
+        ip_family: normalize_mosh_ip_family(config["ip_family"].as_str())?,
+        prediction: normalize_mosh_prediction(config["prediction"].as_str())?,
+        locale: normalize_optional_text(config["locale"].as_str()),
+    })
+}
+fn mosh_auth_has_desktop_credentials(auth: &Value) -> bool {
+    [
+        "key_path",
+        "cert_path",
+        "key_id",
+        "keychain_id",
+        "passphrase_keychain_id",
+    ]
+    .iter()
+    .any(|k| auth[k].as_str().is_some_and(|s| !s.is_empty()))
+}
+fn mosh_config(base: Option<&Value>, m: &LocalMosh, created: &str) -> Result<Value> {
+    ensure!(
+        matches!(
+            m.auth_type.as_str(),
+            "key" | "password" | "keyboard_interactive"
+        ),
+        "Invalid Mosh authentication"
+    );
+    if m.empty_password {
+        ensure!(m.auth_type == "password", "Invalid Mosh empty password");
+    }
+    let view = MoshView {
+        host: m.host.trim().into(),
+        ssh_port: m.ssh_port,
+        username: m.username.trim().into(),
+        auth_type: m.auth_type.clone(),
+        empty_password: m.empty_password,
+        server_executable: m.server_executable.trim().into(),
+        udp_host_override: normalize_optional_text(m.udp_host_override.as_deref()),
+        udp_port: normalize_mosh_udp_port(&m.udp_port)?,
+        ip_family: normalize_mosh_ip_family(Some(m.ip_family.as_str()))?,
+        prediction: normalize_mosh_prediction(Some(m.prediction.as_str()))?,
+        locale: normalize_optional_text(m.locale.as_deref()),
+    };
+    ensure!(
+        !m.name.trim().is_empty()
+            && !view.host.is_empty()
+            && view.ssh_port > 0
+            && !view.username.is_empty()
+            && !view.server_executable.is_empty(),
+        "Invalid Mosh profile"
+    );
+    let old = base.map(mosh_view).transpose()?;
+    if old.as_ref().is_some_and(|o| o == &view) {
+        return Ok(base.unwrap().clone());
+    }
+    let mut out = base.cloned().unwrap_or_else(|| {
+        json!({
+            "id": m.id,
+            "legacy_ssh_compatibility": false,
+            "created_at": created,
+        })
+    });
+    // Never silently authorize desktop key/keychain references on a changed network target.
+    if let Some(o) = &old {
+        if (o.host.as_str(), o.ssh_port, o.username.as_str())
+            != (view.host.as_str(), view.ssh_port, view.username.as_str())
+            && mosh_auth_has_desktop_credentials(&out["auth"])
+        {
+            bail!("Rebind desktop Mosh credentials before changing this endpoint");
+        }
+    }
+    out["host"] = json!(view.host);
+    out["ssh_port"] = json!(view.ssh_port);
+    out["username"] = json!(view.username);
+    out["server_executable"] = json!(view.server_executable);
+    out["udp_port"] = view.udp_port;
+    out["ip_family"] = json!(view.ip_family);
+    out["prediction"] = json!(view.prediction);
+    if let Some(udp_host) = view.udp_host_override {
+        out["udp_host_override"] = json!(udp_host);
+    } else if let Some(obj) = out.as_object_mut() {
+        obj.remove("udp_host_override");
+    }
+    if let Some(locale) = view.locale {
+        out["locale"] = json!(locale);
+    } else if let Some(obj) = out.as_object_mut() {
+        obj.remove("locale");
+    }
+    if old
+        .as_ref()
+        .is_none_or(|o| o.auth_type != view.auth_type || o.empty_password != view.empty_password)
+    {
+        out["auth"] = match view.auth_type.as_str() {
+            "password" => {
+                let mut auth = json!({"type": "password"});
+                if view.empty_password {
+                    auth["empty_password"] = json!(true);
+                }
+                auth
+            }
+            "key" => json!({"type": "key", "key_path": "", "has_passphrase": false}),
+            "keyboard_interactive" => json!({"type": "keyboard_interactive"}),
+            _ => bail!("Invalid Mosh authentication"),
+        };
+    }
+    if !out["created_at"].is_string() && !created.is_empty() {
+        out["created_at"] = json!(created);
+    }
+    Ok(out)
+}
+
 fn resource_of(kind: &str, id: &str) -> SyncResource {
     SyncResource {
         kind: kind.into(),
@@ -421,11 +742,14 @@ fn field_of(kind: &str, id: &str, group: &str) -> SyncField {
     }
 }
 fn is_synced_kind(kind: &str) -> bool {
-    matches!(kind, "connection" | "forward" | "quick_command")
+    matches!(
+        kind,
+        "connection" | "forward" | "quick_command" | "telnet" | "mosh"
+    )
 }
 fn owned(f: &SyncField) -> bool {
     match f.resource.kind.as_str() {
-        "connection" => matches!(
+        "connection" | "telnet" | "mosh" => matches!(
             f.group.as_str(),
             "$present" | "name" | "group" | "configuration"
         ),
@@ -447,6 +771,8 @@ fn display(kind: &str, group: &str, v: Option<&FieldValue>) -> Result<Value> {
         "connection" => configuration_view(&raw),
         "forward" => Ok(serde_json::to_value(forward_view(&raw)?)?),
         "quick_command" => Ok(serde_json::to_value(command_view(&raw)?)?),
+        "telnet" => Ok(serde_json::to_value(telnet_view(&raw)?)?),
+        "mosh" => Ok(serde_json::to_value(mosh_view(&raw)?)?),
         _ => Ok(raw),
     }
 }
@@ -487,6 +813,8 @@ impl Session {
         hosts: Vec<LocalHost>,
         forwards: Vec<LocalForward>,
         commands: Vec<LocalQuickCommand>,
+        telnets: Vec<LocalTelnet>,
+        moshes: Vec<LocalMosh>,
         created: &str,
         created_ms: u64,
     ) -> Result<Value> {
@@ -687,6 +1015,91 @@ impl Session {
                 FieldValue::encode(&configuration)?,
             );
         }
+        for t in telnets {
+            ensure!(
+                !t.id.is_empty() && seen.insert(("telnet".into(), t.id.clone())),
+                "Duplicate Telnet profile"
+            );
+            let id = &t.id;
+            let key = ("telnet".into(), id.clone());
+            if self.excluded.contains(&key) {
+                continue;
+            }
+            let prev = base
+                .get(&field_of("telnet", id, "configuration"))
+                .or_else(|| remote.get(&field_of("telnet", id, "configuration")))
+                .map(FieldValue::decode::<Value>)
+                .transpose()?;
+            let configuration = match telnet_config(prev.as_ref(), &t, created) {
+                Ok(v) => v,
+                Err(_) if prev.is_some() => {
+                    self.excluded.insert(key);
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            current.insert(
+                field_of("telnet", id, "$present"),
+                FieldValue::encode(&true)?,
+            );
+            current.insert(field_of("telnet", id, "name"), FieldValue::encode(&t.name)?);
+            if let Some(group) = &t.group {
+                current.insert(field_of("telnet", id, "group"), FieldValue::encode(group)?);
+            } else if base
+                .get(&field_of("telnet", id, "group"))
+                .is_some_and(|v| v.decode::<Value>().ok() == Some(Value::Null))
+            {
+                current.insert(
+                    field_of("telnet", id, "group"),
+                    FieldValue::encode(&Value::Null)?,
+                );
+            }
+            current.insert(
+                field_of("telnet", id, "configuration"),
+                FieldValue::encode(&configuration)?,
+            );
+        }
+        for m in moshes {
+            ensure!(
+                !m.id.is_empty() && seen.insert(("mosh".into(), m.id.clone())),
+                "Duplicate Mosh profile"
+            );
+            let id = &m.id;
+            let key = ("mosh".into(), id.clone());
+            if self.excluded.contains(&key) {
+                continue;
+            }
+            let prev = base
+                .get(&field_of("mosh", id, "configuration"))
+                .or_else(|| remote.get(&field_of("mosh", id, "configuration")))
+                .map(FieldValue::decode::<Value>)
+                .transpose()?;
+            let configuration = match mosh_config(prev.as_ref(), &m, created) {
+                Ok(v) => v,
+                Err(_) if prev.is_some() => {
+                    self.excluded.insert(key);
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            current.insert(field_of("mosh", id, "$present"), FieldValue::encode(&true)?);
+            current.insert(field_of("mosh", id, "name"), FieldValue::encode(&m.name)?);
+            if let Some(group) = &m.group {
+                current.insert(field_of("mosh", id, "group"), FieldValue::encode(group)?);
+            } else if base
+                .get(&field_of("mosh", id, "group"))
+                .is_some_and(|v| v.decode::<Value>().ok() == Some(Value::Null))
+            {
+                current.insert(
+                    field_of("mosh", id, "group"),
+                    FieldValue::encode(&Value::Null)?,
+                );
+            }
+            current.insert(
+                field_of("mosh", id, "configuration"),
+                FieldValue::encode(&configuration)?,
+            );
+        }
         let mut selected = BTreeSet::new();
         for (f, v) in &base {
             let key = (f.resource.kind.clone(), f.resource.id.clone());
@@ -824,6 +1237,8 @@ impl Session {
         let deleted_hosts = self.deleted_ids("connection")?;
         let deleted_forwards = self.deleted_ids("forward")?;
         let deleted_commands = self.deleted_ids("quick_command")?;
+        let deleted_telnets = self.deleted_ids("telnet")?;
+        let deleted_moshes = self.deleted_ids("mosh")?;
         let active_hosts = self.valid_active_hosts(&values);
         let mut supported = values.clone();
         supported.retain(|f, _| {
@@ -844,6 +1259,12 @@ impl Session {
                 "quick_command" => values
                     .get(&field_of("quick_command", id, "configuration"))
                     .is_some_and(|v| display("quick_command", "configuration", Some(v)).is_ok()),
+                "telnet" => values
+                    .get(&field_of("telnet", id, "configuration"))
+                    .is_some_and(|v| display("telnet", "configuration", Some(v)).is_ok()),
+                "mosh" => values
+                    .get(&field_of("mosh", id, "configuration"))
+                    .is_some_and(|v| display("mosh", "configuration", Some(v)).is_ok()),
                 _ => false,
             }
         });
@@ -873,6 +1294,12 @@ impl Session {
                 "quick_command" => cloud_all
                     .get(&field_of("quick_command", id, "configuration"))
                     .is_some_and(|v| display("quick_command", "configuration", Some(v)).is_ok()),
+                "telnet" => cloud_all
+                    .get(&field_of("telnet", id, "configuration"))
+                    .is_some_and(|v| display("telnet", "configuration", Some(v)).is_ok()),
+                "mosh" => cloud_all
+                    .get(&field_of("mosh", id, "configuration"))
+                    .is_some_and(|v| display("mosh", "configuration", Some(v)).is_ok()),
                 _ => false,
             }
         });
@@ -914,6 +1341,22 @@ impl Session {
                 "local": projection("quick_command", local_values)?,
                 "merged": projection("quick_command", &supported)?,
                 "outgoing": outgoing_for("quick_command"),
+            },
+            "telnets": {
+                "excluded": excluded_for("telnet"),
+                "deleted": deleted_telnets,
+                "cloud": projection("telnet", &cloud)?,
+                "local": projection("telnet", local_values)?,
+                "merged": projection("telnet", &supported)?,
+                "outgoing": outgoing_for("telnet"),
+            },
+            "moshes": {
+                "excluded": excluded_for("mosh"),
+                "deleted": deleted_moshes,
+                "cloud": projection("mosh", &cloud)?,
+                "local": projection("mosh", local_values)?,
+                "merged": projection("mosh", &supported)?,
+                "outgoing": outgoing_for("mosh"),
             },
             "conflicts": choices,
         }))
@@ -1043,6 +1486,45 @@ impl Session {
                             0,
                         )?)?);
                     }
+                    "telnet" => {
+                        let l = telnet_view(&local)?;
+                        choice = Some(FieldValue::encode(&telnet_config(
+                            Some(&raw),
+                            &LocalTelnet {
+                                id: c.field.resource.id.clone(),
+                                name: "telnet".into(),
+                                group: None,
+                                host: l.host,
+                                port: l.port,
+                                input_line_ending: l.input_line_ending,
+                                output_line_ending: l.output_line_ending,
+                            },
+                            "",
+                        )?)?);
+                    }
+                    "mosh" => {
+                        let l = mosh_view(&local)?;
+                        choice = Some(FieldValue::encode(&mosh_config(
+                            Some(&raw),
+                            &LocalMosh {
+                                id: c.field.resource.id.clone(),
+                                name: "mosh".into(),
+                                group: None,
+                                host: l.host,
+                                ssh_port: l.ssh_port,
+                                username: l.username,
+                                auth_type: l.auth_type,
+                                empty_password: l.empty_password,
+                                server_executable: l.server_executable,
+                                udp_host_override: l.udp_host_override,
+                                udp_port: l.udp_port,
+                                ip_family: l.ip_family,
+                                prediction: l.prediction,
+                                locale: l.locale,
+                            },
+                            "",
+                        )?)?);
+                    }
                     _ => {}
                 }
             }
@@ -1059,6 +1541,8 @@ impl Session {
         applied: BTreeSet<String>,
         applied_forwards: BTreeSet<String>,
         applied_commands: BTreeSet<String>,
+        applied_telnets: BTreeSet<String>,
+        applied_moshes: BTreeSet<String>,
         now: i64,
         transaction: uuid::Uuid,
     ) -> Result<()> {
@@ -1110,6 +1594,8 @@ impl Session {
             "connection" => applied.contains(&f.resource.id),
             "forward" => applied_forwards.contains(&f.resource.id),
             "quick_command" => applied_commands.contains(&f.resource.id),
+            "telnet" => applied_telnets.contains(&f.resource.id),
+            "mosh" => applied_moshes.contains(&f.resource.id),
             _ => false,
         });
         values.retain(|f, _| {
@@ -1120,6 +1606,8 @@ impl Session {
         projection("connection", &values)?;
         projection("forward", &values)?;
         projection("quick_command", &values)?;
+        projection("telnet", &values)?;
+        projection("mosh", &values)?;
         for (f, v) in self.store.effective() {
             if self
                 .excluded
@@ -1427,6 +1915,8 @@ mod tests {
                 vec![],
                 vec![],
                 vec![],
+                vec![],
+                vec![],
                 "2026-11-29T01:00:00Z",
                 1700000001000,
             )
@@ -1452,6 +1942,8 @@ mod tests {
                 BTreeSet::from(["h1".into()]),
                 BTreeSet::from(["f1".into()]),
                 BTreeSet::from(["c1".into()]),
+                BTreeSet::new(),
+                BTreeSet::new(),
                 1000,
                 txn1,
             )
@@ -1550,6 +2042,8 @@ mod tests {
                     }))
                     .unwrap(),
                 ],
+                vec![],
+                vec![],
                 "2026-11-29T02:00:00Z",
                 1700000002000,
             )
@@ -1578,6 +2072,8 @@ mod tests {
                 BTreeSet::from(["h1".into()]),
                 BTreeSet::from(["f1".into()]),
                 BTreeSet::from(["c1".into(), "c_mobile".into()]),
+                BTreeSet::new(),
+                BTreeSet::new(),
                 2000,
                 txn2,
             )
@@ -1632,6 +2128,309 @@ mod tests {
         assert_eq!(cm_cfg["sortOrder"], 0);
         assert_eq!(cm_cfg["createdAt"], 1700000002000u64);
         assert!(final_vals.contains_key(&test_field("quick_command_category", "custom", "name")));
+
+        drop(store3);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn telnet_and_mosh_sync_preserve_desktop_metadata_and_exclude_unsupported() {
+        let dir = std::env::temp_dir().join(format!("oxide-sync-tm-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [11u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(20);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let mut initial = SyncValues::new();
+        let scope = BTreeSet::from([
+            SyncResource {
+                kind: "telnet".into(),
+                id: "t1".into(),
+            },
+            SyncResource {
+                kind: "telnet".into(),
+                id: "t_bad".into(),
+            },
+            SyncResource {
+                kind: "mosh".into(),
+                id: "m1".into(),
+            },
+            SyncResource {
+                kind: "mosh".into(),
+                id: "m_bad_hop".into(),
+            },
+            SyncResource {
+                kind: "mosh".into(),
+                id: "m_bad_auth".into(),
+            },
+        ]);
+        test_set(&mut initial, "telnet", "t1", "$present", json!(true));
+        test_set(&mut initial, "telnet", "t1", "name", json!("Core Router"));
+        test_set(&mut initial, "telnet", "t1", "group", json!("Network"));
+        test_set(
+            &mut initial,
+            "telnet",
+            "t1",
+            "notes",
+            json!("Rack 4 console"),
+        );
+        test_set(
+            &mut initial,
+            "telnet",
+            "t1",
+            "configuration",
+            json!({
+                "id": "t1",
+                "host": "192.0.2.20",
+                "port": 2323,
+                "input_line_ending": "crlf",
+                "output_line_ending": "lf",
+                "upstream_proxy": { "mode": "direct" },
+                "terminal": { "encoding": "gb18030" },
+                "connect_on_open": true,
+                "created_at": "2026-11-29T00:00:00Z"
+            }),
+        );
+        test_set(&mut initial, "telnet", "t_bad", "$present", json!(true));
+        test_set(&mut initial, "telnet", "t_bad", "name", json!("Proxied"));
+        test_set(
+            &mut initial,
+            "telnet",
+            "t_bad",
+            "configuration",
+            json!({
+                "id": "t_bad",
+                "host": "192.0.2.21",
+                "port": 23,
+                "upstream_proxy": { "mode": "custom", "host": "127.0.0.1", "port": 1080 }
+            }),
+        );
+
+        test_set(&mut initial, "mosh", "m1", "$present", json!(true));
+        test_set(&mut initial, "mosh", "m1", "name", json!("Mobile Dev"));
+        test_set(&mut initial, "mosh", "m1", "group", json!("Ops"));
+        test_set(
+            &mut initial,
+            "mosh",
+            "m1",
+            "configuration",
+            json!({
+                "id": "m1",
+                "host": "192.0.2.30",
+                "ssh_port": 2222,
+                "username": "ops",
+                "auth": { "type": "managed_key", "key_id": "desktop-key-1" },
+                "server_executable": "/usr/local/bin/mosh-server",
+                "udp_host_override": "192.0.2.31",
+                "udp_port": { "mode": "range", "start": 60000, "end": 60010 },
+                "ip_family": "ipv4",
+                "prediction": "adaptive",
+                "locale": "en_US.UTF-8",
+                "terminal": { "scrollback": 5000 },
+                "created_at": "2026-11-29T00:00:00Z"
+            }),
+        );
+        test_set(&mut initial, "mosh", "m_bad_hop", "$present", json!(true));
+        test_set(&mut initial, "mosh", "m_bad_hop", "name", json!("Via Jump"));
+        test_set(
+            &mut initial,
+            "mosh",
+            "m_bad_hop",
+            "configuration",
+            json!({
+                "id": "m_bad_hop",
+                "host": "192.0.2.32",
+                "ssh_port": 22,
+                "username": "ops",
+                "auth": { "type": "password" },
+                "proxy_chain": [{ "host": "192.0.2.1", "port": 22, "username": "jump", "auth_type": "key" }]
+            }),
+        );
+        test_set(&mut initial, "mosh", "m_bad_auth", "$present", json!(true));
+        test_set(&mut initial, "mosh", "m_bad_auth", "name", json!("Agent"));
+        test_set(
+            &mut initial,
+            "mosh",
+            "m_bad_auth",
+            "configuration",
+            json!({
+                "id": "m_bad_auth",
+                "host": "192.0.2.33",
+                "ssh_port": 22,
+                "username": "ops",
+                "auth": { "type": "agent" }
+            }),
+        );
+
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub_path, pub_bytes) = pub_reader.publication(1, 1000).unwrap();
+        session.merge(&pub_path, &pub_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-11-29T01:00:00Z",
+                1700000001000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["telnets"]["excluded"], json!(["t_bad"]));
+        assert_eq!(
+            preview["telnets"]["merged"]["t1"]["configuration"]["port"],
+            2323
+        );
+        assert_eq!(
+            preview["moshes"]["excluded"],
+            json!(["m_bad_auth", "m_bad_hop"])
+        );
+        assert_eq!(
+            preview["moshes"]["merged"]["m1"]["configuration"]["auth_type"],
+            "key"
+        );
+        assert_eq!(
+            preview["moshes"]["merged"]["m1"]["configuration"]["udp_port"],
+            json!({ "mode": "range", "start": 60000, "end": 60010 })
+        );
+
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["t1".into()]),
+                BTreeSet::from(["m1".into()]),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        drop(session);
+
+        // Phone edits Telnet port and Mosh prediction (preserving desktop key_id & terminal options),
+        // and creates a new mobile Telnet profile.
+        let store2 = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session2 = Session::new(store2);
+        session2.merge(&pub_path, &pub_bytes).unwrap();
+        session2
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![
+                    serde_json::from_value::<LocalTelnet>(json!({
+                        "id": "t1",
+                        "name": "Core Router",
+                        "group": "Network",
+                        "host": "192.0.2.20",
+                        "port": 2324,
+                        "input_line_ending": "crlf",
+                        "output_line_ending": "lf"
+                    }))
+                    .unwrap(),
+                    serde_json::from_value::<LocalTelnet>(json!({
+                        "id": "t_mobile",
+                        "name": "Lab Switch",
+                        "group": Value::Null,
+                        "host": "192.0.2.40",
+                        "port": 23,
+                        "input_line_ending": "none",
+                        "output_line_ending": "none"
+                    }))
+                    .unwrap(),
+                ],
+                vec![
+                    serde_json::from_value::<LocalMosh>(json!({
+                        "id": "m1",
+                        "name": "Mobile Dev",
+                        "group": "Ops",
+                        "host": "192.0.2.30",
+                        "ssh_port": 2222,
+                        "username": "ops",
+                        "auth_type": "key",
+                        "empty_password": false,
+                        "server_executable": "/usr/local/bin/mosh-server",
+                        "udp_host_override": "192.0.2.31",
+                        "udp_port": { "mode": "range", "start": 60000, "end": 60010 },
+                        "ip_family": "ipv4",
+                        "prediction": "always",
+                        "locale": "en_US.UTF-8"
+                    }))
+                    .unwrap(),
+                ],
+                "2026-11-29T02:00:00Z",
+                1700000002000,
+            )
+            .unwrap();
+        let txn2 = Uuid::new_v4();
+        session2
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["t1".into(), "t_mobile".into()]),
+                BTreeSet::from(["m1".into()]),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        drop(session2);
+
+        let store3 = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn2),
+        )
+        .unwrap();
+        let (upload_path, upload_bytes) = store3.pending().unwrap();
+        let mut verifier = Reader::for_device(pw.into(), Uuid::from_u128(99));
+        let snap = verifier.decode_snapshot(upload_path, upload_bytes).unwrap();
+        let check_rep = SyncReplica::load(snap, Uuid::from_u128(99)).unwrap();
+        let final_vals = check_rep
+            .materialize(&SyncValues::new(), &check_rep.resources().unwrap())
+            .unwrap();
+
+        let t1_cfg: Value = final_vals[&test_field("telnet", "t1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(t1_cfg["port"], 2324);
+        assert_eq!(t1_cfg["terminal"]["encoding"], "gb18030");
+        assert_eq!(t1_cfg["connect_on_open"], true);
+        assert_eq!(
+            final_vals[&test_field("telnet", "t1", "notes")]
+                .decode::<String>()
+                .unwrap(),
+            "Rack 4 console"
+        );
+
+        let m1_cfg: Value = final_vals[&test_field("mosh", "m1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(m1_cfg["prediction"], "always");
+        assert_eq!(m1_cfg["auth"]["type"], "managed_key");
+        assert_eq!(m1_cfg["auth"]["key_id"], "desktop-key-1");
+        assert_eq!(m1_cfg["terminal"]["scrollback"], 5000);
+
+        let tm_cfg: Value = final_vals[&test_field("telnet", "t_mobile", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(tm_cfg["host"], "192.0.2.40");
+        assert_eq!(tm_cfg["port"], 23);
 
         drop(store3);
         fs::remove_dir_all(dir).unwrap();

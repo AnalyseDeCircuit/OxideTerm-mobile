@@ -21,6 +21,8 @@ class CloudSyncWorker {
     List<Map<String, Object?>> hosts, {
     List<Map<String, Object?>> forwards = const [],
     List<Map<String, Object?>> commands = const [],
+    List<Map<String, Object?>> telnets = const [],
+    List<Map<String, Object?>> moshes = const [],
   }) async {
     final reply = ReceivePort();
     try {
@@ -34,6 +36,8 @@ class CloudSyncWorker {
         hosts,
         forwards,
         commands,
+        telnets,
+        moshes,
       ));
       final result = await reply.first;
       if (result is CloudPullFailure) throw result;
@@ -68,11 +72,15 @@ class CloudSyncWorker {
     String transaction, {
     Iterable<String> forwardIds = const [],
     Iterable<String> commandIds = const [],
+    Iterable<String> telnetIds = const [],
+    Iterable<String> moshIds = const [],
   }) async {
     await _ask('prepare', (
       ids.toList(),
       forwardIds.toList(),
       commandIds.toList(),
+      telnetIds.toList(),
+      moshIds.toList(),
       transaction,
     ));
   }
@@ -104,6 +112,8 @@ typedef _Start = (
   List<Map<String, Object?>>,
   List<Map<String, Object?>>,
   List<Map<String, Object?>>,
+  List<Map<String, Object?>>,
+  List<Map<String, Object?>>,
 );
 Future<void> _serve(_Start start) async {
   final (
@@ -116,6 +126,8 @@ Future<void> _serve(_Start start) async {
     hosts,
     forwards,
     commands,
+    telnets,
+    moshes,
   ) = start;
   final inbox = ReceivePort();
   NativeReplica? handle;
@@ -137,6 +149,8 @@ Future<void> _serve(_Start start) async {
         DateTime.now(),
         forwards: forwards,
         commands: commands,
+        telnets: telnets,
+        moshes: moshes,
       );
     }
     reply.send((inbox.sendPort, pending ? null : replica.preview(), pending));
@@ -156,14 +170,24 @@ Future<void> _serve(_Start start) async {
             replica.resolve(token, operation);
             result = replica.preview();
           case 'prepare':
-            final (ids, forwardIds, commandIds, txn) =
-                args as (List<String>, List<String>, List<String>, String);
+            final (ids, forwardIds, commandIds, telnetIds, moshIds, txn) =
+                args
+                    as (
+                      List<String>,
+                      List<String>,
+                      List<String>,
+                      List<String>,
+                      List<String>,
+                      String,
+                    );
             replica.checkpoint(
               ids,
               DateTime.now(),
               txn,
               appliedForwards: forwardIds,
               appliedCommands: commandIds,
+              appliedTelnets: telnetIds,
+              appliedMoshes: moshIds,
             );
           case 'finish':
             replica.close();

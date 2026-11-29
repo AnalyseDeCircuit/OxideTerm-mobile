@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../protocols/mosh_client.dart';
 import '../settings/app_settings.dart';
 import '../ssh/connections.dart';
 import '../terminal/terminal_file_channel.dart';
@@ -186,36 +187,110 @@ class _TerminalScreenState extends State<TerminalScreen> {
     );
   }
 
+  Widget? _moshFallbackBar(BuildContext context, TerminalSession session) {
+    if (session.protocol != SessionProtocol.mosh) return null;
+    final profile = session.moshProfile;
+    final failure = session.moshFailure;
+    if (profile == null ||
+        (failure != MoshLaunchFailure.serverNotFound &&
+            failure != MoshLaunchFailure.invalidBootstrap &&
+            failure != MoshLaunchFailure.udpNoResponse)) {
+      return null;
+    }
+    final s = AppLocalizations.of(context);
+    final p = widget.settings.palette;
+    final message = switch (failure) {
+      MoshLaunchFailure.serverNotFound => s.moshServerMissing,
+      MoshLaunchFailure.udpNoResponse => s.moshUdpNoResponse,
+      _ => s.moshInvalidBootstrap,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: GlassSurface(
+        palette: p,
+        transparency: widget.settings.transparency,
+        elevated: true,
+        radius: 18,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextAction(
+                s.switchToSsh,
+                palette: p,
+                onPressed: () {
+                  final next = widget.onNewConnection(
+                    profile.toBootstrapHost(),
+                  );
+                  widget.connections.closeSession(session);
+                  if (mounted) setState(() => _active = next);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([widget.connections, widget.settings]),
     builder: (context, _) {
       final s = AppLocalizations.of(context);
       final connection = _active.connection;
-      final reason = switch (_active.failure ?? connection.failure) {
-        ConnectionFailure.network =>
-          connection.everConnected ? s.sessionInterrupted : s.connectionFailed,
-        ConnectionFailure.authentication => s.authenticationFailed,
-        ConnectionFailure.trust => s.connectionBlocked,
-        ConnectionFailure.cancelled => s.connectionCancelled,
-        ConnectionFailure.unsupportedKey => s.keyRequired,
-        ConnectionFailure.jumpHost => s.jumpUnavailable,
-        ConnectionFailure.forwardingDenied => s.jumpForwardingDenied,
-        ConnectionFailure.channel => s.shellFailed,
-        ConnectionFailure.storage => s.secureStorageFailed,
-        ConnectionFailure.refused => s.connectionRefused,
-        ConnectionFailure.unreachable => s.hostUnreachable,
-        ConnectionFailure.networkPermission => s.networkPermissionDenied,
-        ConnectionFailure.timeout => s.connectionTimedOut,
-        ConnectionFailure.handshake => s.sshHandshakeFailed,
-        null => null,
+      final isSsh = _active.protocol == SessionProtocol.ssh;
+      final moshReason = switch (_active.moshFailure) {
+        MoshLaunchFailure.serverNotFound => s.moshServerMissing,
+        MoshLaunchFailure.invalidBootstrap => s.moshInvalidBootstrap,
+        MoshLaunchFailure.udpNoResponse => s.moshUdpNoResponse,
+        MoshLaunchFailure.network => s.connectionFailed,
+        MoshLaunchFailure.cancelled => s.connectionCancelled,
+        MoshLaunchFailure.sshFailed || null => null,
       };
-      final detail = reason != null && connection.socketErrorCode != null
+      final reason =
+          moshReason ??
+          switch (_active.failure ?? connection.failure) {
+            ConnectionFailure.network =>
+              connection.everConnected
+                  ? s.sessionInterrupted
+                  : s.connectionFailed,
+            ConnectionFailure.authentication => s.authenticationFailed,
+            ConnectionFailure.trust => s.connectionBlocked,
+            ConnectionFailure.cancelled => s.connectionCancelled,
+            ConnectionFailure.unsupportedKey => s.keyRequired,
+            ConnectionFailure.jumpHost => s.jumpUnavailable,
+            ConnectionFailure.forwardingDenied => s.jumpForwardingDenied,
+            ConnectionFailure.channel => s.shellFailed,
+            ConnectionFailure.storage => s.secureStorageFailed,
+            ConnectionFailure.refused => s.connectionRefused,
+            ConnectionFailure.unreachable => s.hostUnreachable,
+            ConnectionFailure.networkPermission => s.networkPermissionDenied,
+            ConnectionFailure.timeout => s.connectionTimedOut,
+            ConnectionFailure.handshake => s.sshHandshakeFailed,
+            null => null,
+          };
+      final detail =
+          moshReason == null &&
+              reason != null &&
+              connection.socketErrorCode != null
           ? s.connectionSystemError(reason, connection.socketErrorCode!)
           : reason;
       final failure = detail == null
           ? null
-          : jumpConnectionFailure(s, connection, detail);
+          : isSsh
+          ? jumpConnectionFailure(s, connection, detail)
+          : detail;
+      final waitingNetwork =
+          _active.protocol == SessionProtocol.mosh &&
+          _active.moshLinkState == MoshLinkState.waitingForNetwork;
       final session = _active;
       final override = session.highlightOverride;
       final global = widget.settings.highlights;
@@ -235,12 +310,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
           context,
           widget.workspace,
           widget.settings,
-          target: connection.host,
+          target: isSsh ? connection.host : null,
         ),
         background: widget.settings.terminalBackground,
         backgroundStrength: widget.settings.terminalBackgroundStrength,
         transferActive: _active.fileTransfer?.active == true,
-        transferBar: _fileTransfer(context, _active),
+        transferBar:
+            _fileTransfer(context, _active) ??
+            _moshFallbackBar(context, _active),
         fontSize: widget.settings.fontSize,
         cursorType: widget.settings.cursorType,
         cursorBlink: widget.settings.cursorBlink,
@@ -248,7 +325,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
         transparency: widget.settings.transparency,
         expandedKeys: widget.settings.expandedKeys,
         hardwareKeyboard: widget.settings.hardwareKeyboard,
-        statusMessage: _active.opening ? s.connecting : failure,
+        statusMessage: _active.opening
+            ? s.connecting
+            : waitingNetwork
+            ? s.moshWaitingNetwork
+            : failure,
         onBack: () => Navigator.pop(context),
         onSwitch: (info) => setState(
           () => _active = widget.connections.sessions.firstWhere(
@@ -259,25 +340,55 @@ class _TerminalScreenState extends State<TerminalScreen> {
           widget.connections.sessions.firstWhere((s) => s.id == info.id),
         ),
         onReconnect: () {
-          if (connection.status == ConnectionStatus.connected) {
-            unawaited(widget.connections.openShell(_active));
-          } else {
-            unawaited(widget.connections.connect(connection, widget.prompts));
+          switch (_active.protocol) {
+            case SessionProtocol.telnet:
+              unawaited(widget.connections.reconnectTelnet(_active));
+            case SessionProtocol.mosh:
+              unawaited(
+                widget.connections.reconnectMosh(_active, widget.prompts),
+              );
+            case SessionProtocol.ssh:
+              if (connection.status == ConnectionStatus.connected) {
+                unawaited(widget.connections.openShell(_active));
+              } else {
+                unawaited(
+                  widget.connections.connect(connection, widget.prompts),
+                );
+              }
           }
         },
-        onDisconnect: _disconnect,
-        tunnelCount: connection.tunnels.where((t) => t.active).length,
-        onTunnels: widget.onTunnels == null
+        onDisconnect: isSsh ? _disconnect : () async => _close(_active),
+        tunnelCount: isSsh
+            ? connection.tunnels.where((t) => t.active).length
+            : 0,
+        onTunnels: !isSsh || widget.onTunnels == null
             ? null
             : () => widget.onTunnels!(connection),
-        onNewTerminal: connection.status != ConnectionStatus.connected
+        onNewTerminal: !isSsh || connection.status != ConnectionStatus.connected
             ? null
             : () async {
                 final session = await widget.connections.newShell(connection);
                 if (mounted) setState(() => _active = session);
               },
-        onNewConnection: () =>
-            setState(() => _active = widget.onNewConnection(connection.host)),
+        onNewConnection: () {
+          switch (_active.protocol) {
+            case SessionProtocol.telnet when _active.telnetProfile != null:
+              setState(
+                () => _active = widget.connections.openTelnet(
+                  _active.telnetProfile!,
+                ),
+              );
+            case SessionProtocol.mosh when _active.moshProfile != null:
+              setState(
+                () => _active = widget.connections.openMosh(
+                  _active.moshProfile!,
+                  widget.prompts,
+                ),
+              );
+            default:
+              setState(() => _active = widget.onNewConnection(connection.host));
+          }
+        },
       );
     },
   );

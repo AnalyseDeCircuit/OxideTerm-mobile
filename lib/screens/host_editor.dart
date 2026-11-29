@@ -9,10 +9,13 @@ import '../l10n/generated/app_localizations.dart';
 import '../settings/settings_controls.dart';
 import '../ssh/credentials.dart';
 import '../workspace/host_profile.dart';
+import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
+import '../workspace/telnet_profile.dart';
 import '../workspace/workspace.dart';
 import 'groups_page.dart';
 import 'jump_path_page.dart';
+import 'protocol_editors.dart';
 
 class HostEditor extends StatefulWidget {
   const HostEditor({
@@ -23,6 +26,8 @@ class HostEditor extends StatefulWidget {
     this.keys = const [],
     this.onImportKey,
     this.onConnect,
+    this.onConnectTelnet,
+    this.onConnectMosh,
     this.groupDock,
     this.onSaveCredentials,
     this.passwordSaved = false,
@@ -57,6 +62,8 @@ class HostEditor extends StatefulWidget {
   final Credentials? credentials;
   final void Function(HostProfile host, String password, bool savePassword)?
   onConnect;
+  final void Function(TelnetProfile profile)? onConnectTelnet;
+  final void Function(MoshProfile profile)? onConnectMosh;
   @override
   State<HostEditor> createState() => _HostEditorState();
 }
@@ -82,6 +89,7 @@ class _HostEditorState extends State<HostEditor> {
       _saving = false;
   bool _creatingGroup = false;
   String? _groupError;
+  SessionProtocol _protocol = SessionProtocol.ssh;
   AppLocalizations get s => AppLocalizations.of(context);
   AppPalette get p => widget.palette;
   List<PrivateKeyInfo> get _keys => widget.credentials?.keys ?? widget.keys;
@@ -474,467 +482,531 @@ class _HostEditorState extends State<HostEditor> {
     }
   }
 
+  bool get _canSwitchProtocol =>
+      widget.host == null &&
+      widget.hop == null &&
+      (widget.onConnectTelnet != null || widget.onConnectMosh != null);
+
+  Widget _protocolSwitcher() => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      GroupChip(
+        'SSH',
+        palette: p,
+        selected: _protocol == SessionProtocol.ssh,
+        onPressed: () => setState(() => _protocol = SessionProtocol.ssh),
+      ),
+      if (widget.onConnectMosh != null)
+        GroupChip(
+          'Mosh',
+          palette: p,
+          selected: _protocol == SessionProtocol.mosh,
+          onPressed: () => setState(() => _protocol = SessionProtocol.mosh),
+        ),
+      if (widget.onConnectTelnet != null)
+        GroupChip(
+          'Telnet',
+          palette: p,
+          selected: _protocol == SessionProtocol.telnet,
+          onPressed: () => setState(() => _protocol = SessionProtocol.telnet),
+        ),
+    ],
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: p.background,
-    body: SafeArea(
-      child: Column(
-        children: [
-          PageHeader(
-            title: widget.hop != null
-                ? widget.hop!.original == null
-                      ? s.addCustomHop
-                      : s.editJumpHop(widget.hop!.index + 1)
-                : widget.host == null
-                ? s.newHost
-                : s.editHost,
-            palette: p,
-            backLabel: s.cancel,
-            showBackIcon: false,
-            onBack: () => Navigator.pop(context),
-            trailing: widget.hop == null
-                ? null
-                : Text(
-                    s.jumpHopNumber(widget.hop!.index + 1),
-                    style: TextStyle(fontSize: 12, color: p.accent),
-                  ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              children: [
-                SurfaceGroup(
-                  palette: p,
-                  child: Column(
-                    children: [
-                      FieldRow(
-                        label: s.name,
-                        child: InlineField(
-                          controller: _name,
+  Widget build(BuildContext context) {
+    if (_canSwitchProtocol && _protocol == SessionProtocol.telnet) {
+      return TelnetEditor(
+        workspace: widget.workspace,
+        palette: p,
+        onConnect: widget.onConnectTelnet,
+        protocolSwitcher: _protocolSwitcher(),
+        transparency: widget.transparency,
+      );
+    }
+    if (_canSwitchProtocol && _protocol == SessionProtocol.mosh) {
+      return MoshEditor(
+        workspace: widget.workspace,
+        palette: p,
+        keys: _keys,
+        onConnect: widget.onConnectMosh,
+        protocolSwitcher: _protocolSwitcher(),
+        transparency: widget.transparency,
+      );
+    }
+    return Scaffold(
+      backgroundColor: p.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            PageHeader(
+              title: widget.hop != null
+                  ? widget.hop!.original == null
+                        ? s.addCustomHop
+                        : s.editJumpHop(widget.hop!.index + 1)
+                  : widget.host == null
+                  ? s.newHost
+                  : s.editHost,
+              palette: p,
+              backLabel: s.cancel,
+              showBackIcon: false,
+              onBack: () => Navigator.pop(context),
+              trailing: widget.hop == null
+                  ? null
+                  : Text(
+                      s.jumpHopNumber(widget.hop!.index + 1),
+                      style: TextStyle(fontSize: 12, color: p.accent),
+                    ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                children: [
+                  if (_canSwitchProtocol) ...[
+                    _protocolSwitcher(),
+                    const SizedBox(height: 10),
+                  ],
+                  SurfaceGroup(
+                    palette: p,
+                    child: Column(
+                      children: [
+                        FieldRow(
                           label: s.name,
-                          hint: s.hostNameHint,
-                          palette: p,
-                        ),
-                      ),
-                      Hairline(palette: p),
-                      FieldRow(
-                        label: s.address,
-                        child: InlineField(
-                          controller: _address,
-                          label: s.address,
-                          hint: s.addressHint,
-                          palette: p,
-                          mono: true,
-                        ),
-                      ),
-                      Hairline(palette: p),
-                      FieldRow(
-                        label: s.port,
-                        child: InlineField(
-                          controller: _port,
-                          label: s.port,
-                          palette: p,
-                          mono: true,
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      if (widget.hop == null) ...[
-                        Hairline(palette: p),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
+                          child: InlineField(
+                            controller: _name,
+                            label: s.name,
+                            hint: s.hostNameHint,
+                            palette: p,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      s.group,
-                                      style: const TextStyle(fontSize: 14.5),
-                                    ),
-                                  ),
-                                  TextAction(
-                                    s.hostGroups,
-                                    palette: p,
-                                    onPressed: _groups,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [
-                                  GroupChip(
-                                    s.ungrouped,
-                                    palette: p,
-                                    selected: _group == null,
-                                    onPressed: () =>
-                                        setState(() => _group = null),
-                                  ),
-                                  for (final group in widget.workspace.groups)
-                                    GroupChip(
-                                      group.name,
-                                      palette: p,
-                                      selected: _group == group.id,
-                                      onPressed: () =>
-                                          setState(() => _group = group.id),
-                                    ),
-                                  GroupChip(
-                                    s.newGroup,
-                                    palette: p,
-                                    icon: 'plus',
-                                    onPressed: () => setState(
-                                      () => _creatingGroup = !_creatingGroup,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_creatingGroup) ...[
-                                const SizedBox(height: 8),
+                        ),
+                        Hairline(palette: p),
+                        FieldRow(
+                          label: s.address,
+                          child: InlineField(
+                            controller: _address,
+                            label: s.address,
+                            hint: s.addressHint,
+                            palette: p,
+                            mono: true,
+                          ),
+                        ),
+                        Hairline(palette: p),
+                        FieldRow(
+                          label: s.port,
+                          child: InlineField(
+                            controller: _port,
+                            label: s.port,
+                            palette: p,
+                            mono: true,
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        if (widget.hop == null) ...[
+                          Hairline(palette: p),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: InlineField(
-                                        controller: _newGroup,
-                                        label: s.newGroup,
-                                        palette: p,
-                                        align: TextAlign.start,
+                                      child: Text(
+                                        s.group,
+                                        style: const TextStyle(fontSize: 14.5),
                                       ),
                                     ),
-                                    ActionButton(
-                                      label: s.create,
+                                    TextAction(
+                                      s.hostGroups,
                                       palette: p,
-                                      height: 34,
-                                      onPressed: _createGroup,
+                                      onPressed: _groups,
                                     ),
                                   ],
                                 ),
-                                if (_groupError != null)
-                                  Text(
-                                    _groupError!,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: p.colors['danger'],
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    GroupChip(
+                                      s.ungrouped,
+                                      palette: p,
+                                      selected: _group == null,
+                                      onPressed: () =>
+                                          setState(() => _group = null),
                                     ),
-                                  ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                _errorSlot(),
-                SurfaceGroup(
-                  palette: p,
-                  child: Column(
-                    children: [
-                      FieldRow(
-                        label: s.username,
-                        child: InlineField(
-                          controller: _user,
-                          label: s.username,
-                          hint: s.usernameHint,
-                          palette: p,
-                          mono: true,
-                        ),
-                      ),
-                      Hairline(palette: p),
-                      FieldRow(
-                        label: s.authentication,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          reverse: true,
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              color: p.colors['ui-inset-well'],
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (final mode in Authentication.values)
-                                  InkWell(
-                                    onTap: () => setState(() {
-                                      _auth = mode;
-                                      _password.clear();
-                                      _savePassword = false;
-                                    }),
-                                    child: AnimatedContainer(
-                                      duration: motionDuration(context),
-                                      curve: motionCurve,
-                                      constraints: const BoxConstraints(
-                                        minHeight: 28,
+                                    for (final group in widget.workspace.groups)
+                                      GroupChip(
+                                        group.name,
+                                        palette: p,
+                                        selected: _group == group.id,
+                                        onPressed: () =>
+                                            setState(() => _group = group.id),
                                       ),
-                                      alignment: Alignment.center,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
+                                    GroupChip(
+                                      s.newGroup,
+                                      palette: p,
+                                      icon: 'plus',
+                                      onPressed: () => setState(
+                                        () => _creatingGroup = !_creatingGroup,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: _auth == mode
-                                            ? p.colors['ui-surface-2']
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(
-                                          100,
+                                    ),
+                                  ],
+                                ),
+                                if (_creatingGroup) ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: InlineField(
+                                          controller: _newGroup,
+                                          label: s.newGroup,
+                                          palette: p,
+                                          align: TextAlign.start,
                                         ),
                                       ),
-                                      child: Text(
-                                        s.authName(mode.name),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: _auth == mode
-                                              ? p.ink
-                                              : p.muted,
-                                        ),
+                                      ActionButton(
+                                        label: s.create,
+                                        palette: p,
+                                        height: 34,
+                                        onPressed: _createGroup,
+                                      ),
+                                    ],
+                                  ),
+                                  if (_groupError != null)
+                                    Text(
+                                      _groupError!,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: p.colors['danger'],
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      Hairline(palette: p),
-                      if (_auth == Authentication.key)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      s.managedKey,
-                                      style: const TextStyle(fontSize: 14.5),
-                                    ),
-                                  ),
-                                  TextAction(
-                                    s.importGenerate,
-                                    palette: p,
-                                    onPressed: widget.onImportKey,
-                                  ),
                                 ],
-                              ),
-                              if (_keys.isEmpty)
-                                Text(
-                                  s.noPrivateKeys,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: p.muted,
-                                  ),
-                                )
-                              else
-                                for (final key in _keys)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: InkWell(
-                                      onTap: () =>
-                                          setState(() => _key = key.id),
-                                      child: Container(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 40,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _key == key.id
-                                              ? p.colors['accent-soft']
-                                              : p.colors['ui-inset-well'],
-                                          border: Border.all(
-                                            color: _key == key.id
-                                                ? p.accent
-                                                : p.hairline,
-                                            width: .5,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                key.name,
-                                                style: TextStyle(
-                                                  fontFamily: monoFont(context),
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                            Text(
-                                              key.algorithm,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: p.secondary,
-                                              ),
-                                            ),
-                                            if (_key == key.id) ...[
-                                              const SizedBox(width: 8),
-                                              DesignIcon(
-                                                'check',
-                                                color: p.accent,
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                            ],
-                          ),
-                        ),
-                      if (_auth == Authentication.password) ...[
-                        _passwordEntryChoice(),
-                        if (!_askPassword) ...[
-                          Hairline(palette: p),
-                          FieldRow(
-                            label: s.password,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: InlineField(
-                                    controller: _password,
-                                    label: s.password,
-                                    hint: widget.passwordSaved && _savePassword
-                                        ? s.savedPasswordHint
-                                        : s.loginPassword,
-                                    palette: p,
-                                    mono: true,
-                                    obscure: !_showPassword,
-                                    enabled: !_empty,
-                                  ),
-                                ),
-                                SmallIconButton(
-                                  icon: 'eye',
-                                  label: s.showSecret,
-                                  onPressed: () => setState(
-                                    () => _showPassword = !_showPassword,
-                                  ),
-                                ),
                               ],
-                            ),
-                          ),
-                          Hairline(palette: p),
-                          SettingsRow(
-                            title: s.savePassword,
-                            trailing: CompactSwitch(
-                              value: _savePassword,
-                              label: s.savePassword,
-                              palette: p,
-                              onChanged:
-                                  (widget.hop == null &&
-                                          widget.onSaveCredentials == null) ||
-                                      _saving
-                                  ? null
-                                  : (value) =>
-                                        setState(() => _savePassword = value),
-                            ),
-                          ),
-                          Hairline(palette: p),
-                          SettingsRow(
-                            title: s.emptyPassword,
-                            trailing: CompactSwitch(
-                              value: _empty,
-                              label: s.emptyPassword,
-                              palette: p,
-                              onChanged: (v) => setState(() {
-                                _empty = v;
-                                if (v) _password.clear();
-                              }),
                             ),
                           ),
                         ],
                       ],
-                      if (_auth == Authentication.keyboardInteractive)
-                        FieldRow(
-                          label: s.serverChallenge,
-                          child: Text(
-                            s.challengeOnConnect,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(fontSize: 12, color: p.muted),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
-                _errorSlot(authentication: true),
-                if (widget.hop == null)
+                  _errorSlot(),
                   SurfaceGroup(
                     palette: p,
-                    child: SettingsRow(
-                      title: s.connectionPath,
-                      onTap: _saving ? null : _openJumpPath,
-                      trailing: FractionallySizedBox(
-                        widthFactor: .75,
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Text(
-                          jumpPathSummary(s, _draft(), widget.workspace.hosts),
-                          textAlign: TextAlign.end,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, color: p.accent),
+                    child: Column(
+                      children: [
+                        FieldRow(
+                          label: s.username,
+                          child: InlineField(
+                            controller: _user,
+                            label: s.username,
+                            hint: s.usernameHint,
+                            palette: p,
+                            mono: true,
+                          ),
+                        ),
+                        Hairline(palette: p),
+                        FieldRow(
+                          label: s.authentication,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            reverse: true,
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                color: p.colors['ui-inset-well'],
+                                borderRadius: BorderRadius.circular(100),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final mode in Authentication.values)
+                                    InkWell(
+                                      onTap: () => setState(() {
+                                        _auth = mode;
+                                        _password.clear();
+                                        _savePassword = false;
+                                      }),
+                                      child: AnimatedContainer(
+                                        duration: motionDuration(context),
+                                        curve: motionCurve,
+                                        constraints: const BoxConstraints(
+                                          minHeight: 28,
+                                        ),
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _auth == mode
+                                              ? p.colors['ui-surface-2']
+                                              : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(
+                                            100,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          s.authName(mode.name),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: _auth == mode
+                                                ? p.ink
+                                                : p.muted,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Hairline(palette: p),
+                        if (_auth == Authentication.key)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        s.managedKey,
+                                        style: const TextStyle(fontSize: 14.5),
+                                      ),
+                                    ),
+                                    TextAction(
+                                      s.importGenerate,
+                                      palette: p,
+                                      onPressed: widget.onImportKey,
+                                    ),
+                                  ],
+                                ),
+                                if (_keys.isEmpty)
+                                  Text(
+                                    s.noPrivateKeys,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: p.muted,
+                                    ),
+                                  )
+                                else
+                                  for (final key in _keys)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: InkWell(
+                                        onTap: () =>
+                                            setState(() => _key = key.id),
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 40,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _key == key.id
+                                                ? p.colors['accent-soft']
+                                                : p.colors['ui-inset-well'],
+                                            border: Border.all(
+                                              color: _key == key.id
+                                                  ? p.accent
+                                                  : p.hairline,
+                                              width: .5,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  key.name,
+                                                  style: TextStyle(
+                                                    fontFamily: monoFont(
+                                                      context,
+                                                    ),
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                key.algorithm,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: p.secondary,
+                                                ),
+                                              ),
+                                              if (_key == key.id) ...[
+                                                const SizedBox(width: 8),
+                                                DesignIcon(
+                                                  'check',
+                                                  color: p.accent,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          ),
+                        if (_auth == Authentication.password) ...[
+                          _passwordEntryChoice(),
+                          if (!_askPassword) ...[
+                            Hairline(palette: p),
+                            FieldRow(
+                              label: s.password,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: InlineField(
+                                      controller: _password,
+                                      label: s.password,
+                                      hint:
+                                          widget.passwordSaved && _savePassword
+                                          ? s.savedPasswordHint
+                                          : s.loginPassword,
+                                      palette: p,
+                                      mono: true,
+                                      obscure: !_showPassword,
+                                      enabled: !_empty,
+                                    ),
+                                  ),
+                                  SmallIconButton(
+                                    icon: 'eye',
+                                    label: s.showSecret,
+                                    onPressed: () => setState(
+                                      () => _showPassword = !_showPassword,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Hairline(palette: p),
+                            SettingsRow(
+                              title: s.savePassword,
+                              trailing: CompactSwitch(
+                                value: _savePassword,
+                                label: s.savePassword,
+                                palette: p,
+                                onChanged:
+                                    (widget.hop == null &&
+                                            widget.onSaveCredentials == null) ||
+                                        _saving
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _savePassword = value),
+                              ),
+                            ),
+                            Hairline(palette: p),
+                            SettingsRow(
+                              title: s.emptyPassword,
+                              trailing: CompactSwitch(
+                                value: _empty,
+                                label: s.emptyPassword,
+                                palette: p,
+                                onChanged: (v) => setState(() {
+                                  _empty = v;
+                                  if (v) _password.clear();
+                                }),
+                              ),
+                            ),
+                          ],
+                        ],
+                        if (_auth == Authentication.keyboardInteractive)
+                          FieldRow(
+                            label: s.serverChallenge,
+                            child: Text(
+                              s.challengeOnConnect,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(fontSize: 12, color: p.muted),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _errorSlot(authentication: true),
+                  if (widget.hop == null)
+                    SurfaceGroup(
+                      palette: p,
+                      child: SettingsRow(
+                        title: s.connectionPath,
+                        onTap: _saving ? null : _openJumpPath,
+                        trailing: FractionallySizedBox(
+                          widthFactor: .75,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(
+                            jumpPathSummary(
+                              s,
+                              _draft(),
+                              widget.workspace.hosts,
+                            ),
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: p.accent),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ActionButton(
-                    label: widget.hop == null ? s.saveOnly : s.cancel,
-                    fontSize: 14.5,
-                    palette: p,
-                    onPressed: _saving
-                        ? null
-                        : widget.hop == null
-                        ? () => _save()
-                        : () => Navigator.pop(context),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ActionButton(
+                      label: widget.hop == null ? s.saveOnly : s.cancel,
+                      fontSize: 14.5,
+                      palette: p,
+                      onPressed: _saving
+                          ? null
+                          : widget.hop == null
+                          ? () => _save()
+                          : () => Navigator.pop(context),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ActionButton(
-                    label: widget.hop != null
-                        ? widget.hop!.original == null
-                              ? s.joinJumpPath
-                              : s.updateJumpHop
-                        : s.connect,
-                    fontSize: 14.5,
-                    palette: p,
-                    primary: true,
-                    icon: widget.hop == null ? 'terminal' : 'check',
-                    onPressed:
-                        _saving ||
-                            (widget.hop == null &&
-                                widget.onConnect == null &&
-                                widget.onConnectWithPath == null)
-                        ? null
-                        : () => _save(connect: widget.hop == null),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ActionButton(
+                      label: widget.hop != null
+                          ? widget.hop!.original == null
+                                ? s.joinJumpPath
+                                : s.updateJumpHop
+                          : s.connect,
+                      fontSize: 14.5,
+                      palette: p,
+                      primary: true,
+                      icon: widget.hop == null ? 'terminal' : 'check',
+                      onPressed:
+                          _saving ||
+                              (widget.hop == null &&
+                                  widget.onConnect == null &&
+                                  widget.onConnectWithPath == null)
+                          ? null
+                          : () => _save(connect: widget.hop == null),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

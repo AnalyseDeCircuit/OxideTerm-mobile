@@ -80,3 +80,10 @@ https://github.com/rust-lang/regex.
 aho-corasick and memchr: Andrew Gallant,
 https://github.com/BurntSushi/aho-corasick and https://github.com/BurntSushi/memchr.
 These dependencies are distributed under the MIT license.
+
+dart_mosh
+Copyright 2026 gwitko
+Upstream: https://github.com/gwitko/dart_mosh
+Licensed under the Apache License, Version 2.0.
+This is a clean-room Dart implementation of the Mosh client protocol. It is not
+derived from and does not incorporate source from the upstream mosh project.

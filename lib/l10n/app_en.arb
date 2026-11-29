@@ -2232,5 +2232,97 @@
   "biometricFailed": "Authentication failed",
   "@biometricFailed": {
     "description": "Shown when biometric check fails or cancels"
+  },
+  "protocol": "Protocol",
+  "@protocol": {
+    "description": "Connection protocol label"
+  },
+  "openWithMosh": "Open with Mosh",
+  "@openWithMosh": {
+    "description": "Action to open an SSH host via Mosh"
+  },
+  "switchToSsh": "Switch to SSH",
+  "@switchToSsh": {
+    "description": "Fallback action when Mosh launch fails"
+  },
+  "moshWaitingNetwork": "Waiting for network",
+  "@moshWaitingNetwork": {
+    "description": "Status banner while Mosh waits for network"
+  },
+  "moshServerMissing": "mosh-server is not installed on this server.",
+  "@moshServerMissing": {
+    "description": "Error when mosh-server binary is missing"
+  },
+  "moshInvalidBootstrap": "Could not start mosh-server.",
+  "@moshInvalidBootstrap": {
+    "description": "Error when mosh-server bootstrap output is invalid"
+  },
+  "moshUdpNoResponse": "SSH signed in, but Mosh UDP did not respond.",
+  "@moshUdpNoResponse": {
+    "description": "Error when Mosh UDP handshake times out"
+  },
+  "moshJumpUnsupported": "Mosh does not support jump hosts yet.",
+  "@moshJumpUnsupported": {
+    "description": "Notice when user chooses Mosh on a jump-host profile"
+  },
+  "moshServerPath": "Server binary",
+  "@moshServerPath": {
+    "description": "Mosh server executable field label"
+  },
+  "moshUdpPort": "UDP port",
+  "@moshUdpPort": {
+    "description": "Mosh UDP port selection field label"
+  },
+  "moshUdpHost": "UDP host",
+  "@moshUdpHost": {
+    "description": "Optional Mosh UDP host override field label"
+  },
+  "moshIpFamily": "IP family",
+  "@moshIpFamily": {
+    "description": "Mosh IP family field label"
+  },
+  "moshPrediction": "Prediction",
+  "@moshPrediction": {
+    "description": "Mosh local echo prediction mode label"
+  },
+  "moshLocale": "Locale",
+  "@moshLocale": {
+    "description": "Mosh locale field label"
+  },
+  "moshAuto": "Automatic",
+  "@moshAuto": {
+    "description": "Automatic selection option"
+  },
+  "moshFixed": "Fixed",
+  "@moshFixed": {
+    "description": "Fixed port selection option"
+  },
+  "moshRange": "Range",
+  "@moshRange": {
+    "description": "Port range selection option"
+  },
+  "telnetInputEnding": "Input line ending",
+  "@telnetInputEnding": {
+    "description": "Telnet input line ending label"
+  },
+  "telnetOutputEnding": "Output line ending",
+  "@telnetOutputEnding": {
+    "description": "Telnet output line ending label"
+  },
+  "telnetPlaintextNote": "Telnet sends traffic unencrypted.",
+  "@telnetPlaintextNote": {
+    "description": "Concise warning for unencrypted Telnet"
+  },
+  "favoriteDirectories": "Favorite folders",
+  "@favoriteDirectories": {
+    "description": "Section heading for bookmarked SFTP folders"
+  },
+  "favoriteDirectory": "Favorite folder",
+  "@favoriteDirectory": {
+    "description": "Action to bookmark current remote SFTP directory"
+  },
+  "unfavoriteDirectory": "Remove favorite",
+  "@unfavoriteDirectory": {
+    "description": "Action to remove a bookmarked SFTP directory"
   }
 }

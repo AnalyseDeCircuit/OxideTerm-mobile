@@ -16,6 +16,7 @@ class HostMenuSheet extends StatefulWidget {
     required this.transparency,
     required this.onEdit,
     this.onTerminal,
+    this.onMosh,
     this.onSftp,
     this.onTunnels,
     this.onRemove,
@@ -25,7 +26,7 @@ class HostMenuSheet extends StatefulWidget {
   final AppPalette palette;
   final double transparency;
   final VoidCallback onEdit;
-  final VoidCallback? onTerminal, onSftp, onTunnels;
+  final VoidCallback? onTerminal, onMosh, onSftp, onTunnels;
   final Future<void> Function(HostProfile)? onRemove;
   @override
   State<HostMenuSheet> createState() => _HostMenuSheetState();
@@ -156,6 +157,14 @@ class _HostMenuSheetState extends State<HostMenuSheet> {
               Text(
                 _error!,
                 style: TextStyle(fontSize: 12, color: p.colors['danger']),
+              ),
+            if (widget.onMosh != null)
+              ActionButton(
+                label: s.openWithMosh,
+                palette: p,
+                height: 40,
+                icon: 'terminal',
+                onPressed: _saving ? null : widget.onMosh,
               ),
             if (widget.onTunnels != null)
               ActionButton(

@@ -5,7 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'host_profile.dart';
+import 'mosh_profile.dart';
 import 'quick_command.dart';
+import 'sftp_bookmark.dart';
+import 'telnet_profile.dart';
 import 'tunnel_rule.dart';
 
 class Workspace extends ChangeNotifier {
@@ -15,6 +18,9 @@ class Workspace extends ChangeNotifier {
     this._groups,
     this._tunnelRules,
     this._quickCommands,
+    this._telnetProfiles,
+    this._moshProfiles,
+    this._sftpBookmarks,
     this._syncReceipts,
   );
   Map<String, String> _syncReceipts;
@@ -26,16 +32,35 @@ class Workspace extends ChangeNotifier {
   List<HostGroup> _groups;
   List<TunnelRule> _tunnelRules;
   List<QuickCommand> _quickCommands;
+  List<TelnetProfile> _telnetProfiles;
+  List<MoshProfile> _moshProfiles;
+  List<SftpBookmark> _sftpBookmarks;
   Future<void> _writes = Future.value();
   List<HostProfile> get hosts => List.unmodifiable(_hosts);
   List<HostGroup> get groups => List.unmodifiable(_groups);
   List<TunnelRule> get tunnelRules => List.unmodifiable(_tunnelRules);
   List<QuickCommand> get quickCommands => List.unmodifiable(_quickCommands);
+  List<TelnetProfile> get telnetProfiles => List.unmodifiable(_telnetProfiles);
+  List<MoshProfile> get moshProfiles => List.unmodifiable(_moshProfiles);
+  List<SftpBookmark> get sftpBookmarks => List.unmodifiable(_sftpBookmarks);
+
+  List<SftpBookmark> sftpBookmarksForHost(String hostId) =>
+      _sftpBookmarks.where((b) => b.hostId == hostId).toList();
+
+  bool hasSftpBookmark(String hostId, String path) {
+    final normalized = SftpBookmark.normalizePath(path);
+    if (normalized.isEmpty) return false;
+    return _sftpBookmarks.any(
+      (b) => b.hostId == hostId && b.path == normalized,
+    );
+  }
 
   static Future<Workspace> load() async {
     final storage = SharedPreferencesAsync();
     final saved = await storage.getString('workspace');
-    if (saved == null) return Workspace._(storage, [], [], [], [], {});
+    if (saved == null) {
+      return Workspace._(storage, [], [], [], [], [], [], [], {});
+    }
     final data = jsonDecode(saved) as Map<String, dynamic>;
     return Workspace._(
       storage,
@@ -51,6 +76,16 @@ class Workspace extends ChangeNotifier {
       (data['quickCommands'] as List? ?? const [])
           .map((entry) => QuickCommand.fromJson(entry as Map<String, dynamic>))
           .toList(),
+      (data['telnetProfiles'] as List? ?? const [])
+          .map((entry) => TelnetProfile.fromJson(entry as Map<String, dynamic>))
+          .toList(),
+      (data['moshProfiles'] as List? ?? const [])
+          .map((entry) => MoshProfile.fromJson(entry as Map<String, dynamic>))
+          .toList(),
+      (data['sftpBookmarks'] as List? ?? const [])
+          .map((entry) => SftpBookmark.fromJson(entry as Map<String, dynamic>))
+          .where((entry) => entry.valid)
+          .toList(),
       (data['syncReceipts'] as Map? ?? {}).cast<String, String>(),
     );
   }
@@ -60,9 +95,15 @@ class Workspace extends ChangeNotifier {
     List<HostGroup> groups,
     List<TunnelRule> rules, {
     List<QuickCommand>? quickCommands,
+    List<TelnetProfile>? telnetProfiles,
+    List<MoshProfile>? moshProfiles,
+    List<SftpBookmark>? sftpBookmarks,
     Map<String, String>? receipts,
   }) async {
     final commands = quickCommands ?? _quickCommands;
+    final telnets = telnetProfiles ?? _telnetProfiles;
+    final moshes = moshProfiles ?? _moshProfiles;
+    final bookmarks = sftpBookmarks ?? _sftpBookmarks;
     await _storage.setString(
       'workspace',
       jsonEncode({
@@ -71,6 +112,9 @@ class Workspace extends ChangeNotifier {
         'tunnelRules': rules.map((r) => r.toJson()).toList(),
         'syncReceipts': receipts ?? _syncReceipts,
         'quickCommands': commands.map((command) => command.toJson()).toList(),
+        'telnetProfiles': telnets.map((profile) => profile.toJson()).toList(),
+        'moshProfiles': moshes.map((profile) => profile.toJson()).toList(),
+        'sftpBookmarks': bookmarks.map((b) => b.toJson()).toList(),
       }),
     );
     _syncReceipts = receipts ?? _syncReceipts;
@@ -79,6 +123,9 @@ class Workspace extends ChangeNotifier {
     _groups = groups;
     _tunnelRules = rules;
     _quickCommands = commands;
+    _telnetProfiles = telnets;
+    _moshProfiles = moshes;
+    _sftpBookmarks = bookmarks;
     notifyListeners();
   }
 
@@ -92,24 +139,47 @@ class Workspace extends ChangeNotifier {
     Set<String> deletedForwards = const {},
     List<QuickCommand> commandUpdates = const [],
     Set<String> deletedCommands = const {},
+    List<({TelnetProfile profile, String? group})> telnetUpdates = const [],
+    Set<String> deletedTelnet = const {},
+    List<({MoshProfile profile, String? group})> moshUpdates = const [],
+    Set<String> deletedMosh = const {},
   }) => _write(() async {
     if (revision != _revision) {
       throw StateError('Workspace changed since preview');
     }
     final groups = [..._groups];
+    String? ensureGroup(String? name) {
+      if (name == null || name.isEmpty) return null;
+      var group = groups.where((g) => g.name == name).firstOrNull;
+      if (group == null) {
+        group = HostGroup(const Uuid().v4(), name);
+        groups.add(group);
+      }
+      return group.id;
+    }
+
     final hosts = {for (final h in _hosts) h.id: h}
       ..removeWhere((id, _) => deleted.contains(id));
     for (final item in updates) {
-      final name = item.group;
-      HostGroup? group;
-      if (name != null && name.isNotEmpty) {
-        group = groups.where((g) => g.name == name).firstOrNull;
-        if (group == null) {
-          group = HostGroup(const Uuid().v4(), name);
-          groups.add(group);
-        }
+      hosts[item.host.id] = item.host.withGroup(ensureGroup(item.group));
+    }
+    final telnets = {for (final t in _telnetProfiles) t.id: t}
+      ..removeWhere((id, _) => deletedTelnet.contains(id));
+    for (final item in telnetUpdates) {
+      if (item.profile.valid) {
+        telnets[item.profile.id] = item.profile.withGroup(
+          ensureGroup(item.group),
+        );
       }
-      hosts[item.host.id] = item.host.withGroup(group?.id);
+    }
+    final moshes = {for (final m in _moshProfiles) m.id: m}
+      ..removeWhere((id, _) => deletedMosh.contains(id));
+    for (final item in moshUpdates) {
+      if (item.profile.valid) {
+        moshes[item.profile.id] = item.profile.withGroup(
+          ensureGroup(item.group),
+        );
+      }
     }
     final rules = {
       for (final r in _tunnelRules)
@@ -143,6 +213,11 @@ class Workspace extends ChangeNotifier {
       groups,
       rules.values.toList(),
       quickCommands: commands.values.toList(),
+      telnetProfiles: telnets.values.toList(),
+      moshProfiles: moshes.values.toList(),
+      sftpBookmarks: _sftpBookmarks
+          .where((b) => !deleted.contains(b.hostId))
+          .toList(),
       receipts: {..._syncReceipts, space: transaction},
     );
   });
@@ -192,6 +267,58 @@ class Workspace extends ChangeNotifier {
       _hosts.where((h) => h.id != id).toList(),
       _groups,
       _tunnelRules.where((rule) => rule.hostId != id).toList(),
+      sftpBookmarks: _sftpBookmarks.where((b) => b.hostId != id).toList(),
+    ),
+  );
+
+  Future<bool> toggleSftpBookmark(String hostId, String path) async {
+    final normalized = SftpBookmark.normalizePath(path);
+    if (hostId.isEmpty ||
+        normalized.isEmpty ||
+        !_hosts.any((h) => h.id == hostId)) {
+      return false;
+    }
+    var added = false;
+    await _write(() async {
+      final existing = _sftpBookmarks
+          .where((b) => b.hostId == hostId && b.path == normalized)
+          .firstOrNull;
+      if (existing != null) {
+        added = false;
+        await _persist(
+          _hosts,
+          _groups,
+          _tunnelRules,
+          sftpBookmarks: _sftpBookmarks
+              .where((b) => b.id != existing.id)
+              .toList(),
+        );
+      } else {
+        added = true;
+        await _persist(
+          _hosts,
+          _groups,
+          _tunnelRules,
+          sftpBookmarks: [
+            SftpBookmark(
+              id: const Uuid().v4(),
+              hostId: hostId,
+              path: normalized,
+            ),
+            ..._sftpBookmarks,
+          ],
+        );
+      }
+    });
+    return added;
+  }
+
+  Future<void> removeSftpBookmark(String id) => _write(
+    () => _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      sftpBookmarks: _sftpBookmarks.where((b) => b.id != id).toList(),
     ),
   );
 
@@ -279,6 +406,58 @@ class Workspace extends ChangeNotifier {
     await _persist(_hosts, groups, _tunnelRules);
   });
 
+  Future<void> saveTelnetProfile(TelnetProfile profile) => _write(() {
+    if (!profile.valid) {
+      throw ArgumentError('Invalid Telnet profile');
+    }
+    return _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      telnetProfiles: [
+        if (!_telnetProfiles.any((entry) => entry.id == profile.id)) profile,
+        for (final entry in _telnetProfiles)
+          if (entry.id == profile.id) profile else entry,
+      ],
+    );
+  });
+
+  Future<void> removeTelnetProfile(String id) => _write(
+    () => _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      telnetProfiles: _telnetProfiles
+          .where((profile) => profile.id != id)
+          .toList(),
+    ),
+  );
+
+  Future<void> saveMoshProfile(MoshProfile profile) => _write(() {
+    if (!profile.valid) {
+      throw ArgumentError('Invalid Mosh profile');
+    }
+    return _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      moshProfiles: [
+        if (!_moshProfiles.any((entry) => entry.id == profile.id)) profile,
+        for (final entry in _moshProfiles)
+          if (entry.id == profile.id) profile else entry,
+      ],
+    );
+  });
+
+  Future<void> removeMoshProfile(String id) => _write(
+    () => _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      moshProfiles: _moshProfiles.where((profile) => profile.id != id).toList(),
+    ),
+  );
+
   Future<void> removeGroup(String id) => _write(
     () => _persist(
       [
@@ -287,6 +466,14 @@ class Workspace extends ChangeNotifier {
       ],
       _groups.where((g) => g.id != id).toList(),
       _tunnelRules,
+      telnetProfiles: [
+        for (final profile in _telnetProfiles)
+          if (profile.groupId == id) profile.withGroup(null) else profile,
+      ],
+      moshProfiles: [
+        for (final profile in _moshProfiles)
+          if (profile.groupId == id) profile.withGroup(null) else profile,
+      ],
     ),
   );
 }

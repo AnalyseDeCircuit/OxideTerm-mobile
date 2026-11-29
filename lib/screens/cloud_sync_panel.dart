@@ -35,6 +35,22 @@ extension _SyncPanel on _CloudPullBodyState {
     if (kind == 'quick_command' && value is Map) {
       return value['body']?.toString() ?? s.none;
     }
+    if (kind == 'telnet' && value is Map) {
+      final host = value['host']?.toString() ?? '';
+      final port = value['port'];
+      return port == 23 || port == null ? host : '$host:$port';
+    }
+    if (kind == 'mosh' && value is Map) {
+      final authType = value['auth_type'] as String? ?? 'password';
+      final authName = s.authName(
+        authType == 'keyboard_interactive' ? 'keyboardInteractive' : authType,
+      );
+      final port = value['ssh_port'] ?? 22;
+      final extra = value['empty_password'] == true
+          ? ' · ${s.emptyPassword}'
+          : '';
+      return "${value['username']}@${value['host']}:$port · $authName$extra";
+    }
     if (value is Map && value.containsKey('target')) {
       String endpoint(Map e) =>
           "${e['username']}@${e['host']}:${e['port']} · ${s.authName(e['auth_type'] == 'keyboard_interactive' ? 'keyboardInteractive' : e['auth_type'] as String)}${e['empty_password'] == true ? ' · ${s.emptyPassword}' : ''}";
@@ -93,6 +109,14 @@ extension _SyncPanel on _CloudPullBodyState {
     return (data?['name'] ?? id).toString();
   }
 
+  String _kindTag(String kind, AppLocalizations s) => switch (kind) {
+    'forward' => s.portTunnels,
+    'quick_command' => s.quickCommands,
+    'telnet' => 'Telnet',
+    'mosh' => 'Mosh',
+    _ => '',
+  };
+
   bool _needsLocalKeyForInbound(String id, Map<String, dynamic> merged) {
     final host = syncUpdates(widget.workspace, merged, [id]).single.host;
     return (host.authentication == Authentication.key && host.keyId == null) ||
@@ -100,6 +124,14 @@ extension _SyncPanel on _CloudPullBodyState {
           (hop) =>
               hop.authentication == Authentication.key && hop.keyId == null,
         );
+  }
+
+  bool _needsLocalKeyForMosh(String id, Map<String, dynamic> mergedMoshes) {
+    final profile = syncMoshUpdates(widget.workspace, mergedMoshes, [
+      id,
+    ]).single.profile;
+    return profile.authentication == Authentication.key &&
+        profile.keyId == null;
   }
 
   List<Widget> _buildSyncPanel(
@@ -158,6 +190,22 @@ extension _SyncPanel on _CloudPullBodyState {
             (commandsSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
         mergedCommands =
             (commandsSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final telnetsSection =
+        (preview?['telnets'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final localTelnets =
+            (telnetsSection['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloudTelnets =
+            (telnetsSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        mergedTelnets =
+            (telnetsSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final moshesSection =
+        (preview?['moshes'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final localMoshes =
+            (moshesSection['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloudMoshes =
+            (moshesSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        mergedMoshes =
+            (moshesSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
     final conflicts = (preview?['conflicts'] as List?) ?? [];
     final allConflictsStaged = conflicts.every(
       (c) => _stagedChoices.containsKey((c as Map)['token'] as String),
@@ -197,6 +245,30 @@ extension _SyncPanel on _CloudPullBodyState {
             rawId.toString(),
             localCommands[rawId.toString()] as Map?,
             cloudCommands[rawId.toString()] as Map?,
+            hostContext,
+          ),
+        ),
+      for (final rawId in (telnetsSection['excluded'] as List?) ?? const [])
+        (
+          'telnet',
+          rawId.toString(),
+          _itemTitle(
+            'telnet',
+            rawId.toString(),
+            localTelnets[rawId.toString()] as Map?,
+            cloudTelnets[rawId.toString()] as Map?,
+            hostContext,
+          ),
+        ),
+      for (final rawId in (moshesSection['excluded'] as List?) ?? const [])
+        (
+          'mosh',
+          rawId.toString(),
+          _itemTitle(
+            'mosh',
+            rawId.toString(),
+            localMoshes[rawId.toString()] as Map?,
+            cloudMoshes[rawId.toString()] as Map?,
             hostContext,
           ),
         ),
@@ -260,6 +332,22 @@ extension _SyncPanel on _CloudPullBodyState {
           (commandsSection['outgoing'] as List?) ?? const [],
           outbound,
         ),
+        ...collectSectionChanges(
+          'telnet',
+          outbound ? cloudTelnets : localTelnets,
+          mergedTelnets,
+          (telnetsSection['deleted'] as List?) ?? const [],
+          (telnetsSection['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
+        ...collectSectionChanges(
+          'mosh',
+          outbound ? cloudMoshes : localMoshes,
+          mergedMoshes,
+          (moshesSection['deleted'] as List?) ?? const [],
+          (moshesSection['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
       ];
 
       return [
@@ -290,10 +378,12 @@ extension _SyncPanel on _CloudPullBodyState {
                   after: item.after,
                   hosts: hostContext,
                   needsKey:
-                      item.kind == 'connection' &&
                       !outbound &&
                       item.after != null &&
-                      _needsLocalKeyForInbound(item.id, merged),
+                      ((item.kind == 'connection' &&
+                              _needsLocalKeyForInbound(item.id, merged)) ||
+                          (item.kind == 'mosh' &&
+                              _needsLocalKeyForMosh(item.id, mergedMoshes))),
                   deletedTunnelCount:
                       item.kind == 'connection' && item.deletedItem
                       ? widget.workspace.tunnelRules
@@ -343,31 +433,30 @@ extension _SyncPanel on _CloudPullBodyState {
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    child: Row(
-                      children: [
-                        if (entry.$1 != 'connection') ...[
-                          _pillTag(
-                            label: entry.$1 == 'forward'
-                                ? s.portTunnels
-                                : s.quickCommands,
-                            fg: p.secondary,
-                            bg: p.colors['ui-inset-well']!,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: Text(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (entry.$1 != 'connection')
+                            _pillTag(
+                              label: _kindTag(entry.$1, s),
+                              fg: p.secondary,
+                              bg: p.colors['ui-inset-well']!,
+                            ),
+                          Text(
                             entry.$3,
                             style: TextStyle(fontSize: 14, color: p.secondary),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        _pillTag(
-                          label: s.cloudUnsupported,
-                          fg: p.muted,
-                          bg: p.colors['ui-inset-well']!,
-                        ),
-                      ],
+                          _pillTag(
+                            label: s.cloudUnsupported,
+                            fg: p.muted,
+                            bg: p.colors['ui-inset-well']!,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -390,6 +479,8 @@ extension _SyncPanel on _CloudPullBodyState {
               final (beforeMap, afterMap) = switch (kind) {
                 'forward' => (localForwards, cloudForwards),
                 'quick_command' => (localCommands, cloudCommands),
+                'telnet' => (localTelnets, cloudTelnets),
+                'mosh' => (localMoshes, cloudMoshes),
                 _ => (local, cloud),
               };
               return _conflictCard(
@@ -516,7 +607,7 @@ extension _SyncPanel on _CloudPullBodyState {
               if (kind != 'connection') ...[
                 const SizedBox(width: 6),
                 _pillTag(
-                  label: kind == 'forward' ? s.portTunnels : s.quickCommands,
+                  label: _kindTag(kind, s),
                   fg: p.secondary,
                   bg: p.colors['ui-inset-well']!,
                 ),

@@ -1,6 +1,6 @@
 use crate::{
     ReplicaStore, input,
-    session::{LocalForward, LocalHost, LocalQuickCommand, Session},
+    session::{LocalForward, LocalHost, LocalMosh, LocalQuickCommand, LocalTelnet, Session},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -70,6 +70,10 @@ enum Command {
         forwards: Vec<LocalForward>,
         #[serde(default)]
         commands: Vec<LocalQuickCommand>,
+        #[serde(default)]
+        telnets: Vec<LocalTelnet>,
+        #[serde(default)]
+        moshes: Vec<LocalMosh>,
         created: String,
         #[serde(default)]
         created_ms: u64,
@@ -86,6 +90,10 @@ enum Command {
         applied_forwards: BTreeSet<String>,
         #[serde(default)]
         applied_commands: BTreeSet<String>,
+        #[serde(default)]
+        applied_telnets: BTreeSet<String>,
+        #[serde(default)]
+        applied_moshes: BTreeSet<String>,
         now: i64,
         transaction: uuid::Uuid,
     },
@@ -112,9 +120,13 @@ extern "C" fn oxide_replica_command(
                 hosts,
                 forwards,
                 commands,
+                telnets,
+                moshes,
                 created,
                 created_ms,
-            } => s.capture(hosts, forwards, commands, &created, created_ms)?,
+            } => s.capture(
+                hosts, forwards, commands, telnets, moshes, &created, created_ms,
+            )?,
             Command::VerifySpace => {
                 s.verify_space()?;
                 Value::Null
@@ -128,6 +140,8 @@ extern "C" fn oxide_replica_command(
                 applied,
                 applied_forwards,
                 applied_commands,
+                applied_telnets,
+                applied_moshes,
                 now,
                 transaction,
             } => {
@@ -135,6 +149,8 @@ extern "C" fn oxide_replica_command(
                     applied,
                     applied_forwards,
                     applied_commands,
+                    applied_telnets,
+                    applied_moshes,
                     now,
                     transaction,
                 )?;

@@ -33,6 +33,7 @@ dependencies:
   ffi: ^2.2.0
   hooks: ^2.2.0
   local_auth: ^3.0.2
+  dart_mosh: ^0.0.4
 
 dev_dependencies:
   integration_test:
