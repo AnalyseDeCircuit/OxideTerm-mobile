@@ -41,6 +41,7 @@ coverage/
 # Android / Apple local build state
 .gradle/
 .cxx/
+/native/*/target/
 local.properties
 **/Pods/
 **/.symlinks/
