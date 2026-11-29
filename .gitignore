@@ -1,7 +1,8 @@
 # Local archives and generated handoff artifacts (keep on disk)
 /deliverables/
 /docs/archive/
-/docs/
+/docs/*
+!/docs/readme/
 /design/spec/
 /design/archive/
 /design/web-v0-archive/

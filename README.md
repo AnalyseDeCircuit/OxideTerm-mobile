@@ -2,9 +2,9 @@
 
 # ⚡ OxideTerm Mobile
 
-**A native SSH and SFTP client for iOS and Android.**
+**A native SSH client for iOS, iPadOS and Android.**
 
-SSH · SFTP · port forwarding · key management
+SSH · Mosh · Telnet · SFTP · remote editing · port forwarding · cloud sync
 
 No account. No subscription. No telemetry.
 
@@ -12,7 +12,7 @@ No account. No subscription. No telemetry.
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
 [**WeChat community**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
 
-[English](README.md) | [简体中文](README.zh-Hans.md)
+[English](README.md) | [简体中文](docs/readme/README.zh-Hans.md) | [繁體中文](docs/readme/README.zh-Hant.md) | [日本語](docs/readme/README.ja.md) | [한국어](docs/readme/README.ko.md) | [Français](docs/readme/README.fr.md) | [Deutsch](docs/readme/README.de.md) | [Español](docs/readme/README.es.md) | [Italiano](docs/readme/README.it.md) | [Português](docs/readme/README.pt-BR.md) | [Tiếng Việt](docs/readme/README.vi.md)
 
 </div>
 
@@ -20,90 +20,91 @@ No account. No subscription. No telemetry.
 
 ## What is OxideTerm Mobile
 
-OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) family, built with Flutter. Instead of shrinking a desktop multi-pane window onto a phone screen, it separates hosts, files, keys and settings into dedicated views while sharing live SSH connections underneath.
+OxideTerm Mobile is the iOS, iPadOS and Android companion in the [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) family, built with Flutter and Rust. It separates hosts, files, keys and settings into focused views while sharing live SSH connections underneath, and adapts smoothly from phones to landscape tablets.
 
 ## Why OxideTerm Mobile
 
-- **Connect once, use everything.** Terminals, SFTP directories, file transfers and port forwards share one SSH connection by runtime ID. Closing a terminal leaves your transfers and forwards running, and returning to the host list doesn't disconnect you.
-- **Built for touchscreens and external keyboards.** Drag the vernier dial to move the cursor character by character without covering the line you're editing, or expand the two-row keybar for modifiers, navigation keys and symbols. Connect a hardware keyboard and it switches to a compact bar.
-- **Predictable when mobile networks drop.** Connections are probed with heartbeats. When a link drops, your terminal output and SFTP directory stay on screen; reconnecting signs in afresh without replaying commands, and interrupted transfers wait for you to resume or restart them.
-- **Pure-Dart SSH.** SSH, SFTP and port forwarding run in process on `dartssh2` and `pinenacl`, with key generation, parsing and signing offloaded to background isolates so the UI stays responsive.
+- **Connect once, use everything.** SSH terminals, SFTP directories, file transfers and port forwards share one SSH connection by runtime ID. Closing a terminal leaves transfers and forwards running, and returning to the host list doesn't disconnect you.
+- **Built for mobile networks.** Use standard SSH with heartbeat probing, or open a **Mosh** UDP session that survives Wi-Fi/cellular switches and shows a clear status while waiting for the network.
+- **Designed for touchscreens, tablets and hardware keyboards.** Drag the vernier dial to move the cursor character by character without covering the line, expand the two-row keybar for modifiers and symbols, or let wide screens (`>= 840dp`) switch automatically to a left sidebar, centered dialogs and inline session tabs.
+- **Two-way sync with OxideTerm Desktop.** Sync hosts, groups, jump paths, port forwards, quick commands, Mosh profiles and Telnet profiles across eight cloud backends using the same encrypted v3 format — without uploading local passwords or private keys.
 - **Shares OxideTerm's look and fonts.** Ships offline with all 33 OxideTerm color themes and four bundled Nerd Fonts.
 
 ---
 
 ## Features
 
-### Hosts and connections
+### Hosts, protocols and cloud sync
 
-- Organize saved servers in groups, search and filter the host list, or open a temporary connection without saving it
-- SSH sign-in with passwords (saved, asked on every connect, or an explicit empty password), managed private keys, and multi-round `keyboard-interactive` prompts (2FA / OTP)
-- Configure a jump-host path before connecting, with separate sign-in for each hop and a test that pinpoints connection failures
-- Under **Settings → Cloud sync**, import SSH hosts without writing to the cloud, or preview two-way changes to hosts, group membership and jump paths. Choose a version for each conflict before confirming. Interrupted uploads can resume in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive. Local passwords, tokens and private keys are not published.
+- Organize saved **SSH**, **Mosh** and **Telnet** profiles in groups, search and filter the host list, or open a temporary SSH connection without saving it
+- **SSH**: sign in with passwords (saved, asked on every connect, or an explicit empty password), managed private keys, and multi-round `keyboard-interactive` prompts (2FA / OTP)
+- **Jump hosts**: configure an ordered jump-host path before connecting, with separate sign-in for each hop and a path test that pinpoints failures
+- **Mosh**: connect using dedicated Mosh profiles or **Open with Mosh** from any direct SSH host; bootstraps `mosh-server` over a short-lived SSH channel, keeps the session key in memory only, rebinds local UDP sockets on network resume, and offers an explicit **Switch to SSH** fallback if launch or UDP fails
+- **Telnet**: pure-Dart RFC 854 client (`NAWS`, `TTYPE`, `ECHO`, `SGA`) with configurable input/output line endings (`LF`, `CRLF`, `CR`, or unchanged)
+- **Cloud sync** (**Settings → Cloud sync**): read-only import or two-way sync with OxideTerm Desktop for SSH hosts, groups, jump paths, port forwards, quick commands, Mosh profiles and Telnet profiles. Stage every conflict choice before confirming, and resume interrupted uploads in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive. Local passwords, tokens and private keys are never published.
 
   Dropbox, OneDrive, and Google Drive use an access token entered manually. For an app folder, use a token issued for the same cloud app and account as on desktop.
-- Open several connections at once — including independent connections to the same server — and switch between them from the session popover
-- Disconnect confirmation that lists every open terminal, SFTP directory, active transfer and running port forward on that connection before closing it
+- Open multiple independent connections at once — including several connections to the same server — and review every affected terminal, SFTP directory, transfer and tunnel before disconnecting
 
 ### Terminal
 
 - VT terminal emulation based on the `xterm.dart` fork maintained by ServerBox author lollipopkit, with further mobile adaptations by OxideTerm
+- Compact top-right terminal menu for tools, session settings and disconnect actions without obscuring output
 - Vernier cursor dial for fine horizontal cursor movement without blocking the prompt
-- Expandable two-row keybar with `Esc`, `Tab`, `Ctrl`, `Alt` (tap once for the next key, double-tap to lock), arrow keys, `Home`/`End`, `PgUp`/`PgDn` and common shell symbols
-- Compact accessory bar mode for external Bluetooth and Smart Connector keyboards
+- Expandable two-row keybar with `Esc`, `Tab`, `Ctrl`, `Alt` (tap once for the next key, double-tap to lock), arrow keys, `Home`/`End`, `PgUp`/`PgDn` and common shell symbols; automatically hides on wide screens when using a hardware keyboard
 - Multi-line paste confirmation before text containing newlines is sent to the shell
 - Adjustable font family, font size (`8–32 pt`), cursor shape (block, underline or bar) and cursor blink
-- In **Settings → Appearance**, choose a local image for the terminal from the system photo picker, preview and adjust its strength, or restore the theme’s solid color
-- In **Settings → Terminal highlights**, set keyword or regex rules in priority order and enable semantic coloring. Use the terminal menu to change highlighting for just that session.
-- Choose **… → Find in terminal** to search the current session’s output and jump between matches. Case-sensitive and regex searches work across soft wraps.
-- Save single-line commands under **Settings → Quick commands**, set which host they are for, and mark favorites. In a terminal, **… → Quick commands** opens a draft; **Insert** pastes it without pressing Enter.
+- **Terminal background image** (**Settings → Appearance**): pick a local image, adjust strength, choose from four fit modes (**Cover**, **Contain**, **Stretch**, **Tile**) and drag the interactive focal-point picker to frame the exact part of the photo
+- **Terminal highlights** (**Settings → Terminal highlights**): prioritized keyword or regex rules plus semantic coloring, with per-session overrides from the terminal menu
+- **Find in terminal**: search current output across soft wraps with case-sensitive and regex matching
+- **Quick commands** (**Settings → Quick commands**): save single-line commands per host or globally with favorites; draft and **Insert** without sending Enter
 
-### Files and transfers
+### Files, bookmarks and remote text editing
 
-- SFTP browser paired with an on-device local staging area, accessible from the `Files` tab or directly from an active session
+- SFTP browser paired with an on-device local staging area, accessible from **Files** or directly from an active SSH connection
 - Breadcrumb navigation, symlink resolution, POSIX permission display, file size and modification timestamps
-- Built-in text preview for remote and local staged files, with binary detection
-- Transfer queue for uploads and downloads with live speed, progress, cancel, restart and offset resume (checked against file metadata and the server's host key before continuing)
-- Unfinished SFTP transfers return in **Files** after restarting the app; reconnect and choose when to resume
-- Overwrite or keep-both (`name (1).ext`) conflict handling on upload
-- Import files from the system picker and export downloaded files through the native share sheet
+- **Per-host directory bookmarks**: star any remote directory to jump straight back to it from the **Files** tab (reusing open sessions or connecting automatically) or from the quick-jump strip inside SFTP
+- **Remote text preview and in-place editor** (up to `4 MiB` UTF-8): opens in read-only preview to avoid accidental edits while scrolling, then switches in place to edit with find & replace, undo/redo and symbol bar, lightweight config highlighting, word-wrap toggle, `UTF-8 BOM` and `LF`/`CRLF` preservation, remote version conflict detection, and atomic temp-file rename with direct-write fallback
+- Transfer queue for uploads and downloads with live speed, progress, cancel, restart, offset resume (verified against file metadata and host key) and recovery after app restart
+- Overwrite or keep-both (`name (1).ext`) conflict handling on upload, system file import and native share-sheet export
 
 ### Port forwarding
 
 - Local (`-L`), remote (`-R`) and dynamic (`-D` SOCKS5) forwarding bound to an active SSH connection
-- Saved per-host rules alongside temporary rules that live only for the current connection
+- Saved per-host rules (synced via cloud sync) alongside temporary rules for the current connection
 - Loopback binding (`127.0.0.1` / `::1`) by default; local and remote rules can opt in to external interfaces (`0.0.0.0` / `::`), while dynamic SOCKS5 stays loopback-only
 - Port-conflict detection, target-reachability status and one-tap endpoint copy
 
-### Keys
+### Keys and security
 
-- Import PEM and OpenSSH private keys (`Ed25519`, `RSA` and `ECDSA P-256 / P-384 / P-521`), encrypted or unencrypted
-- Generate `Ed25519` key pairs offline on the device, with an optional passphrase
-- View `SHA256` fingerprints and key algorithms, and copy the OpenSSH public key in one tap
+- Import PEM and OpenSSH private keys (`Ed25519`, `RSA` and `ECDSA P-256 / P-384 / P-521`), encrypted or unencrypted, or generate `Ed25519` key pairs offline on the device
+- View `SHA256` fingerprints and algorithms, and copy the OpenSSH public key in one tap
 - Separate choices for saving a host profile, saving an account password and saving a key passphrase
+- **Biometric lock** (**Settings → Biometric lock**): protect app launch and foreground resume with Face ID or fingerprint, with system passcode fallback
 
-### Personalization
+### Personalization and adaptive layout
 
 - 33 built-in dark and light themes shared with OxideTerm Desktop, with read-only previews for terminal, host list and SFTP
 - Adjustable glass translucency and automatic respect for the system's reduced-motion setting
 - Four bundled terminal fonts (`JetBrains Mono NF`, `Maple Mono NF CN`, `MesloLGM NF` and `CaskaydiaCove NF`) with CJK and Nerd Font glyph coverage
-- 11 interface languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Italian, Spanish, Brazilian Portuguese and Vietnamese), or follow the system language
+- **Adaptive wide-screen layout** (`>= 840dp` on iPad and landscape tablets): replaces the bottom dock with a left sidebar and active session switcher, centers sheets as compact dialogs, constrains list and form width, and expands terminal/SFTP session pills into inline tab strips
+- 12 interface locale catalogs (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Italian, Spanish, Portuguese, Brazilian Portuguese and Vietnamese), or follow the system language
 
 ---
 
 ## Privacy and security
 
 - Saved passwords, private keys and key passphrases are stored in the system keystore (iOS Keychain or Android Keystore). Host profiles and workspace files store only non-sensitive metadata and key IDs.
-- One-time passwords, `keyboard-interactive` answers and unsaved passphrases are never written to host profiles, logs or history, and references are dropped once authentication completes or is cancelled. (Dart strings are managed by the garbage collector and cannot guarantee in-place memory zeroization.)
-- Host keys are checked against a shared `known_hosts` store across SSH terminals, SFTP, jump hosts and port forwards. You can trust a new key once for the current session or save it; a changed host key blocks the connection until you explicitly confirm replacement.
-- Port-forwarding rules bind to loopback by default so forwarded services aren't exposed on local networks unless you enable external binding for a rule.
-- All SSH, SFTP and forwarding operations run in process through typed Dart APIs without shelling out to local commands.
+- One-time passwords, `keyboard-interactive` answers, Mosh bootstrap session keys and unsaved passphrases are never written to host profiles, logs or history, and references are dropped once authentication completes or is cancelled. (Dart strings are managed by the garbage collector and cannot guarantee in-place memory zeroization.)
+- Host keys are checked against a shared `known_hosts` store across SSH terminals, Mosh SSH bootstrap, SFTP, jump hosts and port forwards. A changed host key blocks the connection until you explicitly confirm replacement.
+- Port-forwarding rules bind to loopback by default so forwarded services aren't exposed on local networks unless you opt in per rule.
+- All SSH, Mosh, Telnet, SFTP and forwarding operations run in process through typed APIs without shelling out to local commands.
 
 ---
 
 ## Build from source
 
-You need Flutter (`>=3.50.0`, Dart `^3.14.0`) and Rust with the targets you build for, plus Xcode for iOS or the Android SDK and NDK for Android. Flutter builds the Rust sync core automatically.
+You need Flutter (`>=3.50.0`, Dart `^3.14.0`) and Rust with the targets you build for, plus Xcode for iOS or the Android SDK and NDK for Android. Flutter builds the Rust native libraries automatically via `hook/build.dart`.
 
 ```bash
 # Install dependencies and generate localizations
@@ -120,20 +121,23 @@ flutter test
 
 ### How it fits together
 
-`SshConnections` manages live `SshConnection` instances by runtime UUID rather than tying connections to a page or hostname. Terminal sessions, SFTP directory views, active file transfers and port-forwarding rules each hold independent references on a connection; a connection closes automatically only when its last consumer is released, or when you disconnect it explicitly.
-
-Jump hosts are connected in order, with each SSH hop opening a `direct-tcpip` channel to the next. Each connection tracks a generation counter so cancelled handshakes, stale heartbeat probes or timed-out `tcpip-forward` requests never affect a newer connection. After a reconnect, SFTP clients are reacquired on the new connection, and interrupted transfers stay paused until you choose to resume or restart them.
+`SshConnections` manages live connections by runtime UUID rather than tying connections to a page or hostname. SSH terminal sessions, SFTP directory views, active file transfers and port-forwarding rules each hold independent references on a connection; closing one consumer never disrupts the others. Mosh and Telnet sessions own isolated carriers so closing them never touches active SSH sessions on the same host.
 
 ```text
 lib/
 ├── ssh/            # Connection registry, jump hosts, known_hosts, credentials, -L/-R/-D forwards
-├── terminal/       # Mobile terminal controller and VT integration
-├── files/          # SFTP transfer queue, conflict/resume checks, local file staging
-├── workspace/      # Host profiles, groups, session models, saved tunnel rules
-├── screens/        # Hosts, Files, Keys, Settings, Terminal, SFTP and Tunnels views
-├── design/         # 33 color palettes, glass surfaces, navigation dock and motion
-├── settings/       # App preferences and settings controls
-└── l10n/           # ARB catalogs for the 11 interface languages
+├── protocols/      # Pure-Dart RFC 854 Telnet client and Mosh UDP session manager
+├── terminal/       # Mobile terminal controller, highlights, find and VT integration
+├── files/          # SFTP transfer queue, conflict/resume checks, remote text I/O, local staging
+├── cloud_sync/     # Encrypted v3 cloud storage adapters, FFI replica bridge and sync worker
+├── workspace/      # SSH, Mosh, Telnet profiles, groups, bookmarks, quick commands, tunnel rules
+├── screens/        # Hosts, Files, Keys, Settings, Terminal, SFTP, Remote Editor and Tunnels views
+├── design/         # 33 color palettes, glass surfaces, adaptive layout, dock and motion
+├── settings/       # App preferences, biometric lock gate and background image storage
+└── l10n/           # ARB catalogs for all supported interface languages
+native/
+├── cloud_sync/     # Rust v3 encrypted CRDT sync core and FFI bridge
+└── terminal_regex/ # Rust regex engine for terminal search and highlights
 third_party/
 └── xterm/          # lollipopkit's xterm.dart fork, with local patches
 ```
@@ -145,9 +149,11 @@ third_party/
 OxideTerm Mobile builds on these open-source projects and fonts:
 
 - [dartssh2](https://pub.dev/packages/dartssh2): SSHv2, SFTP and port forwarding in pure Dart
+- [dart_mosh](https://pub.dev/packages/dart_mosh): pure-Dart Mosh mobile shell transport
 - [xterm.dart](https://github.com/TerminalStudio/xterm.dart) by xuty and [lollipopkit's fork used by ServerBox](https://github.com/lollipopkit/xterm.dart/tree/3e380e70dce3fc33e10f8bffb4b9ab97dd228272): our terminal engine is based on this fork and includes [local patches](third_party/xterm/README.oxideterm.md)
 - [PineNaCl](https://pub.dev/packages/pinenacl): Ed25519 cryptography in Dart
 - [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage): iOS Keychain and Android Keystore storage
+- [local_auth](https://pub.dev/packages/local_auth): Face ID, fingerprint and device passcode authentication
 - [JetBrains Mono](https://www.jetbrains.com/lp/mono/), [Maple Mono](https://github.com/subframe7536/maple-font), [Meslo-Font](https://github.com/andreberg/Meslo-Font), [Cascadia Code](https://github.com/microsoft/cascadia-code) and [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts): bundled terminal fonts
 
 ---
