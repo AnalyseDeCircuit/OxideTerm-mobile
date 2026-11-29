@@ -5,7 +5,10 @@ import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../workspace/host_profile.dart';
+import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
+import '../workspace/sftp_bookmark.dart';
+import '../workspace/telnet_profile.dart';
 import 'jump_path_page.dart';
 
 class ResourceRow extends StatelessWidget {
@@ -169,16 +172,24 @@ class HostsBody extends StatelessWidget {
     required this.hosts,
     required this.groups,
     required this.palette,
+    this.telnetProfiles = const [],
+    this.moshProfiles = const [],
     this.sessions = const [],
     this.tunnels = const [],
     this.groupId,
     this.query = '',
     this.onConnect,
     this.onManage,
+    this.onConnectTelnet,
+    this.onManageTelnet,
+    this.onConnectMosh,
+    this.onManageMosh,
     this.onSession,
     this.onCloseSession,
   });
   final List<HostProfile> hosts;
+  final List<TelnetProfile> telnetProfiles;
+  final List<MoshProfile> moshProfiles;
   final List<HostGroup> groups;
   final List<TerminalSessionInfo> sessions;
   final List<Widget> tunnels;
@@ -186,20 +197,95 @@ class HostsBody extends StatelessWidget {
   final String? groupId;
   final String query;
   final ValueChanged<HostProfile>? onConnect, onManage;
+  final ValueChanged<TelnetProfile>? onConnectTelnet, onManageTelnet;
+  final ValueChanged<MoshProfile>? onConnectMosh, onManageMosh;
   final ValueChanged<TerminalSessionInfo>? onSession, onCloseSession;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context), p = palette;
+    final lowerQuery = query.toLowerCase();
+    String groupName(String? id) =>
+        groups.where((g) => g.id == id).firstOrNull?.name ?? s.ungrouped;
     final filtered = hosts
         .where(
           (h) =>
               (groupId == null || h.groupId == groupId) &&
-              (query.isEmpty ||
-                  '${h.name} ${h.endpoint} ${groups.where((g) => g.id == h.groupId).firstOrNull?.name ?? ''}'
+              (lowerQuery.isEmpty ||
+                  '${h.name} ${h.endpoint} ${groups.where((g) => g.id == h.groupId).firstOrNull?.name ?? ''} ssh'
                       .toLowerCase()
-                      .contains(query.toLowerCase())),
+                      .contains(lowerQuery)),
         )
         .toList();
+    final filteredMosh = moshProfiles
+        .where(
+          (m) =>
+              (groupId == null || m.groupId == groupId) &&
+              (lowerQuery.isEmpty ||
+                  '${m.name} ${m.endpoint} ${groups.where((g) => g.id == m.groupId).firstOrNull?.name ?? ''} mosh'
+                      .toLowerCase()
+                      .contains(lowerQuery)),
+        )
+        .toList();
+    final filteredTelnet = telnetProfiles
+        .where(
+          (t) =>
+              (groupId == null || t.groupId == groupId) &&
+              (lowerQuery.isEmpty ||
+                  '${t.name} ${t.endpoint} ${groups.where((g) => g.id == t.groupId).firstOrNull?.name ?? ''} telnet'
+                      .toLowerCase()
+                      .contains(lowerQuery)),
+        )
+        .toList();
+    final totalSaved =
+        hosts.length + moshProfiles.length + telnetProfiles.length;
+    final totalFiltered =
+        filtered.length + filteredMosh.length + filteredTelnet.length;
+    final rows = <Widget>[
+      for (final host in filtered)
+        ResourceRow(
+          name: host.name,
+          detail: [
+            host.endpoint,
+            if (groupId == null) groupName(host.groupId),
+            s.authName(host.authentication.name),
+            if (host.jumpHostId != null || host.proxyChain.isNotEmpty)
+              jumpPathSummary(s, host, hosts),
+          ].join(' · '),
+          icon: 'server',
+          palette: p,
+          onTap: onConnect == null ? null : () => onConnect!(host),
+          onMenu: onManage == null ? null : () => onManage!(host),
+        ),
+      for (final mosh in filteredMosh)
+        ResourceRow(
+          name: mosh.name,
+          badge: 'Mosh',
+          detail: [
+            mosh.endpoint,
+            if (groupId == null) groupName(mosh.groupId),
+            s.authName(mosh.authentication.name),
+          ].join(' · '),
+          icon: 'terminal',
+          palette: p,
+          onTap: onConnectMosh == null ? null : () => onConnectMosh!(mosh),
+          onMenu: onManageMosh == null ? null : () => onManageMosh!(mosh),
+        ),
+      for (final telnet in filteredTelnet)
+        ResourceRow(
+          name: telnet.name,
+          badge: 'Telnet',
+          detail: [
+            telnet.endpoint,
+            if (groupId == null) groupName(telnet.groupId),
+          ].join(' · '),
+          icon: 'terminal',
+          palette: p,
+          onTap: onConnectTelnet == null
+              ? null
+              : () => onConnectTelnet!(telnet),
+          onMenu: onManageTelnet == null ? null : () => onManageTelnet!(telnet),
+        ),
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
@@ -253,43 +339,20 @@ class HostsBody extends StatelessWidget {
                       s.ungrouped,
             palette: p,
             trailing: MaterialLocalizations.of(context)
-                .formatDecimal(filtered.length),
+                .formatDecimal(totalFiltered),
           ),
           const SizedBox(height: 8),
         ],
-        if (filtered.isEmpty)
-          EmptySurface(hosts.isEmpty ? s.noHosts : s.noMatches, palette: p)
+        if (rows.isEmpty)
+          EmptySurface(totalSaved == 0 ? s.noHosts : s.noMatches, palette: p)
         else
           SurfaceGroup(
             palette: p,
             child: Column(
               children: [
-                for (var i = 0; i < filtered.length; i++) ...[
+                for (var i = 0; i < rows.length; i++) ...[
                   if (i > 0) Hairline(palette: p, start: 52),
-                  ResourceRow(
-                    name: filtered[i].name,
-                    detail: [
-                      filtered[i].endpoint,
-                      if (groupId == null)
-                        groups
-                                .where((g) => g.id == filtered[i].groupId)
-                                .firstOrNull
-                                ?.name ??
-                            s.ungrouped,
-                      s.authName(filtered[i].authentication.name),
-                      if (filtered[i].jumpHostId != null ||
-                          filtered[i].proxyChain.isNotEmpty)
-                        jumpPathSummary(s, filtered[i], hosts),
-                    ].join(' · '),
-                    icon: 'server',
-                    palette: p,
-                    onTap: onConnect == null
-                        ? null
-                        : () => onConnect!(filtered[i]),
-                    onMenu: onManage == null
-                        ? null
-                        : () => onManage!(filtered[i]),
-                  ),
+                  rows[i],
                 ],
               ],
             ),
@@ -476,10 +539,13 @@ class FilesHubBody extends StatelessWidget {
     required this.hosts,
     this.sessions = const [],
     this.reusable = const [],
+    this.bookmarks = const [],
     this.query = '',
     this.onSession,
     this.onClose,
     this.onReuse,
+    this.onOpenBookmark,
+    this.onRemoveBookmark,
     this.onHost,
     this.staged = const [],
     this.onStagedFile,
@@ -490,9 +556,11 @@ class FilesHubBody extends StatelessWidget {
   final List<HostProfile> hosts;
   final List<SftpSessionInfo> sessions;
   final List<ConnectionInfo> reusable;
+  final List<SftpBookmark> bookmarks;
   final String query;
   final ValueChanged<SftpSessionInfo>? onSession, onClose;
   final ValueChanged<ConnectionInfo>? onReuse;
+  final ValueChanged<SftpBookmark>? onOpenBookmark, onRemoveBookmark;
   final ValueChanged<HostProfile>? onHost;
   final List<StagedFileInfo> staged;
   final ValueChanged<StagedFileInfo>? onStagedFile, onShare;
@@ -515,6 +583,15 @@ class FilesHubBody extends StatelessWidget {
                   .contains(query.toLowerCase()),
         )
         .toList();
+    final hostMap = {for (final h in hosts) h.id: h};
+    final filteredBookmarks = [
+      for (final bookmark in bookmarks)
+        if (hostMap[bookmark.hostId] case final host?)
+          if ('${host.name} ${host.endpoint} ${bookmark.path}'
+              .toLowerCase()
+              .contains(query.toLowerCase()))
+            (bookmark: bookmark, host: host),
+    ];
     final shown = hosts
         .where(
           (h) =>
@@ -593,6 +670,46 @@ class FilesHubBody extends StatelessWidget {
                     active: true,
                     onTap: onReuse == null ? null : () => onReuse!(reusable[i]),
                     trailing: DesignIcon('chevron', size: 14, color: p.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (filteredBookmarks.isNotEmpty) ...[
+          SectionLabel(
+            s.favoriteDirectories,
+            palette: p,
+            trailing: MaterialLocalizations.of(context)
+                .formatDecimal(filteredBookmarks.length),
+          ),
+          const SizedBox(height: 8),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                for (var i = 0; i < filteredBookmarks.length; i++) ...[
+                  if (i > 0) Hairline(palette: p, start: 52),
+                  ResourceRow(
+                    name: filteredBookmarks[i].bookmark.path,
+                    detail:
+                        '${filteredBookmarks[i].host.name} · ${filteredBookmarks[i].host.endpoint}',
+                    monoTitle: true,
+                    icon: 'star',
+                    palette: p,
+                    onTap: onOpenBookmark == null
+                        ? null
+                        : () => onOpenBookmark!(filteredBookmarks[i].bookmark),
+                    trailing: onRemoveBookmark == null
+                        ? DesignIcon('chevron', size: 14, color: p.muted)
+                        : SmallIconButton(
+                            icon: 'close',
+                            label: s.unfavoriteDirectory,
+                            onPressed: () => onRemoveBookmark!(
+                              filteredBookmarks[i].bookmark,
+                            ),
+                          ),
                   ),
                 ],
               ],

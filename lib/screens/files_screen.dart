@@ -13,6 +13,7 @@ import '../settings/app_settings.dart';
 import '../ssh/connections.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
+import '../workspace/workspace.dart';
 import 'file_actions.dart';
 import 'jump_path_page.dart' show jumpConnectionFailure;
 import 'files_page.dart';
@@ -93,6 +94,7 @@ class FilesScreen extends StatefulWidget {
     required this.prompts,
     required this.onTab,
     required this.onNewConnection,
+    this.workspace,
     this.onTunnels,
   });
   final SshConnections connections;
@@ -103,6 +105,7 @@ class FilesScreen extends StatefulWidget {
   final ConnectionPrompts prompts;
   final ValueChanged<int> onTab;
   final SftpSession Function(HostProfile host) onNewConnection;
+  final Workspace? workspace;
   final ValueChanged<SshConnection>? onTunnels;
   @override
   State<FilesScreen> createState() => _FilesScreenState();
@@ -190,6 +193,7 @@ class _FilesScreenState extends State<FilesScreen> {
       widget.connections,
       widget.transfers,
       widget.settings,
+      if (widget.workspace != null) widget.workspace!,
     ]),
     builder: (context, _) {
       final session = _active;
@@ -226,6 +230,10 @@ class _FilesScreenState extends State<FilesScreen> {
       final failure = detail == null
           ? null
           : jumpConnectionFailure(s, connection, detail);
+      final workspace = widget.workspace;
+      final savedHost =
+          workspace != null &&
+          workspace.hosts.any((h) => h.id == connection.host.id);
       return FilesPage(
         session: directoryInfo(
           context,
@@ -248,6 +256,17 @@ class _FilesScreenState extends State<FilesScreen> {
         transparency: widget.settings.transparency,
         loading: session.loading,
         statusMessage: failure,
+        bookmarked:
+            savedHost &&
+            workspace.hasSftpBookmark(connection.host.id, session.path),
+        bookmarks: savedHost
+            ? workspace.sftpBookmarksForHost(connection.host.id)
+            : const [],
+        onToggleBookmark: savedHost && session.client != null
+            ? () => unawaited(
+                workspace.toggleSftpBookmark(connection.host.id, session.path),
+              )
+            : null,
         onBack: () => Navigator.pop(context),
         onSwitch: (info) => setState(
           () => _active = widget.connections.directories.firstWhere(

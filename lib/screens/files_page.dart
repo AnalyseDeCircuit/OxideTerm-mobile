@@ -6,6 +6,7 @@ import '../design/page_parts.dart';
 import '../design/navigation_dock.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../workspace/session_info.dart';
+import '../workspace/sftp_bookmark.dart';
 import 'resource_lists.dart';
 import 'session_popover.dart';
 
@@ -164,6 +165,9 @@ class FilesPage extends StatefulWidget {
     this.onCloseOther,
     this.loading = false,
     this.statusMessage,
+    this.bookmarked = false,
+    this.bookmarks = const [],
+    this.onToggleBookmark,
   });
   final SftpSessionInfo session;
   final List<SftpSessionInfo> sessions;
@@ -182,12 +186,15 @@ class FilesPage extends StatefulWidget {
       onTunnels,
       onNewConnection,
       onCancelTransfer,
-      onRestartTransfer;
+      onRestartTransfer,
+      onToggleBookmark;
   final VoidCallback? onResumeTransfer;
   final Future<void> Function()? onRefresh;
   final ValueChanged<SftpSessionInfo>? onCloseOther;
   final bool loading;
   final String? statusMessage;
+  final bool bookmarked;
+  final List<SftpBookmark> bookmarks;
   @override
   State<FilesPage> createState() => _FilesPageState();
 }
@@ -433,6 +440,19 @@ class _FilesPageState extends State<FilesPage> {
                           ),
                         ),
                       ),
+                      if (widget.onToggleBookmark != null) ...[
+                        const SizedBox(width: 4),
+                        SmallIconButton(
+                          icon: 'star',
+                          width: 28,
+                          iconSize: 15,
+                          color: widget.bookmarked ? p.accent : p.muted,
+                          label: widget.bookmarked
+                              ? s.unfavoriteDirectory
+                              : s.favoriteDirectory,
+                          onPressed: connected ? widget.onToggleBookmark : null,
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       ConstrainedBox(
                         constraints: BoxConstraints(
@@ -455,6 +475,32 @@ class _FilesPageState extends State<FilesPage> {
                     ],
                   ),
                 ),
+                if (widget.bookmarks.isNotEmpty)
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
+                      ),
+                      itemCount: widget.bookmarks.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (context, index) {
+                        final bookmark = widget.bookmarks[index];
+                        final currentPath = SftpBookmark.normalizePath(sf.path);
+                        return GroupChip(
+                          bookmark.shortLabel,
+                          icon: 'star',
+                          palette: p,
+                          selected: currentPath == bookmark.path,
+                          onPressed: connected
+                              ? () => widget.onNavigate?.call(bookmark.path)
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: widget.onRefresh ?? () async {},

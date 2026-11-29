@@ -24,9 +24,13 @@ import 'about_page.dart';
 import 'cloud_pull_page.dart';
 import '../workspace/workspace.dart';
 import '../workspace/host_profile.dart';
+import '../workspace/mosh_profile.dart';
+import '../workspace/sftp_bookmark.dart';
+import '../workspace/telnet_profile.dart';
 import 'groups_page.dart';
 import 'host_editor.dart';
 import 'host_menu.dart';
+import 'protocol_editors.dart';
 import 'resource_lists.dart';
 import 'connection_sheets.dart';
 import 'key_sheets.dart';
@@ -150,6 +154,38 @@ class _AppShellState extends State<AppShell>
     return session;
   }
 
+  Future<void> _openBookmark(SftpBookmark bookmark) async {
+    final host = widget.workspace.hosts
+        .where((h) => h.id == bookmark.hostId)
+        .firstOrNull;
+    if (host == null) return;
+    final existing = _connections.directories
+        .where((sf) => sf.connection.host.id == host.id)
+        .firstOrNull;
+    if (existing != null) {
+      _openSftp(existing);
+      if (existing.connection.status == ConnectionStatus.connected &&
+          existing.client != null) {
+        unawaited(_connections.navigate(existing, bookmark.path));
+      } else {
+        existing.path = bookmark.path;
+        if (existing.connection.status == ConnectionStatus.disconnected) {
+          unawaited(_startConnection(existing.connection, null));
+        }
+      }
+      return;
+    }
+    final reusable = _connections.connections
+        .where(
+          (c) =>
+              c.protocol == SessionProtocol.ssh &&
+              c.host.id == host.id &&
+              c.status == ConnectionStatus.connected,
+        )
+        .firstOrNull;
+    await _connectSftp(host, reuse: reusable, path: bookmark.path);
+  }
+
   Future<void> _connectSftp(
     HostProfile host, {
     SshConnection? reuse,
@@ -176,6 +212,7 @@ class _AppShellState extends State<AppShell>
         session: session,
         settings: settings,
         prompts: this,
+        workspace: widget.workspace,
         onNewConnection: _newSftp,
         onTunnels: (connection) =>
             _openTunnels(connection.host, connection, strings.files),
@@ -592,6 +629,8 @@ class _AppShellState extends State<AppShell>
               }
             },
             onImportKey: _openKeyEditor,
+            onConnectTelnet: _connectTelnet,
+            onConnectMosh: _connectMosh,
             onConnectWithPath: (host, password, hopPasswords) => _openTerminal(
               _createConnection(
                 host,
@@ -618,6 +657,10 @@ class _AppShellState extends State<AppShell>
         Navigator.pop(sheetContext);
         _connectHost(host);
       },
+      onMosh: () {
+        Navigator.pop(sheetContext);
+        _connectHostWithMosh(host);
+      },
       onSftp: () {
         Navigator.pop(sheetContext);
         _connectSftp(host);
@@ -642,6 +685,143 @@ class _AppShellState extends State<AppShell>
         for (final rule in rules) {
           _connections.forgetInactiveTunnel(host.id, rule.id);
         }
+      },
+    ),
+  );
+
+  void _connectTelnet(TelnetProfile profile) =>
+      _openTerminal(_connections.openTelnet(profile));
+
+  void _connectMosh(MoshProfile profile) =>
+      _openTerminal(_connections.openMosh(profile, this));
+
+  void _connectHostWithMosh(HostProfile host) {
+    if (host.jumpHostId != null || host.proxyChain.isNotEmpty) {
+      showDesignSheet<void>(
+        context,
+        palette: palette,
+        builder: (sheetContext) => SheetFrame(
+          palette: palette,
+          transparency: settings.transparency,
+          children: [
+            sheetTitle(host.name, palette, badge: 'Mosh'),
+            sheetNote(strings.moshJumpUnsupported, palette),
+            sheetActions([
+              ActionButton(
+                label: strings.cancel,
+                palette: palette,
+                height: 40,
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+              ActionButton(
+                label: strings.switchToSsh,
+                palette: palette,
+                primary: true,
+                height: 40,
+                icon: 'terminal',
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  _connectHost(host);
+                },
+              ),
+            ]),
+          ],
+        ),
+      );
+      return;
+    }
+    _connectMosh(
+      MoshProfile(
+        id: host.id,
+        name: host.name,
+        address: host.address,
+        sshPort: host.port,
+        username: host.username,
+        authentication: host.authentication,
+        groupId: host.groupId,
+        keyId: host.keyId,
+        useEmptyPassword: host.useEmptyPassword,
+      ),
+    );
+  }
+
+  Future<void> _openTelnetEditor(TelnetProfile profile) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => TelnetEditor(
+        workspace: widget.workspace,
+        palette: palette,
+        profile: profile,
+        onConnect: _connectTelnet,
+        transparency: settings.transparency,
+      ),
+    ),
+  );
+
+  Future<void> _openMoshEditor(MoshProfile profile) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ListenableBuilder(
+        listenable: _vault,
+        builder: (_, _) => MoshEditor(
+          workspace: widget.workspace,
+          palette: palette,
+          profile: profile,
+          keys: _vault.keys,
+          onConnect: _connectMosh,
+          transparency: settings.transparency,
+        ),
+      ),
+    ),
+  );
+
+  void _manageTelnet(TelnetProfile profile) => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (sheetContext) => ProtocolProfileMenuSheet(
+      title: profile.name,
+      badge: 'Telnet',
+      groupId: profile.groupId,
+      workspace: widget.workspace,
+      palette: palette,
+      transparency: settings.transparency,
+      onAssignGroup: (groupId) =>
+          widget.workspace.saveTelnetProfile(profile.withGroup(groupId)),
+      onTerminal: () {
+        Navigator.pop(sheetContext);
+        _connectTelnet(profile);
+      },
+      onEdit: () {
+        Navigator.pop(sheetContext);
+        _openTelnetEditor(profile);
+      },
+      onRemove: () => widget.workspace.removeTelnetProfile(profile.id),
+    ),
+  );
+
+  void _manageMosh(MoshProfile profile) => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (sheetContext) => ProtocolProfileMenuSheet(
+      title: profile.name,
+      badge: 'Mosh',
+      groupId: profile.groupId,
+      workspace: widget.workspace,
+      palette: palette,
+      transparency: settings.transparency,
+      onAssignGroup: (groupId) =>
+          widget.workspace.saveMoshProfile(profile.withGroup(groupId)),
+      onTerminal: () {
+        Navigator.pop(sheetContext);
+        _connectMosh(profile);
+      },
+      onEdit: () {
+        Navigator.pop(sheetContext);
+        _openMoshEditor(profile);
+      },
+      onRemove: () async {
+        await _vault.savePassword(profile.toBootstrapHost(), null);
+        await widget.workspace.removeMoshProfile(profile.id);
       },
     ),
   );
@@ -946,11 +1126,17 @@ class _AppShellState extends State<AppShell>
     return switch (_tab) {
       0 => HostsBody(
         hosts: widget.workspace.hosts,
+        telnetProfiles: widget.workspace.telnetProfiles,
+        moshProfiles: widget.workspace.moshProfiles,
         groups: widget.workspace.groups,
         palette: palette,
         query: _query,
         groupId: _groupFilter,
         onManage: _manageHost,
+        onConnectTelnet: _connectTelnet,
+        onManageTelnet: _manageTelnet,
+        onConnectMosh: _connectMosh,
+        onManageMosh: _manageMosh,
         sessions: _connections.sessions.map((s) => s.info).toList(),
         tunnels: [
           for (final connection in _connections.connections)
@@ -982,6 +1168,10 @@ class _AppShellState extends State<AppShell>
       1 => FilesHubBody(
         palette: palette,
         hosts: widget.workspace.hosts,
+        bookmarks: widget.workspace.sftpBookmarks,
+        onOpenBookmark: _openBookmark,
+        onRemoveBookmark: (b) =>
+            unawaited(widget.workspace.removeSftpBookmark(b.id)),
         query: _query,
         sessions: _transfers == null
             ? const []
@@ -994,6 +1184,7 @@ class _AppShellState extends State<AppShell>
         reusable: _connections.connections
             .where(
               (c) =>
+                  c.protocol == SessionProtocol.ssh &&
                   c.status == ConnectionStatus.connected &&
                   !_connections.directories.any((sf) => sf.connection == c),
             )
