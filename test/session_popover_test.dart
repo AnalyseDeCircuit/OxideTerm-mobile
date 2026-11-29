@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:oxideterm_mobile/design/components.dart';
+import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/files_page.dart';
 import 'package:oxideterm_mobile/screens/session_popover.dart';
 import 'package:oxideterm_mobile/screens/terminal_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/terminal/mobile_terminal.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -128,4 +130,95 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'terminal actions menu opens as a compact trailing list in three groups',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(settings.dispose);
+      final live = MobileTerminal()..inputEnabled = true;
+      addTearDown(live.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme,
+          home: TerminalPage(
+            session: terminal,
+            sessions: const [terminal],
+            liveTerminal: live,
+            palette: settings.palette,
+            transparency: .36,
+            onBack: () {},
+            onQuickCommand: () async => null,
+            onTunnels: () {},
+            tunnelCount: 2,
+            onHighlights: () {},
+            onCloseSession: (_) {},
+            onDisconnect: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Terminal actions'));
+      await tester.pumpAndSettle();
+
+      final popover = find.byType(SessionPopover);
+      final panel = find.descendant(
+        of: popover,
+        matching: find.byType(GlassSurface),
+      );
+      final rect = tester.getRect(panel);
+      expect(rect.right, closeTo(379, .5));
+      expect(rect.width, inInclusiveRange(220, 240));
+      expect(rect.left, greaterThan(140));
+      expect(rect.top, closeTo(44, .5));
+
+      expect(
+        find.descendant(of: popover, matching: find.byType(ActionButton)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: popover, matching: find.byType(Hairline)),
+        findsNWidgets(2),
+      );
+
+      final icons = tester
+          .widgetList<DesignIcon>(
+            find.descendant(of: popover, matching: find.byType(DesignIcon)),
+          )
+          .toList();
+      expect(icons.map((i) => i.name).toList(), [
+        'search',
+        'bolt',
+        'select',
+        'paste',
+        'tunnel',
+        'highlight',
+        'close',
+        'power',
+      ]);
+      expect(icons.every((i) => i.size == 16), isTrue);
+
+      final tunnelsRect = tester.getRect(find.text('Port tunnels'));
+      final countRect = tester.getRect(find.text('2'));
+      expect(countRect.left, greaterThan(tunnelsRect.right));
+      expect(countRect.right, lessThan(rect.right));
+
+      final disconnectStyle = tester
+          .widget<Text>(find.text('Disconnect entire connection'))
+          .style!;
+      expect(disconnectStyle.color, settings.palette.colors['danger']);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

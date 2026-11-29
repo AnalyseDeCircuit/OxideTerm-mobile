@@ -183,6 +183,7 @@ void main() {
         ('Language', 'language'),
       ]) {
         await tester.ensureVisible(find.text(item.$1));
+        await tester.pump();
         await tester.tap(find.text(item.$1));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 80));
@@ -202,6 +203,7 @@ void main() {
           const FakeAccessibilityFeatures(disableAnimations: true);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Terminal font'));
+      await tester.pump();
       await tester.tap(find.text('Terminal font'));
       await tester.pump();
       expect(tester.getTopLeft(find.byType(PageHeader)).dx, closeTo(0, .01));
@@ -354,7 +356,7 @@ void main() {
     expect(tester.getRect(groups.at(0)), const Rect.fromLTWH(16, 52, 359, 312));
     expect(
       tester.getRect(groups.at(1)),
-      const Rect.fromLTWH(16, 380, 359, 132),
+      const Rect.fromLTWH(16, 380, 359, 264),
     );
     expect(tester.widget<Text>(find.text('外观主题')).style!.fontSize, 14.5);
     for (final row in tester.widgetList<SettingsRow>(

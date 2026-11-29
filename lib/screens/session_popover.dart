@@ -12,12 +12,14 @@ class SessionPopover extends StatefulWidget {
     required this.onDismiss,
     required this.child,
     this.visible = true,
+    this.compactEnd = false,
   });
   final AppPalette palette;
   final double transparency;
   final VoidCallback onDismiss;
   final Widget child;
   final bool visible;
+  final bool compactEnd;
   @override
   State<SessionPopover> createState() => _SessionPopoverState();
 }
@@ -27,11 +29,13 @@ class _SessionPopoverState extends State<SessionPopover>
   late final AnimationController _controller;
   late final CurvedAnimation _animation;
   Widget? _content;
+  bool _compactEnd = false;
 
   @override
   void initState() {
     super.initState();
     _content = widget.visible ? widget.child : null;
+    _compactEnd = widget.compactEnd;
     _controller = AnimationController(vsync: this, duration: motionFast)
       ..addStatusListener((status) {
         if (status == AnimationStatus.dismissed &&
@@ -61,6 +65,7 @@ class _SessionPopoverState extends State<SessionPopover>
     super.didUpdateWidget(oldWidget);
     if (widget.visible) {
       _content = widget.child;
+      _compactEnd = widget.compactEnd;
       _controller.forward();
     } else {
       _controller.reverse();
@@ -89,51 +94,72 @@ class _SessionPopoverState extends State<SessionPopover>
           child: Opacity(
             opacity: value,
             child: LayoutBuilder(
-              builder: (context, constraints) => Stack(
-                children: [
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: widget.onDismiss,
-                      child: ColoredBox(
-                        color: widget.palette.colors['scrim-bg']!,
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    top: 44,
-                    start: 12,
-                    end: 12,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: (constraints.maxHeight - 52).clamp(
-                          0,
-                          double.infinity,
+              builder: (context, constraints) {
+                final maxWidth = (constraints.maxWidth - 24).clamp(
+                  0.0,
+                  double.infinity,
+                );
+                final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
+                final targetWidth = scaleFactor > 1.25 ? 276.0 : 232.0;
+                final compactWidth = targetWidth > maxWidth
+                    ? maxWidth
+                    : targetWidth;
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GestureDetector(
+                        onTap: widget.onDismiss,
+                        child: ColoredBox(
+                          color: widget.palette.colors['scrim-bg']!,
                         ),
                       ),
-                      child: Transform.translate(
-                        offset: Offset(0, -6 * (1 - value)),
-                        child: Transform.scale(
-                          scale: .98 + .02 * value,
-                          alignment: Alignment.topCenter,
-                          child: GlassSurface(
-                            palette: widget.palette,
-                            transparency: widget.transparency,
-                            elevated: true,
-                            radius: 20,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(8),
-                                child: content,
+                    ),
+                    PositionedDirectional(
+                      top: 44,
+                      start: _compactEnd ? null : 12,
+                      end: 12,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: (constraints.maxHeight - 52).clamp(
+                            0,
+                            double.infinity,
+                          ),
+                          maxWidth: maxWidth,
+                        ),
+                        child: Transform.translate(
+                          offset: Offset(0, -6 * (1 - value)),
+                          child: Transform.scale(
+                            scale: .98 + .02 * value,
+                            alignment: _compactEnd
+                                ? AlignmentDirectional.topEnd
+                                : Alignment.topCenter,
+                            child: GlassSurface(
+                              palette: widget.palette,
+                              transparency: widget.transparency,
+                              elevated: true,
+                              radius: 20,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: SingleChildScrollView(
+                                  padding: _compactEnd
+                                      ? const EdgeInsets.symmetric(vertical: 4)
+                                      : const EdgeInsets.all(8),
+                                  child: _compactEnd
+                                      ? SizedBox(
+                                          width: compactWidth,
+                                          child: content,
+                                        )
+                                      : content,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ),

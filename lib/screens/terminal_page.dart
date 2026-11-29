@@ -929,6 +929,7 @@ class _TerminalPageState extends State<TerminalPage> {
             Positioned.fill(
               child: SessionPopover(
                 visible: _popover != null,
+                compactEnd: _popover == 'more',
                 palette: p,
                 transparency: widget.transparency,
                 onDismiss: () => setState(() => _popover = null),
@@ -1017,96 +1018,8 @@ class _TerminalPageState extends State<TerminalPage> {
                           ),
                         ],
                       ),
-                    ] else ...[
-                      if (widget.liveTerminal != null && !_hasLocalInput) ...[
-                        ActionButton(
-                          label: s.findInTerminal,
-                          palette: p,
-                          height: 36,
-                          onPressed: _openFind,
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      if (widget.onQuickCommand != null && !_hasLocalInput) ...[
-                        ActionButton(
-                          label: s.quickCommands,
-                          palette: p,
-                          height: 36,
-                          onPressed: _canInput ? _openQuickCommands : null,
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      if (widget.liveTerminal != null &&
-                          !widget.hardwareKeyboard &&
-                          !_hasLocalInput) ...[
-                        ActionButton(
-                          label: s.selectTerminalText,
-                          palette: p,
-                          height: 36,
-                          onPressed: _toggleSelection,
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      if (widget.onTunnels != null) ...[
-                        ActionButton(
-                          label: widget.tunnelCount == 0
-                              ? s.portTunnels
-                              : '${s.portTunnels} (${widget.tunnelCount})',
-                          palette: p,
-                          height: 36,
-                          onPressed: () {
-                            setState(() => _popover = null);
-                            widget.onTunnels!();
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      if (widget.onHighlights != null) ...[
-                        ActionButton(
-                          label: s.terminalHighlights,
-                          palette: p,
-                          height: 36,
-                          onPressed: () {
-                            setState(() => _popover = null);
-                            widget.onHighlights!();
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ActionButton(
-                              label: s.paste,
-                              palette: p,
-                              height: 36,
-                              onPressed: _readClipboard,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ActionButton(
-                              label: s.closeTerminal,
-                              palette: p,
-                              height: 36,
-                              onPressed: widget.onCloseSession == null
-                                  ? null
-                                  : () =>
-                                        widget.onCloseSession!(widget.session),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      ActionButton(
-                        label: s.disconnectConnection,
-                        palette: p,
-                        height: 36,
-                        danger: true,
-                        filledDanger: false,
-                        onPressed: widget.onDisconnect,
-                      ),
-                    ],
+                    ] else
+                      ..._moreMenu(s),
                   ],
                 ),
               ),
@@ -1115,6 +1028,104 @@ class _TerminalPageState extends State<TerminalPage> {
         ),
       ),
     );
+  }
+
+  List<Widget> _moreMenu(AppLocalizations s) {
+    final groups = <List<Widget>>[
+      [
+        if (widget.liveTerminal != null && !_hasLocalInput)
+          _TerminalMenuRow(
+            icon: 'search',
+            label: s.findInTerminal,
+            palette: p,
+            onPressed: _openFind,
+          ),
+        if (widget.onQuickCommand != null && !_hasLocalInput)
+          _TerminalMenuRow(
+            icon: 'bolt',
+            label: s.quickCommands,
+            palette: p,
+            onPressed: _canInput ? _openQuickCommands : null,
+          ),
+        if (widget.liveTerminal != null &&
+            !widget.hardwareKeyboard &&
+            !_hasLocalInput)
+          _TerminalMenuRow(
+            icon: 'select',
+            label: s.selectTerminalText,
+            palette: p,
+            onPressed: _toggleSelection,
+          ),
+        _TerminalMenuRow(
+          icon: 'paste',
+          label: s.paste,
+          palette: p,
+          onPressed: _canInput && !_selecting
+              ? () {
+                  setState(() => _popover = null);
+                  _readClipboard();
+                }
+              : null,
+        ),
+      ],
+      [
+        if (widget.onTunnels != null)
+          _TerminalMenuRow(
+            icon: 'tunnel',
+            label: s.portTunnels,
+            trailing: widget.tunnelCount > 0 ? '${widget.tunnelCount}' : null,
+            palette: p,
+            onPressed: () {
+              setState(() => _popover = null);
+              widget.onTunnels!();
+            },
+          ),
+        if (widget.onHighlights != null)
+          _TerminalMenuRow(
+            icon: 'highlight',
+            label: s.terminalHighlights,
+            palette: p,
+            onPressed: () {
+              setState(() => _popover = null);
+              widget.onHighlights!();
+            },
+          ),
+      ],
+      [
+        _TerminalMenuRow(
+          icon: 'close',
+          label: s.closeTerminal,
+          palette: p,
+          onPressed: widget.onCloseSession == null
+              ? null
+              : () => widget.onCloseSession!(widget.session),
+        ),
+        _TerminalMenuRow(
+          icon: 'power',
+          label: s.disconnectConnection,
+          palette: p,
+          danger: true,
+          onPressed: widget.onDisconnect,
+        ),
+      ],
+    ].where((group) => group.isNotEmpty).toList();
+    return [
+      for (var i = 0; i < groups.length; i++) ...[
+        if (i > 0) ...[
+          const SizedBox(height: 3),
+          Hairline(palette: p, start: 0),
+          const SizedBox(height: 3),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: groups[i],
+          ),
+        ),
+      ],
+    ];
   }
 
   Widget _dot(bool connected) => Container(
@@ -1517,4 +1528,81 @@ class _DialPainter extends CustomPainter {
       old.tick != tick ||
       old.accent != accent ||
       old.scrubbing != scrubbing;
+}
+
+class _TerminalMenuRow extends StatelessWidget {
+  const _TerminalMenuRow({
+    required this.icon,
+    required this.label,
+    required this.palette,
+    this.trailing,
+    this.danger = false,
+    this.onPressed,
+  });
+  final String icon;
+  final String label;
+  final AppPalette palette;
+  final String? trailing;
+  final bool danger;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = danger ? palette.colors['danger']! : palette.ink;
+    final iconColor = danger ? palette.colors['danger']! : palette.secondary;
+    final highlight = palette.selection;
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Opacity(
+        opacity: onPressed == null ? .55 : 1,
+        child: PressFeedback(
+          enabled: onPressed != null,
+          child: InkWell(
+            onTap: onPressed,
+            highlightColor: highlight,
+            splashColor: highlight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    DesignIcon(icon, size: 16, color: iconColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.start,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          fontVariations: const [FontVariation('wght', 470)],
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        trailing!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: monoFont(context),
+                          color: palette.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

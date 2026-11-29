@@ -282,33 +282,43 @@ journalctl -u oxide-api -n 20 --no-pager</pre>
       </div>
     ` : ''}
 
-    ${d.popover === 'more' ? `
-      <div class="overlay-scrim" data-action="close-overlay"></div>
-      <div class="top-popover lg-lens-elevated" role="menu" aria-label="终端操作">
-        <div class="pop-actions-row first">
-          <button type="button" data-action="toggle-tui">${sess.mode === 'tui' ? 'Shell 视图' : '全屏 TUI 演示'}</button>
-          <button type="button" data-action="sim-disconnect">模拟闪断</button>
+    ${d.popover === 'more' ? (() => {
+      const conn = sess.connId ? getConnection(sess.connId) : null;
+      const tunnelCount = sess.connId ? getConnConsumers(sess.connId).tunnels.length : 0;
+      const groups = [
+        [
+          { attrs: 'data-action="trigger-paste"', icon: 'paste', label: '粘贴保护预览' },
+          { attrs: 'data-action="toggle-tui"', icon: 'terminal', label: sess.mode === 'tui' ? 'Shell 视图' : '全屏 TUI 演示' },
+          { attrs: 'data-action="sim-disconnect"', icon: 'alert', label: '模拟闪断' },
+          ...(conn?.viaChain?.length ? [{ attrs: 'data-action="sim-jump-disconnect"', icon: 'server', label: `模拟跳板闪断 (${conn.viaChain[0].name})` }] : [])
+        ],
+        [
+          { attrs: 'data-action="open-term-tunnels"', icon: 'tunnel', label: '端口隧道', count: tunnelCount > 0 ? String(tunnelCount) : '' },
+          { attrs: 'data-action="open-term-highlights"', icon: 'highlight', label: '高亮' }
+        ],
+        [
+          { attrs: `data-close-session="${sess.sid}"`, icon: 'close', label: '关闭此终端' },
+          ...(sess.connId ? [{ attrs: `data-confirm-disconnect-conn="${esc(sess.connId)}"`, icon: 'power', label: '断开整条连接', count: sess.connId, danger: true }] : [])
+        ]
+      ];
+      return `
+        <div class="overlay-scrim" data-action="close-overlay"></div>
+        <div class="top-popover top-menu-compact lg-lens-elevated" role="menu" aria-label="终端操作">
+          ${groups.map((items, gIdx) => `
+            ${gIdx > 0 ? '<div class="pop-menu-divider" role="separator"></div>' : ''}
+            <div class="pop-menu-group">
+              ${items.map((item) => `
+                <button type="button" class="pop-menu-item${item.danger ? ' danger' : ''}" role="menuitem" ${item.attrs}>
+                  ${svg(item.icon)}
+                  <span class="pop-menu-label">${esc(item.label)}</span>
+                  ${item.count ? `<span class="pop-menu-count">${esc(item.count)}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+          `).join('')}
         </div>
-        ${getConnection(sess.connId)?.viaChain?.length ? `
-          <div class="pop-actions-row">
-            <button type="button" data-action="sim-jump-disconnect">模拟跳板闪断 (${esc(getConnection(sess.connId).viaChain[0].name)})</button>
-          </div>
-        ` : ''}
-        <div class="pop-actions-row">
-          <button type="button" data-action="open-term-tunnels">${svg('tunnel')}端口隧道${(() => { const n = sess.connId ? getConnConsumers(sess.connId).tunnels.length : 0; return n ? ` (${n})` : ''; })()}</button>
-          <button type="button" data-action="open-term-highlights">${svg('highlight')}高亮</button>
-        </div>
-        <div class="pop-actions-row">
-          <button type="button" data-action="trigger-paste">粘贴保护预览</button>
-          <button type="button" data-close-session="${sess.sid}">关闭此终端</button>
-        </div>
-        ${sess.connId ? `
-          <div class="pop-actions-row">
-            <button type="button" class="danger" data-confirm-disconnect-conn="${esc(sess.connId)}">断开整条连接 (${esc(sess.connId)})</button>
-          </div>
-        ` : ''}
-      </div>
-    ` : ''}
+      `;
+    })() : ''}
   `;
 }
 
