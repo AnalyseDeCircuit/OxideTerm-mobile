@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/design/terminal_background.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/terminal_page.dart';
 import 'package:oxideterm_mobile/screens/theme_picker.dart';
@@ -96,7 +97,10 @@ void main() {
         theme: settings.palette.theme,
         home: child,
       );
-      final previewImage = find.byType(Image);
+      final previewImage = find.descendant(
+        of: find.byType(TerminalBackground),
+        matching: find.byType(Image),
+      );
       final previewBoundary = GlobalKey();
       final placeholder = GlobalKey();
       await tester.pumpWidget(app(SizedBox(key: placeholder)));
@@ -209,8 +213,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       final saved = settings.terminalBackground!;
+      final restoreButton = find.text('Restore solid color');
+      await tester.ensureVisible(restoreButton);
+      await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        await tester.tap(find.text('Restore solid color'));
+        await tester.tap(restoreButton);
         for (var i = 0; i < 30 && await saved.exists(); i++) {
           await Future<void>.delayed(const Duration(milliseconds: 15));
           await tester.pump();
@@ -224,6 +231,151 @@ void main() {
       addTearDown(cleared.dispose);
       expect(cleared.terminalBackground, isNull);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'background fit modes and focal point persist and update TerminalBackground rendering',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final directory = Directory.systemTemp.createTempSync('oxide-bg-fit-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        pathProvider,
+        (call) async => directory.path,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(pathProvider, null));
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(settings.dispose);
+
+      await tester.runAsync(() async {
+        final source = File('${directory.path}/photo.png');
+        final picture = ui.PictureRecorder();
+        Canvas(picture).drawColor(const Color(0xff5b8def), BlendMode.src);
+        final drawing = picture.endRecording();
+        final image = await drawing.toImage(640, 360);
+        final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+        image.dispose();
+        drawing.dispose();
+        await source.writeAsBytes(png.buffer.asUint8List());
+        await settings.setTerminalBackground(XFile(source.path));
+      });
+
+      Widget app(Widget child) => MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: settings.palette.theme,
+        home: child,
+      );
+
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: ThemePicker(settings: settings, onSelected: (_) {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bgImage = find.descendant(
+        of: find.byType(TerminalBackground),
+        matching: find.byType(Image),
+      );
+      expect(tester.widget<Image>(bgImage).fit, BoxFit.cover);
+      expect(tester.widget<Image>(bgImage).repeat, ImageRepeat.noRepeat);
+      expect(tester.widget<Image>(bgImage).alignment, Alignment.center);
+
+      // Tap focal point picker near top-left corner.
+      final picker = find.byKey(const ValueKey('background-focal-picker'));
+      final rect = tester.getRect(picker);
+      await tester.runAsync(() async {
+        await tester.tapAt(
+          Offset(rect.left + rect.width * 0.2, rect.top + rect.height * 0.25),
+        );
+        for (
+          var i = 0;
+          i < 30 && (settings.terminalBackgroundAlignX - 0.5).abs() < 0.01;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(settings.terminalBackgroundAlignX, closeTo(0.2, 0.05));
+      expect(settings.terminalBackgroundAlignY, closeTo(0.25, 0.05));
+      expect(
+        tester.widget<Image>(bgImage).alignment,
+        settings.terminalBackgroundAlignment,
+      );
+
+      // Switch fit to Tile and verify BoxFit.none + ImageRepeat.repeat.
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Tile'));
+        for (
+          var i = 0;
+          i < 30 &&
+              settings.terminalBackgroundFit != TerminalBackgroundFit.tile;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(settings.terminalBackgroundFit, TerminalBackgroundFit.tile);
+      expect(tester.widget<Image>(bgImage).fit, BoxFit.none);
+      expect(tester.widget<Image>(bgImage).repeat, ImageRepeat.repeat);
+
+      // Reload settings and confirm fit + alignment persisted.
+      final reloaded = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(reloaded.dispose);
+      expect(reloaded.terminalBackgroundFit, TerminalBackgroundFit.tile);
+      expect(reloaded.terminalBackgroundAlignX, closeTo(0.2, 0.05));
+      expect(reloaded.terminalBackgroundAlignY, closeTo(0.25, 0.05));
+
+      // Reset focal point to center.
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Center'));
+        for (
+          var i = 0;
+          i < 30 && (settings.terminalBackgroundAlignX - 0.5).abs() > 0.01;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(settings.terminalBackgroundAlignment, Alignment.center);
+
+      // Switch to Stretch (fill) and confirm focal picker hides.
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Stretch'));
+        for (
+          var i = 0;
+          i < 30 &&
+              settings.terminalBackgroundFit != TerminalBackgroundFit.fill;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(tester.widget<Image>(bgImage).fit, BoxFit.fill);
+      expect(picker, findsNothing);
     },
   );
 }

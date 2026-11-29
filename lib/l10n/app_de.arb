@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet überträgt Daten unverschlüsselt.",
   "favoriteDirectories": "Favoriten-Ordner",
   "favoriteDirectory": "Ordner merken",
-  "unfavoriteDirectory": "Favorit entfernen"
+  "unfavoriteDirectory": "Favorit entfernen",
+  "backgroundFit": "Anpassung",
+  "backgroundFitCover": "Ausfüllen",
+  "backgroundFitContain": "Einpassen",
+  "backgroundFitFill": "Strecken",
+  "backgroundFitTile": "Kacheln",
+  "backgroundPosition": "Ausschnitt",
+  "backgroundCenter": "Zentrieren"
 }

@@ -5,6 +5,9 @@ import 'package:flutter/widgets.dart';
 
 import 'app_palette.dart';
 
+/// How a terminal background image fits the terminal viewport.
+enum TerminalBackgroundFit { cover, contain, fill, tile }
+
 /// The image is clipped to the text area, behind the terminal's cell colors.
 class TerminalBackground extends StatelessWidget {
   const TerminalBackground({
@@ -12,12 +15,16 @@ class TerminalBackground extends StatelessWidget {
     required this.palette,
     required this.file,
     required this.strength,
+    this.fit = TerminalBackgroundFit.cover,
+    this.alignment = Alignment.center,
     required this.child,
   });
 
   final AppPalette palette;
   final File? file;
   final double strength;
+  final TerminalBackgroundFit fit;
+  final Alignment alignment;
   final Widget child;
 
   @override
@@ -28,6 +35,16 @@ class TerminalBackground extends StatelessWidget {
       return ColoredBox(color: background, child: child);
     }
 
+    final boxFit = switch (fit) {
+      TerminalBackgroundFit.cover => BoxFit.cover,
+      TerminalBackgroundFit.contain => BoxFit.contain,
+      TerminalBackgroundFit.fill => BoxFit.fill,
+      TerminalBackgroundFit.tile => BoxFit.none,
+    };
+    final repeat = fit == TerminalBackgroundFit.tile
+        ? ImageRepeat.repeat
+        : ImageRepeat.noRepeat;
+
     return ColoredBox(
       color: background,
       child: Stack(
@@ -37,7 +54,9 @@ class TerminalBackground extends StatelessWidget {
               child: ClipRect(
                 child: Image.file(
                   image,
-                  fit: BoxFit.cover,
+                  fit: boxFit,
+                  repeat: repeat,
+                  alignment: alignment,
                   // Updating the color filter repaints even with a cached image.
                   color: const Color(0xffffffff)
                       .withValues(alpha: _imageAlpha(background)),

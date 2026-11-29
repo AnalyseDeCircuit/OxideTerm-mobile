@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xterm/xterm.dart';
 
 import '../design/app_palette.dart';
+import '../design/terminal_background.dart';
 import '../terminal/highlight.dart';
 import 'terminal_background_file.dart';
 
@@ -27,6 +28,9 @@ class AppSettings extends ChangeNotifier {
     this._cursorBlink,
     this._terminalBackground,
     this._terminalBackgroundStrength,
+    this._terminalBackgroundFit,
+    this._terminalBackgroundAlignX,
+    this._terminalBackgroundAlignY,
     this._highlights,
     this._biometricLock,
   );
@@ -44,12 +48,18 @@ class AppSettings extends ChangeNotifier {
   bool _cursorBlink;
   File? _terminalBackground;
   double _terminalBackgroundStrength;
+  TerminalBackgroundFit _terminalBackgroundFit;
+  double _terminalBackgroundAlignX;
+  double _terminalBackgroundAlignY;
   HighlightSettings _highlights;
   bool _biometricLock;
   HighlightSettings get highlights => _highlights;
 
   static const _backgroundKey = 'terminalBackgroundImage';
   static const _strengthKey = 'terminalBackgroundStrength';
+  static const _fitKey = 'terminalBackgroundFit';
+  static const _alignXKey = 'terminalBackgroundAlignX';
+  static const _alignYKey = 'terminalBackgroundAlignY';
   static const _highlightKey = 'terminalHighlights';
   static const _biometricKey = 'biometricLock';
 
@@ -72,6 +82,13 @@ class AppSettings extends ChangeNotifier {
   bool get cursorBlink => _cursorBlink;
   File? get terminalBackground => _terminalBackground;
   double get terminalBackgroundStrength => _terminalBackgroundStrength;
+  TerminalBackgroundFit get terminalBackgroundFit => _terminalBackgroundFit;
+  double get terminalBackgroundAlignX => _terminalBackgroundAlignX;
+  double get terminalBackgroundAlignY => _terminalBackgroundAlignY;
+  Alignment get terminalBackgroundAlignment => Alignment(
+    _terminalBackgroundAlignX * 2 - 1,
+    _terminalBackgroundAlignY * 2 - 1,
+  );
   bool get biometricLock => _biometricLock;
 
   Locale? get locale => _locale;
@@ -92,6 +109,7 @@ class AppSettings extends ChangeNotifier {
       final file = await terminalBackgroundFile(imageId);
       if (await file.exists()) image = file;
     }
+    final fitName = await storage.getString(_fitKey);
     return AppSettings._(
       storage,
       palettes,
@@ -109,6 +127,12 @@ class AppSettings extends ChangeNotifier {
       await storage.getBool('terminalCursorBlink') ?? false,
       image,
       (await storage.getDouble(_strengthKey) ?? .6).clamp(0, 1),
+      TerminalBackgroundFit.values
+              .where((fit) => fit.name == fitName)
+              .firstOrNull ??
+          TerminalBackgroundFit.cover,
+      (await storage.getDouble(_alignXKey) ?? .5).clamp(0, 1),
+      (await storage.getDouble(_alignYKey) ?? .5).clamp(0, 1),
       _readHighlights(await storage.getString(_highlightKey)),
       await storage.getBool(_biometricKey) ?? false,
     );
@@ -238,6 +262,10 @@ class AppSettings extends ChangeNotifier {
       rethrow;
     }
     _terminalBackground = next;
+    _terminalBackgroundAlignX = .5;
+    _terminalBackgroundAlignY = .5;
+    await _storage.setDouble(_alignXKey, .5);
+    await _storage.setDouble(_alignYKey, .5);
     notifyListeners();
     if (previous != null) {
       await FileImage(previous).evict();
@@ -249,6 +277,22 @@ class AppSettings extends ChangeNotifier {
     final strength = value.clamp(0.0, 1.0);
     await _storage.setDouble(_strengthKey, strength);
     _terminalBackgroundStrength = strength;
+    notifyListeners();
+  }
+
+  Future<void> setTerminalBackgroundFit(TerminalBackgroundFit value) async {
+    await _storage.setString(_fitKey, value.name);
+    _terminalBackgroundFit = value;
+    notifyListeners();
+  }
+
+  Future<void> setTerminalBackgroundAlignment(double x, double y) async {
+    final nextX = x.clamp(0.0, 1.0);
+    final nextY = y.clamp(0.0, 1.0);
+    await _storage.setDouble(_alignXKey, nextX);
+    await _storage.setDouble(_alignYKey, nextY);
+    _terminalBackgroundAlignX = nextX;
+    _terminalBackgroundAlignY = nextY;
     notifyListeners();
   }
 

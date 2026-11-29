@@ -314,6 +314,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ),
         background: widget.settings.terminalBackground,
         backgroundStrength: widget.settings.terminalBackgroundStrength,
+        backgroundFit: widget.settings.terminalBackgroundFit,
+        backgroundAlignment: widget.settings.terminalBackgroundAlignment,
         transferActive: _active.fileTransfer?.active == true,
         transferBar:
             _fileTransfer(context, _active) ??

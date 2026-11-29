@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet truyền dữ liệu không mã hóa.",
   "favoriteDirectories": "Thư mục yêu thích",
   "favoriteDirectory": "Lưu thư mục",
-  "unfavoriteDirectory": "Bỏ yêu thích"
+  "unfavoriteDirectory": "Bỏ yêu thích",
+  "backgroundFit": "Kiểu hiển thị",
+  "backgroundFitCover": "Lấp đầy",
+  "backgroundFitContain": "Vừa khung",
+  "backgroundFitFill": "Kéo giãn",
+  "backgroundFitTile": "Lát gạch",
+  "backgroundPosition": "Vùng hiển thị",
+  "backgroundCenter": "Giữa"
 }

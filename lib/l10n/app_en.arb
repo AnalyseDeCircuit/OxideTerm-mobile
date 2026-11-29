@@ -2324,5 +2324,33 @@
   "unfavoriteDirectory": "Remove favorite",
   "@unfavoriteDirectory": {
     "description": "Action to remove a bookmarked SFTP directory"
+  },
+  "backgroundFit": "Image fit",
+  "@backgroundFit": {
+    "description": "Label for terminal background image fit mode"
+  },
+  "backgroundFitCover": "Cover",
+  "@backgroundFitCover": {
+    "description": "Scale image to cover viewport, cropping overflow"
+  },
+  "backgroundFitContain": "Contain",
+  "@backgroundFitContain": {
+    "description": "Scale image to fit entirely inside viewport"
+  },
+  "backgroundFitFill": "Stretch",
+  "@backgroundFitFill": {
+    "description": "Stretch image to fill viewport"
+  },
+  "backgroundFitTile": "Tile",
+  "@backgroundFitTile": {
+    "description": "Repeat image as tiles across viewport"
+  },
+  "backgroundPosition": "Focus area",
+  "@backgroundPosition": {
+    "description": "Label for choosing which part of the background image to show"
+  },
+  "backgroundCenter": "Center",
+  "@backgroundCenter": {
+    "description": "Reset background focal point to center"
   }
 }

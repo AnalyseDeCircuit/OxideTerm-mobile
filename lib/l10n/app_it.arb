@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet invia il traffico non cifrato.",
   "favoriteDirectories": "Cartelle preferite",
   "favoriteDirectory": "Aggiungi ai preferiti",
-  "unfavoriteDirectory": "Rimuovi dai preferiti"
+  "unfavoriteDirectory": "Rimuovi dai preferiti",
+  "backgroundFit": "Adattamento",
+  "backgroundFitCover": "Copri",
+  "backgroundFitContain": "Contieni",
+  "backgroundFitFill": "Estendi",
+  "backgroundFitTile": "Affianca",
+  "backgroundPosition": "Area visibile",
+  "backgroundCenter": "Centra"
 }

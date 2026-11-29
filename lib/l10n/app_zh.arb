@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet 为明文传输，不加密。",
   "favoriteDirectories": "收藏目录",
   "favoriteDirectory": "收藏目录",
-  "unfavoriteDirectory": "取消收藏"
+  "unfavoriteDirectory": "取消收藏",
+  "backgroundFit": "适应方式",
+  "backgroundFitCover": "铺满",
+  "backgroundFitContain": "适应",
+  "backgroundFitFill": "拉伸",
+  "backgroundFitTile": "平铺",
+  "backgroundPosition": "显示区域",
+  "backgroundCenter": "居中"
 }

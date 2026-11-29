@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet은 암호화되지 않고 전송됩니다.",
   "favoriteDirectories": "즐겨찾기 폴더",
   "favoriteDirectory": "폴더 즐겨찾기",
-  "unfavoriteDirectory": "즐겨찾기 제거"
+  "unfavoriteDirectory": "즐겨찾기 제거",
+  "backgroundFit": "맞춤 방식",
+  "backgroundFitCover": "채우기",
+  "backgroundFitContain": "맞추기",
+  "backgroundFitFill": "늘리기",
+  "backgroundFitTile": "바둑판식",
+  "backgroundPosition": "표시 영역",
+  "backgroundCenter": "가운데"
 }

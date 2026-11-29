@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet envia tráfego sem criptografia.",
   "favoriteDirectories": "Pastas favoritas",
   "favoriteDirectory": "Favoritar pasta",
-  "unfavoriteDirectory": "Remover favorito"
+  "unfavoriteDirectory": "Remover favorito",
+  "backgroundFit": "Ajuste",
+  "backgroundFitCover": "Cobrir",
+  "backgroundFitContain": "Conter",
+  "backgroundFitFill": "Esticar",
+  "backgroundFitTile": "Lado a lado",
+  "backgroundPosition": "Área visível",
+  "backgroundCenter": "Centralizar"
 }

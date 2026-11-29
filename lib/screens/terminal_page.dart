@@ -29,6 +29,8 @@ class TerminalPage extends StatefulWidget {
     this.liveTerminal,
     this.background,
     this.backgroundStrength = 0,
+    this.backgroundFit = TerminalBackgroundFit.cover,
+    this.backgroundAlignment = Alignment.center,
     this.transferActive = false,
     this.transferBar,
     this.fontSize = 13,
@@ -61,6 +63,8 @@ class TerminalPage extends StatefulWidget {
   final MobileTerminal? liveTerminal;
   final File? background;
   final double backgroundStrength;
+  final TerminalBackgroundFit backgroundFit;
+  final Alignment backgroundAlignment;
   final bool transferActive;
   final Widget? transferBar;
   final double fontSize;
@@ -820,6 +824,8 @@ class _TerminalPageState extends State<TerminalPage> {
                     palette: p,
                     file: widget.background,
                     strength: widget.backgroundStrength,
+                    fit: widget.backgroundFit,
+                    alignment: widget.backgroundAlignment,
                     child: widget.liveTerminal == null
                         ? widget.terminal ?? const SizedBox.expand()
                         : _liveView(),

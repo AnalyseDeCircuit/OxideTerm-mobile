@@ -519,5 +519,12 @@
   "telnetPlaintextNote": "Telnet は暗号化されずに送信されます。",
   "favoriteDirectories": "お気に入りフォルダ",
   "favoriteDirectory": "フォルダをお気に入り登録",
-  "unfavoriteDirectory": "お気に入りを解除"
+  "unfavoriteDirectory": "お気に入りを解除",
+  "backgroundFit": "表示方法",
+  "backgroundFitCover": "カバー",
+  "backgroundFitContain": "全体を表示",
+  "backgroundFitFill": "引き伸ばし",
+  "backgroundFitTile": "タイル",
+  "backgroundPosition": "表示位置",
+  "backgroundCenter": "中央"
 }

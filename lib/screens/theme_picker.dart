@@ -28,10 +28,23 @@ class _ThemePickerState extends State<ThemePicker> {
   int _preview = 0;
   bool _savingBackground = false;
   double? _dragStrength;
+  (double, double)? _dragAlign;
   AppPalette get palette => widget.settings.palette;
   AppLocalizations get strings => AppLocalizations.of(context);
   double get _backgroundStrength =>
       _dragStrength ?? widget.settings.terminalBackgroundStrength;
+  TerminalBackgroundFit get _backgroundFit =>
+      widget.settings.terminalBackgroundFit;
+  (double, double) get _backgroundAlign =>
+      _dragAlign ??
+      (
+        widget.settings.terminalBackgroundAlignX,
+        widget.settings.terminalBackgroundAlignY,
+      );
+  Alignment get _backgroundAlignment {
+    final (x, y) = _backgroundAlign;
+    return Alignment(x * 2 - 1, y * 2 - 1);
+  }
 
   Future<void> _saveBackground(Future<void> Function() action) async {
     if (_savingBackground) return;
@@ -47,6 +60,7 @@ class _ThemePickerState extends State<ThemePicker> {
         setState(() {
           _savingBackground = false;
           _dragStrength = null;
+          _dragAlign = null;
         });
       }
     }
@@ -260,6 +274,45 @@ class _ThemePickerState extends State<ThemePicker> {
               ),
             ),
             Hairline(palette: palette),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    strings.backgroundFit,
+                    style: const TextStyle(fontSize: 14.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final fit in TerminalBackgroundFit.values)
+                        GroupChip(
+                          _fitLabel(fit),
+                          palette: palette,
+                          selected: _backgroundFit == fit,
+                          onPressed: disabled
+                              ? null
+                              : () {
+                                  setState(() => _preview = 0);
+                                  _saveBackground(
+                                    () => widget.settings
+                                        .setTerminalBackgroundFit(fit),
+                                  );
+                                },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (_backgroundFit != TerminalBackgroundFit.fill) ...[
+              Hairline(palette: palette),
+              _focalPointPicker(disabled),
+            ],
+            Hairline(palette: palette),
             SettingsRow(
               title: strings.restoreTerminalSolid,
               trailing: DesignIcon('close', size: 14, color: palette.muted),
@@ -267,6 +320,141 @@ class _ThemePickerState extends State<ThemePicker> {
             ),
           ],
           if (disabled) const LinearProgressIndicator(minHeight: 2),
+        ],
+      ),
+    );
+  }
+
+  String _fitLabel(TerminalBackgroundFit fit) => switch (fit) {
+    TerminalBackgroundFit.cover => strings.backgroundFitCover,
+    TerminalBackgroundFit.contain => strings.backgroundFitContain,
+    TerminalBackgroundFit.fill => strings.backgroundFitFill,
+    TerminalBackgroundFit.tile => strings.backgroundFitTile,
+  };
+
+  Widget _focalPointPicker(bool disabled) {
+    final image = widget.settings.terminalBackground!;
+    final (alignX, alignY) = _backgroundAlign;
+    final isCentered = (alignX - .5).abs() < .01 && (alignY - .5).abs() < .01;
+    void updateAt(Offset local, Size size, {bool commit = false}) {
+      if (disabled || size.width <= 0 || size.height <= 0) return;
+      final x = (local.dx / size.width).clamp(0.0, 1.0);
+      final y = (local.dy / size.height).clamp(0.0, 1.0);
+      setState(() {
+        _preview = 0;
+        _dragAlign = (x, y);
+      });
+      if (commit) {
+        _saveBackground(
+          () => widget.settings.setTerminalBackgroundAlignment(x, y),
+        );
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  strings.backgroundPosition,
+                  style: const TextStyle(fontSize: 14.5),
+                ),
+              ),
+              if (!isCentered)
+                TextAction(
+                  strings.backgroundCenter,
+                  palette: palette,
+                  compact: true,
+                  onPressed: disabled
+                      ? null
+                      : () {
+                          setState(() => _preview = 0);
+                          _saveBackground(
+                            () => widget.settings
+                                .setTerminalBackgroundAlignment(.5, .5),
+                          );
+                        },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const height = 132.0;
+              final width = constraints.maxWidth;
+              final size = Size(width, height);
+              return GestureDetector(
+                key: const ValueKey('background-focal-picker'),
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => updateAt(d.localPosition, size, commit: true),
+                onPanUpdate: (d) => updateAt(d.localPosition, size),
+                onPanEnd: (_) {
+                  final next = _dragAlign;
+                  if (next != null) {
+                    _saveBackground(
+                      () => widget.settings.setTerminalBackgroundAlignment(
+                        next.$1,
+                        next.$2,
+                      ),
+                    );
+                  }
+                },
+                child: Container(
+                  height: height,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: palette.colors['term-bg'],
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: palette.hairline, width: .5),
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(
+                        image,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                      Positioned(
+                        left: (alignX * width - 12).clamp(0.0, width - 24),
+                        top: (alignY * height - 12).clamp(0.0, height - 24),
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: palette.accent.withValues(alpha: .28),
+                              border: Border.all(
+                                color: palette.accent,
+                                width: 2,
+                              ),
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: palette.colors['control-knob'],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -468,6 +656,8 @@ class _ThemePickerState extends State<ThemePicker> {
               palette: palette,
               file: widget.settings.terminalBackground,
               strength: _backgroundStrength,
+              fit: _backgroundFit,
+              alignment: _backgroundAlignment,
               child: body,
             ),
     );
