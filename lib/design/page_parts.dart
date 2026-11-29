@@ -597,41 +597,100 @@ class SheetFrame extends StatelessWidget {
   );
 }
 
+/// Window width breakpoint for switching to wide-screen (iPad / landscape tablet) layout.
+const double kWideLayoutBreakpoint = 840;
+
+bool isWideLayout(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
+
+/// Centers and constrains list/form content on wide windows while leaving
+/// phone widths untouched.
+class WideContentFrame extends StatelessWidget {
+  const WideContentFrame({super.key, required this.child, this.maxWidth = 740});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isWideLayout(context)) return child;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
 Future<T?> showDesignSheet<T>(
   BuildContext context, {
   required AppPalette palette,
   required WidgetBuilder builder,
   bool dismissible = true,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  isDismissible: dismissible,
-  enableDrag: dismissible,
-  backgroundColor: Colors.transparent,
-  barrierColor: palette.colors['scrim-bg'],
-  sheetAnimationStyle: AnimationStyle(
-    duration: motionDuration(context, motionMedium),
-    reverseDuration: motionDuration(context),
-  ),
-  builder: (context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      8,
-      8,
-      8,
-      8 +
-          MediaQuery.viewInsetsOf(context).bottom +
-          MediaQuery.paddingOf(context).bottom,
-    ),
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight:
-            MediaQuery.sizeOf(context).height -
-            MediaQuery.viewInsetsOf(context).bottom -
-            MediaQuery.paddingOf(context).top -
-            16,
+}) {
+  if (isWideLayout(context)) {
+    return showDialog<T>(
+      context: context,
+      barrierDismissible: dismissible,
+      barrierColor: palette.colors['scrim-bg'],
+      builder: (dialogContext) => Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            24 + MediaQuery.viewInsetsOf(dialogContext).bottom,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 500,
+              maxHeight:
+                  MediaQuery.sizeOf(dialogContext).height -
+                  MediaQuery.viewInsetsOf(dialogContext).bottom -
+                  48,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: builder(dialogContext),
+            ),
+          ),
+        ),
       ),
-      child: builder(context),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    isDismissible: dismissible,
+    enableDrag: dismissible,
+    backgroundColor: Colors.transparent,
+    barrierColor: palette.colors['scrim-bg'],
+    sheetAnimationStyle: AnimationStyle(
+      duration: motionDuration(context, motionMedium),
+      reverseDuration: motionDuration(context),
     ),
-  ),
-);
+    builder: (context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        8,
+        8,
+        8,
+        8 +
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.paddingOf(context).bottom,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight:
+              MediaQuery.sizeOf(context).height -
+              MediaQuery.viewInsetsOf(context).bottom -
+              MediaQuery.paddingOf(context).top -
+              16,
+        ),
+        child: builder(context),
+      ),
+    ),
+  );
+}

@@ -278,54 +278,60 @@ class _FilesPageState extends State<FilesPage> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Center(
-                            child: InkWell(
-                              onTap: () => setState(
-                                () => _popover = _popover == 'sessions'
-                                    ? null
-                                    : 'sessions',
-                              ),
-                              borderRadius: BorderRadius.circular(100),
-                              child: Container(
-                                height: 32,
-                                constraints: const BoxConstraints(
-                                  maxWidth: 196,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.surface,
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _dot(connected),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        sf.host.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: monoFont(context),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
+                          child:
+                              isWideLayout(context) &&
+                                  widget.sessions.isNotEmpty
+                              ? _wideSessionTabs(p)
+                              : Center(
+                                  child: InkWell(
+                                    onTap: () => setState(
+                                      () => _popover = _popover == 'sessions'
+                                          ? null
+                                          : 'sessions',
+                                    ),
+                                    borderRadius: BorderRadius.circular(100),
+                                    child: Container(
+                                      height: 32,
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 196,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.surface,
+                                        borderRadius: BorderRadius.circular(
+                                          100,
                                         ),
                                       ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _dot(connected),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              sf.host.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily: monoFont(context),
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          DesignIcon(
+                                            'down',
+                                            size: 12,
+                                            color: p.muted,
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    DesignIcon(
-                                      'down',
-                                      size: 12,
-                                      color: p.muted,
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
                         ),
                         InkWell(
                           onTap: () => setState(() => _hidden = !_hidden),
@@ -761,6 +767,73 @@ class _FilesPageState extends State<FilesPage> {
       ),
     );
   }
+
+  Widget _wideSessionTabs(AppPalette p) => SingleChildScrollView(
+    key: const ValueKey('files-wide-tabs'),
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    child: Row(
+      children: [
+        for (final item in widget.sessions)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: InkWell(
+              onTap: () => widget.onSwitch?.call(item),
+              borderRadius: BorderRadius.circular(100),
+              child: Container(
+                height: 30,
+                constraints: const BoxConstraints(maxWidth: 190),
+                padding: const EdgeInsetsDirectional.only(start: 10, end: 8),
+                decoration: BoxDecoration(
+                  color: item.id == widget.session.id
+                      ? p.colors['accent-soft']
+                      : p.surface,
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: item.id == widget.session.id
+                        ? p.accent.withValues(alpha: .45)
+                        : p.hairline,
+                    width: .5,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _dot(item.status == ConnectionStatus.connected),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        item.host.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: monoFont(context),
+                          fontSize: 12,
+                          fontWeight: item.id == widget.session.id
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    if (widget.onCloseOther != null) ...[
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => widget.onCloseOther!(item),
+                        borderRadius: BorderRadius.circular(100),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: DesignIcon('close', size: 11, color: p.muted),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _dot(bool active) => Container(
     width: 6,

@@ -691,66 +691,71 @@ class _TerminalPageState extends State<TerminalPage> {
                         onPressed: _back,
                       ),
                       Expanded(
-                        child: Center(
-                          child: InkWell(
-                            onTap: () => setState(
-                              () => _popover = _popover == 'sessions'
-                                  ? null
-                                  : 'sessions',
-                            ),
-                            borderRadius: BorderRadius.circular(100),
-                            child: Container(
-                              height: 28,
-                              constraints: const BoxConstraints(maxWidth: 216),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.selection,
-                                borderRadius: BorderRadius.circular(100),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _dot(connected),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      widget.session.host.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontFamily: monoFont(context),
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                        child: isWideLayout(context)
+                            ? _wideSessionTabs(s, p)
+                            : Center(
+                                child: InkWell(
+                                  onTap: () => setState(
+                                    () => _popover = _popover == 'sessions'
+                                        ? null
+                                        : 'sessions',
+                                  ),
+                                  borderRadius: BorderRadius.circular(100),
+                                  child: Container(
+                                    height: 28,
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 216,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.selection,
+                                      borderRadius: BorderRadius.circular(100),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _dot(connected),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            widget.session.host.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontFamily: monoFont(context),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          s.sessionPosition(
+                                            widget.sessions.indexWhere(
+                                                  (x) =>
+                                                      x.id == widget.session.id,
+                                                ) +
+                                                1,
+                                            widget.sessions.length,
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontFamily: monoFont(context),
+                                            color: p.colors['term-muted'],
+                                          ),
+                                        ),
+                                        DesignIcon(
+                                          'down',
+                                          size: 11,
+                                          color: p.colors['term-muted'],
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    s.sessionPosition(
-                                      widget.sessions.indexWhere(
-                                            (x) => x.id == widget.session.id,
-                                          ) +
-                                          1,
-                                      widget.sessions.length,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontFamily: monoFont(context),
-                                      color: p.colors['term-muted'],
-                                    ),
-                                  ),
-                                  DesignIcon(
-                                    'down',
-                                    size: 11,
-                                    color: p.colors['term-muted'],
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
                       ),
                       SmallIconButton(
                         icon: 'more',
@@ -898,38 +903,42 @@ class _TerminalPageState extends State<TerminalPage> {
                       ),
                     ),
                   ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    8,
-                    keyboard ? 4 : 0,
-                    8,
-                    keyboard ? 8 : 20,
-                  ),
-                  child: Align(
-                    child: SizedBox(
-                      width: widget.hardwareKeyboard
-                          ? ([
-                                  'Esc',
-                                  'Tab',
-                                  'Ctrl',
-                                  'Alt',
-                                  s.paste,
-                                ].fold<double>(
-                                  25,
-                                  (sum, key) => sum + _keyWidth(key),
-                                ))
-                                .clamp(0, MediaQuery.sizeOf(context).width - 20)
-                          : null,
-                      child: IgnorePointer(
-                        ignoring: _hasLocalInput,
-                        child: Opacity(
-                          opacity: _hasLocalInput ? .55 : 1,
-                          child: _keybar(),
+                if (!(isWideLayout(context) && widget.hardwareKeyboard))
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      8,
+                      keyboard ? 4 : 0,
+                      8,
+                      keyboard ? 8 : 20,
+                    ),
+                    child: Align(
+                      child: SizedBox(
+                        width: widget.hardwareKeyboard
+                            ? ([
+                                    'Esc',
+                                    'Tab',
+                                    'Ctrl',
+                                    'Alt',
+                                    s.paste,
+                                  ].fold<double>(
+                                    25,
+                                    (sum, key) => sum + _keyWidth(key),
+                                  ))
+                                  .clamp(
+                                    0,
+                                    MediaQuery.sizeOf(context).width - 20,
+                                  )
+                            : null,
+                        child: IgnorePointer(
+                          ignoring: _hasLocalInput,
+                          child: Opacity(
+                            opacity: _hasLocalInput ? .55 : 1,
+                            child: _keybar(),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
             Positioned.fill(
@@ -1133,6 +1142,90 @@ class _TerminalPageState extends State<TerminalPage> {
       ],
     ];
   }
+
+  Widget _wideSessionTabs(AppLocalizations s, AppPalette p) =>
+      SingleChildScrollView(
+        key: const ValueKey('terminal-wide-tabs'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: [
+            for (final item in widget.sessions) ...[
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: InkWell(
+                  onTap: () => widget.onSwitch?.call(item),
+                  borderRadius: BorderRadius.circular(100),
+                  child: Container(
+                    height: 28,
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 10,
+                      end: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: item.id == widget.session.id
+                          ? p.selection
+                          : p.surface.withValues(alpha: .5),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: item.id == widget.session.id
+                            ? p.accent.withValues(alpha: .45)
+                            : p.hairline,
+                        width: .5,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _dot(item.status == ConnectionStatus.connected),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            item.host.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: monoFont(context),
+                              fontWeight: item.id == widget.session.id
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        if (widget.onCloseSession != null) ...[
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () => widget.onCloseSession!(item),
+                            borderRadius: BorderRadius.circular(100),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: DesignIcon(
+                                'close',
+                                size: 11,
+                                color: p.colors['term-muted'],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (widget.onNewTerminal != null)
+              SmallIconButton(
+                icon: 'plus',
+                width: 28,
+                iconSize: 13,
+                label: s.newTerminal,
+                onPressed: widget.onNewTerminal,
+              ),
+          ],
+        ),
+      );
 
   Widget _dot(bool connected) => Container(
     width: 6,

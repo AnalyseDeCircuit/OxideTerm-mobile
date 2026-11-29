@@ -158,109 +158,111 @@ class _TelnetEditorState extends State<TelnetEditor> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                children: [
-                  if (widget.protocolSwitcher != null) ...[
-                    widget.protocolSwitcher!,
-                    const SizedBox(height: 12),
-                  ],
-                  if (_error != null) ...[
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: p.colors['danger']!,
+              child: WideContentFrame(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    if (widget.protocolSwitcher != null) ...[
+                      widget.protocolSwitcher!,
+                      const SizedBox(height: 12),
+                    ],
+                    if (_error != null) ...[
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: p.colors['danger']!,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    SurfaceGroup(
+                      palette: p,
+                      child: Column(
+                        children: [
+                          InlineField(
+                            controller: _name,
+                            label: s.name,
+                            hint: 'Core Router',
+                            palette: p,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _address,
+                            label: s.address,
+                            hint: '192.168.1.1',
+                            palette: p,
+                            keyboardType: TextInputType.url,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _port,
+                            label: s.port,
+                            hint: '23',
+                            palette: p,
+                            keyboardType: TextInputType.number,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                  ],
-                  SurfaceGroup(
-                    palette: p,
-                    child: Column(
-                      children: [
-                        InlineField(
-                          controller: _name,
-                          label: s.name,
-                          hint: 'Core Router',
-                          palette: p,
-                        ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _address,
-                          label: s.address,
-                          hint: '192.168.1.1',
-                          palette: p,
-                          keyboardType: TextInputType.url,
-                        ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _port,
-                          label: s.port,
-                          hint: '23',
-                          palette: p,
-                          keyboardType: TextInputType.number,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (widget.workspace.groups.isNotEmpty) ...[
-                    SectionLabel(s.hostGroups, palette: p),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        GroupChip(
-                          s.ungrouped,
-                          palette: p,
-                          selected: _group == null,
-                          onPressed: () => setState(() => _group = null),
-                        ),
-                        for (final g in widget.workspace.groups)
+                    const SizedBox(height: 12),
+                    if (widget.workspace.groups.isNotEmpty) ...[
+                      SectionLabel(s.hostGroups, palette: p),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
                           GroupChip(
-                            g.name,
+                            s.ungrouped,
                             palette: p,
-                            selected: _group == g.id,
-                            onPressed: () => setState(() => _group = g.id),
+                            selected: _group == null,
+                            onPressed: () => setState(() => _group = null),
                           ),
-                      ],
+                          for (final g in widget.workspace.groups)
+                            GroupChip(
+                              g.name,
+                              palette: p,
+                              selected: _group == g.id,
+                              onPressed: () => setState(() => _group = g.id),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    SectionLabel(s.telnetInputEnding, palette: p),
+                    const SizedBox(height: 6),
+                    _lineEndingChips(
+                      _inputEnding,
+                      (v) => setState(() => _inputEnding = v),
+                      p,
+                      s,
                     ),
                     const SizedBox(height: 12),
+                    SectionLabel(s.telnetOutputEnding, palette: p),
+                    const SizedBox(height: 6),
+                    _lineEndingChips(
+                      _outputEnding,
+                      (v) => setState(() => _outputEnding = v),
+                      p,
+                      s,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      s.telnetPlaintextNote,
+                      style: TextStyle(fontSize: 12.5, color: p.muted),
+                    ),
+                    const SizedBox(height: 16),
+                    ActionButton(
+                      label: widget.onConnect != null ? s.connect : s.save,
+                      palette: p,
+                      primary: true,
+                      onPressed: _saving
+                          ? null
+                          : () => _save(connect: widget.onConnect != null),
+                    ),
                   ],
-                  SectionLabel(s.telnetInputEnding, palette: p),
-                  const SizedBox(height: 6),
-                  _lineEndingChips(
-                    _inputEnding,
-                    (v) => setState(() => _inputEnding = v),
-                    p,
-                    s,
-                  ),
-                  const SizedBox(height: 12),
-                  SectionLabel(s.telnetOutputEnding, palette: p),
-                  const SizedBox(height: 6),
-                  _lineEndingChips(
-                    _outputEnding,
-                    (v) => setState(() => _outputEnding = v),
-                    p,
-                    s,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    s.telnetPlaintextNote,
-                    style: TextStyle(fontSize: 12.5, color: p.muted),
-                  ),
-                  const SizedBox(height: 16),
-                  ActionButton(
-                    label: widget.onConnect != null ? s.connect : s.save,
-                    palette: p,
-                    primary: true,
-                    onPressed: _saving
-                        ? null
-                        : () => _save(connect: widget.onConnect != null),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -466,250 +468,253 @@ class _MoshEditorState extends State<MoshEditor> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                children: [
-                  if (widget.protocolSwitcher != null) ...[
-                    widget.protocolSwitcher!,
-                    const SizedBox(height: 12),
-                  ],
-                  if (_error != null) ...[
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: p.colors['danger']!,
+              child: WideContentFrame(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    if (widget.protocolSwitcher != null) ...[
+                      widget.protocolSwitcher!,
+                      const SizedBox(height: 12),
+                    ],
+                    if (_error != null) ...[
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: p.colors['danger']!,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    SurfaceGroup(
+                      palette: p,
+                      child: Column(
+                        children: [
+                          InlineField(
+                            controller: _name,
+                            label: s.name,
+                            hint: 'Dev Box',
+                            palette: p,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _address,
+                            label: s.address,
+                            hint: '192.0.2.10',
+                            palette: p,
+                            keyboardType: TextInputType.url,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _sshPort,
+                            label: s.port,
+                            hint: '22',
+                            palette: p,
+                            keyboardType: TextInputType.number,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _username,
+                            label: s.username,
+                            hint: 'ops',
+                            palette: p,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                  ],
-                  SurfaceGroup(
-                    palette: p,
-                    child: Column(
-                      children: [
-                        InlineField(
-                          controller: _name,
-                          label: s.name,
-                          hint: 'Dev Box',
-                          palette: p,
-                        ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _address,
-                          label: s.address,
-                          hint: '192.0.2.10',
-                          palette: p,
-                          keyboardType: TextInputType.url,
-                        ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _sshPort,
-                          label: s.port,
-                          hint: '22',
-                          palette: p,
-                          keyboardType: TextInputType.number,
-                        ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _username,
-                          label: s.username,
-                          hint: 'ops',
-                          palette: p,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SectionLabel(s.authentication, palette: p),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final auth in Authentication.values)
-                        GroupChip(
-                          s.authName(auth.name),
-                          palette: p,
-                          selected: _auth == auth,
-                          onPressed: () => setState(() => _auth = auth),
-                        ),
-                    ],
-                  ),
-                  if (_auth == Authentication.key &&
-                      widget.keys.isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    SectionLabel(s.authentication, palette: p),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final key in widget.keys)
+                        for (final auth in Authentication.values)
                           GroupChip(
-                            key.name,
+                            s.authName(auth.name),
                             palette: p,
-                            selected: _keyId == key.id,
-                            onPressed: () => setState(() => _keyId = key.id),
+                            selected: _auth == auth,
+                            onPressed: () => setState(() => _auth = auth),
                           ),
                       ],
                     ),
-                  ],
-                  if (_auth == Authentication.password) ...[
-                    const SizedBox(height: 8),
-                    SurfaceGroup(
-                      palette: p,
-                      child: SettingsRow(
-                        title: s.emptyPassword,
-                        trailing: CompactSwitch(
-                          value: _emptyPassword,
-                          label: s.emptyPassword,
-                          palette: p,
-                          onChanged: (v) => setState(() => _emptyPassword = v),
+                    if (_auth == Authentication.key &&
+                        widget.keys.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final key in widget.keys)
+                            GroupChip(
+                              key.name,
+                              palette: p,
+                              selected: _keyId == key.id,
+                              onPressed: () => setState(() => _keyId = key.id),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (_auth == Authentication.password) ...[
+                      const SizedBox(height: 8),
+                      SurfaceGroup(
+                        palette: p,
+                        child: SettingsRow(
+                          title: s.emptyPassword,
+                          trailing: CompactSwitch(
+                            value: _emptyPassword,
+                            label: s.emptyPassword,
+                            palette: p,
+                            onChanged: (v) =>
+                                setState(() => _emptyPassword = v),
+                          ),
                         ),
                       ),
+                    ],
+                    const SizedBox(height: 12),
+                    if (widget.workspace.groups.isNotEmpty) ...[
+                      SectionLabel(s.hostGroups, palette: p),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          GroupChip(
+                            s.ungrouped,
+                            palette: p,
+                            selected: _group == null,
+                            onPressed: () => setState(() => _group = null),
+                          ),
+                          for (final g in widget.workspace.groups)
+                            GroupChip(
+                              g.name,
+                              palette: p,
+                              selected: _group == g.id,
+                              onPressed: () => setState(() => _group = g.id),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    SectionLabel('Mosh', palette: p),
+                    const SizedBox(height: 6),
+                    SurfaceGroup(
+                      palette: p,
+                      child: Column(
+                        children: [
+                          InlineField(
+                            controller: _serverBin,
+                            label: s.moshServerPath,
+                            hint: MoshProfile.defaultServerExecutable,
+                            palette: p,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _udpHost,
+                            label: s.moshUdpHost,
+                            hint: s.moshAuto,
+                            palette: p,
+                            keyboardType: TextInputType.url,
+                          ),
+                          Hairline(palette: p),
+                          InlineField(
+                            controller: _locale,
+                            label: s.moshLocale,
+                            hint: 'en_US.UTF-8',
+                            palette: p,
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  if (widget.workspace.groups.isNotEmpty) ...[
-                    SectionLabel(s.hostGroups, palette: p),
+                    const SizedBox(height: 10),
+                    SectionLabel(s.moshUdpPort, palette: p),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
                         GroupChip(
-                          s.ungrouped,
+                          s.moshAuto,
                           palette: p,
-                          selected: _group == null,
-                          onPressed: () => setState(() => _group = null),
-                        ),
-                        for (final g in widget.workspace.groups)
-                          GroupChip(
-                            g.name,
-                            palette: p,
-                            selected: _group == g.id,
-                            onPressed: () => setState(() => _group = g.id),
+                          selected: _udpMode == MoshUdpPortMode.automatic,
+                          onPressed: () => setState(
+                            () => _udpMode = MoshUdpPortMode.automatic,
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  SectionLabel('Mosh', palette: p),
-                  const SizedBox(height: 6),
-                  SurfaceGroup(
-                    palette: p,
-                    child: Column(
-                      children: [
-                        InlineField(
-                          controller: _serverBin,
-                          label: s.moshServerPath,
-                          hint: MoshProfile.defaultServerExecutable,
-                          palette: p,
                         ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _udpHost,
-                          label: s.moshUdpHost,
-                          hint: s.moshAuto,
+                        GroupChip(
+                          s.moshFixed,
                           palette: p,
-                          keyboardType: TextInputType.url,
+                          selected: _udpMode == MoshUdpPortMode.fixed,
+                          onPressed: () =>
+                              setState(() => _udpMode = MoshUdpPortMode.fixed),
                         ),
-                        Hairline(palette: p),
-                        InlineField(
-                          controller: _locale,
-                          label: s.moshLocale,
-                          hint: 'en_US.UTF-8',
+                        GroupChip(
+                          s.moshRange,
                           palette: p,
+                          selected: _udpMode == MoshUdpPortMode.range,
+                          onPressed: () =>
+                              setState(() => _udpMode = MoshUdpPortMode.range),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  SectionLabel(s.moshUdpPort, palette: p),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      GroupChip(
-                        s.moshAuto,
+                    if (_udpMode != MoshUdpPortMode.automatic) ...[
+                      const SizedBox(height: 8),
+                      SurfaceGroup(
                         palette: p,
-                        selected: _udpMode == MoshUdpPortMode.automatic,
-                        onPressed: () => setState(
-                          () => _udpMode = MoshUdpPortMode.automatic,
-                        ),
-                      ),
-                      GroupChip(
-                        s.moshFixed,
-                        palette: p,
-                        selected: _udpMode == MoshUdpPortMode.fixed,
-                        onPressed: () =>
-                            setState(() => _udpMode = MoshUdpPortMode.fixed),
-                      ),
-                      GroupChip(
-                        s.moshRange,
-                        palette: p,
-                        selected: _udpMode == MoshUdpPortMode.range,
-                        onPressed: () =>
-                            setState(() => _udpMode = MoshUdpPortMode.range),
-                      ),
-                    ],
-                  ),
-                  if (_udpMode != MoshUdpPortMode.automatic) ...[
-                    const SizedBox(height: 8),
-                    SurfaceGroup(
-                      palette: p,
-                      child: Column(
-                        children: [
-                          InlineField(
-                            controller: _udpPortStart,
-                            label: s.moshUdpPort,
-                            hint: '60000',
-                            palette: p,
-                            keyboardType: TextInputType.number,
-                          ),
-                          if (_udpMode == MoshUdpPortMode.range) ...[
-                            Hairline(palette: p),
+                        child: Column(
+                          children: [
                             InlineField(
-                              controller: _udpPortEnd,
-                              label: s.moshRange,
-                              hint: '61000',
+                              controller: _udpPortStart,
+                              label: s.moshUdpPort,
+                              hint: '60000',
                               palette: p,
                               keyboardType: TextInputType.number,
                             ),
+                            if (_udpMode == MoshUdpPortMode.range) ...[
+                              Hairline(palette: p),
+                              InlineField(
+                                controller: _udpPortEnd,
+                                label: s.moshRange,
+                                hint: '61000',
+                                palette: p,
+                                keyboardType: TextInputType.number,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
+                    ],
+                    const SizedBox(height: 10),
+                    SectionLabel(s.moshIpFamily, palette: p),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final family in MoshIpFamily.values)
+                          GroupChip(
+                            switch (family) {
+                              MoshIpFamily.auto => s.moshAuto,
+                              MoshIpFamily.ipv4 => 'IPv4',
+                              MoshIpFamily.ipv6 => 'IPv6',
+                            },
+                            palette: p,
+                            selected: _ipFamily == family,
+                            onPressed: () => setState(() => _ipFamily = family),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ActionButton(
+                      label: widget.onConnect != null ? s.connect : s.save,
+                      palette: p,
+                      primary: true,
+                      onPressed: _saving
+                          ? null
+                          : () => _save(connect: widget.onConnect != null),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  SectionLabel(s.moshIpFamily, palette: p),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final family in MoshIpFamily.values)
-                        GroupChip(
-                          switch (family) {
-                            MoshIpFamily.auto => s.moshAuto,
-                            MoshIpFamily.ipv4 => 'IPv4',
-                            MoshIpFamily.ipv6 => 'IPv6',
-                          },
-                          palette: p,
-                          selected: _ipFamily == family,
-                          onPressed: () => setState(() => _ipFamily = family),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  ActionButton(
-                    label: widget.onConnect != null ? s.connect : s.save,
-                    palette: p,
-                    primary: true,
-                    onPressed: _saving
-                        ? null
-                        : () => _save(connect: widget.onConnect != null),
-                  ),
-                ],
+                ),
               ),
             ),
           ],

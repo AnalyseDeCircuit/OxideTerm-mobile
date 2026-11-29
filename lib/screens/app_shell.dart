@@ -945,6 +945,26 @@ class _AppShellState extends State<AppShell>
       strings.settings,
     ];
     final title = titles[_tab];
+    final wide = isWideLayout(context);
+    final mainColumn = ContentTransition(
+      identity: _tab,
+      child: Column(
+        children: [
+          _header(title),
+          ContentSizeTransition(
+            alignment: Alignment.topCenter,
+            child: _searchOpen
+                ? _search()
+                : const SizedBox(width: double.infinity),
+          ),
+          Expanded(
+            child: _tab == 2
+                ? ContentTransition(identity: _knownHosts, child: _body())
+                : _body(),
+          ),
+        ],
+      ),
+    );
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -958,55 +978,278 @@ class _AppShellState extends State<AppShell>
             : SystemUiOverlayStyle.dark,
         child: Scaffold(
           body: SafeArea(
-            child: Stack(
-              children: [
-                ContentTransition(
-                  identity: _tab,
-                  child: Column(
+            child: wide
+                ? Row(
                     children: [
-                      _header(title),
-                      ContentSizeTransition(
-                        alignment: Alignment.topCenter,
-                        child: _searchOpen
-                            ? _search()
-                            : const SizedBox(width: double.infinity),
+                      _wideSidebar(titles),
+                      VerticalDivider(
+                        width: .5,
+                        thickness: .5,
+                        color: palette.hairline,
                       ),
                       Expanded(
-                        child: _tab == 2
-                            ? ContentTransition(
-                                identity: _knownHosts,
-                                child: _body(),
-                              )
-                            : _body(),
+                        child: Stack(
+                          children: [
+                            WideContentFrame(child: mainColumn),
+                            if (_tab == 1 &&
+                                _transfers != null &&
+                                _transfers!.tasks.isNotEmpty)
+                              PositionedDirectional(
+                                start: 16,
+                                end: 16,
+                                bottom: 16,
+                                child: WideContentFrame(child: _hubTransfer()),
+                              ),
+                          ],
+                        ),
                       ),
                     ],
+                  )
+                : Stack(
+                    children: [
+                      mainColumn,
+                      if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                        DockVignette(palette: palette),
+                      if (_tab == 1 &&
+                          _transfers != null &&
+                          _transfers!.tasks.isNotEmpty)
+                        PositionedDirectional(
+                          start: 16,
+                          end: 16,
+                          bottom: 72,
+                          child: _hubTransfer(),
+                        ),
+                      if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                        PositionedDirectional(
+                          start: 12,
+                          end: 12,
+                          bottom: 16,
+                          child: _dock(titles),
+                        ),
+                    ],
                   ),
-                ),
-                if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                  DockVignette(palette: palette),
-                if (_tab == 1 &&
-                    _transfers != null &&
-                    _transfers!.tasks.isNotEmpty)
-                  PositionedDirectional(
-                    start: 16,
-                    end: 16,
-                    bottom: 72,
-                    child: _hubTransfer(),
-                  ),
-                if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                  PositionedDirectional(
-                    start: 12,
-                    end: 12,
-                    bottom: 16,
-                    child: _dock(titles),
-                  ),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _wideSidebar(List<String> titles) {
+    const icons = ['server', 'folder', 'key', 'sliders'];
+    final activeTerminals = _connections.sessions;
+    final activeDirs = _connections.directories;
+    return SizedBox(
+      key: const ValueKey('wide-navigation-sidebar'),
+      width: 236,
+      child: ColoredBox(
+        color: palette.surface.withValues(alpha: .65),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'OxideTerm',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: palette.ink,
+                      ),
+                    ),
+                  ),
+                  if (_tab == 0 || _tab == 2)
+                    SmallIconButton(
+                      icon: 'plus',
+                      label: _tab == 0 ? strings.newHost : strings.importKey,
+                      onPressed: _tab == 0 ? _openHostEditor : _openKeyEditor,
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Column(
+                children: [
+                  for (var i = 0; i < titles.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: InkWell(
+                        onTap: () => _switchTab(i),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: _tab == i
+                                ? palette.colors['accent-soft']
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              DesignIcon(
+                                icons[i],
+                                size: 17,
+                                color: _tab == i
+                                    ? palette.accent
+                                    : palette.secondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  titles[i],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: _tab == i
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: _tab == i
+                                        ? palette.accent
+                                        : palette.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (activeTerminals.isNotEmpty || activeDirs.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Hairline(palette: palette),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+                  children: [
+                    if (activeTerminals.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                        child: Text(
+                          strings.activeTerminals,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.muted,
+                          ),
+                        ),
+                      ),
+                      for (final session in activeTerminals)
+                        _sidebarSessionRow(
+                          title: session.connection.host.name,
+                          connected:
+                              session.connection.status ==
+                              ConnectionStatus.connected,
+                          icon: 'terminal',
+                          onTap: () => _openTerminal(session),
+                          onClose: () => _connections.closeSession(session),
+                        ),
+                    ],
+                    if (activeDirs.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                        child: Text(
+                          strings.openSftp,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.muted,
+                          ),
+                        ),
+                      ),
+                      for (final sf in activeDirs)
+                        _sidebarSessionRow(
+                          title: sf.connection.host.name,
+                          subtitle: sf.path,
+                          connected:
+                              sf.connection.status ==
+                              ConnectionStatus.connected,
+                          icon: 'folder',
+                          onTap: () => _openSftp(sf),
+                          onClose: () => _connections.closeSftp(sf),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ] else
+              const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sidebarSessionRow({
+    required String title,
+    String? subtitle,
+    required bool connected,
+    required String icon,
+    required VoidCallback onTap,
+    required VoidCallback onClose,
+  }) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(10),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: palette.colors[connected ? 'ok' : 'warn'],
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          DesignIcon(icon, size: 14, color: palette.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: palette.ink),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFamily: monoFont(context),
+                      color: palette.muted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SmallIconButton(
+            icon: 'close',
+            width: 24,
+            iconSize: 12,
+            label: strings.close,
+            onPressed: onClose,
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _header(String title) => Padding(
     padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
@@ -1923,24 +2166,27 @@ class _AppShellState extends State<AppShell>
                                 ),
                         ),
                         Expanded(
-                          child: switch (page) {
-                            'font' => _fontPicker(),
-                            'theme' => _themePicker(),
-                            'about' => AboutBody(settings: settings),
-                            'cloud-pull' => CloudPullBody(
-                              settings: settings,
-                              workspace: widget.workspace,
-                              onOpenHosts: () {
-                                Navigator.pop(pageContext);
-                                _switchTab(0);
-                              },
-                            ),
-                            _ => _languagePicker(),
-                          },
+                          child: WideContentFrame(
+                            child: switch (page) {
+                              'font' => _fontPicker(),
+                              'theme' => _themePicker(),
+                              'about' => AboutBody(settings: settings),
+                              'cloud-pull' => CloudPullBody(
+                                settings: settings,
+                                workspace: widget.workspace,
+                                onOpenHosts: () {
+                                  Navigator.pop(pageContext);
+                                  _switchTab(0);
+                                },
+                              ),
+                              _ => _languagePicker(),
+                            },
+                          ),
                         ),
                       ],
                     ),
                     if ((page == 'theme' || page == 'font') &&
+                        !isWideLayout(pageContext) &&
                         MediaQuery.viewInsetsOf(pageContext).bottom == 0) ...[
                       DockVignette(palette: palette),
                       PositionedDirectional(
