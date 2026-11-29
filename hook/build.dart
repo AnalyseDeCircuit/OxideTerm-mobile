@@ -11,7 +11,7 @@ Future<void> main(List<String> args) async {
     final os = code.targetOS;
     final env = <String, String>{};
     final String target;
-    final String library;
+    final String extension;
     if (os == OS.android) {
       final (rust, clang) = switch (arch) {
         Architecture.arm => (
@@ -30,12 +30,14 @@ Future<void> main(List<String> args) async {
       if (compiler == null) {
         throw StateError('Android NDK compiler is required.');
       }
-      final extension = Platform.isWindows ? '.cmd' : '';
+      final commandExtension = Platform.isWindows ? '.cmd' : '';
       env['CARGO_TARGET_${target.toUpperCase().replaceAll('-', '_')}_LINKER'] =
           compiler
-              .resolve('$clang${code.android.targetNdkApi}-clang$extension')
+              .resolve(
+                '$clang${code.android.targetNdkApi}-clang$commandExtension',
+              )
               .toFilePath();
-      library = 'liboxide_mobile_sync.so';
+      extension = 'so';
     } else if (os == OS.iOS) {
       final device = code.iOS.targetSdk == IOSSdk.iPhoneOS;
       target = switch ((device, arch)) {
@@ -46,54 +48,60 @@ Future<void> main(List<String> args) async {
       };
       env['IPHONEOS_DEPLOYMENT_TARGET'] =
           '${code.iOS.deploymentVersion.major}.${code.iOS.deploymentVersion.minor}';
-      library = 'liboxide_mobile_sync.dylib';
+      extension = 'dylib';
     } else {
       final cpu = switch (arch) {
         Architecture.arm64 => 'aarch64',
         Architecture.x64 => 'x86_64',
         _ => throw UnsupportedError('Unsupported host ABI: $arch'),
       };
-      (target, library) = switch (os) {
-        OS.macOS => ('$cpu-apple-darwin', 'liboxide_mobile_sync.dylib'),
-        OS.linux => ('$cpu-unknown-linux-gnu', 'liboxide_mobile_sync.so'),
-        OS.windows => ('$cpu-pc-windows-msvc', 'oxide_mobile_sync.dll'),
+      (target, extension) = switch (os) {
+        OS.macOS => ('$cpu-apple-darwin', 'dylib'),
+        OS.linux => ('$cpu-unknown-linux-gnu', 'so'),
+        OS.windows => ('$cpu-pc-windows-msvc', 'dll'),
         _ => throw UnsupportedError('Unsupported build target: $os'),
       };
     }
-    final source = input.packageRoot.resolve('native/cloud_sync/');
-    final targetDir = input.outputDirectory.resolve('cargo/');
-    final result = await Process.run(
-      'cargo',
-      [
-        'build',
-        '--locked',
-        '--release',
-        '--target',
-        target,
-        '--target-dir',
-        targetDir.toFilePath(),
-      ],
-      workingDirectory: source.toFilePath(),
-      environment: env,
-    );
-    if (result.exitCode != 0) {
-      throw StateError('Building cloud sync: ${result.stderr}');
+    for (final (crate, name, asset) in [
+      ('cloud_sync', 'oxide_mobile_sync', 'cloud_sync/native_reader.dart'),
+      ('terminal_regex', 'oxide_terminal_regex', 'terminal/native_regex.dart'),
+    ]) {
+      final source = input.packageRoot.resolve('native/$crate/');
+      final library = '${os == OS.windows ? '' : 'lib'}$name.$extension';
+      final targetDir = input.outputDirectory.resolve('cargo/');
+      final result = await Process.run(
+        'cargo',
+        [
+          'build',
+          '--locked',
+          '--release',
+          '--target',
+          target,
+          '--target-dir',
+          targetDir.toFilePath(),
+        ],
+        workingDirectory: source.toFilePath(),
+        environment: env,
+      );
+      if (result.exitCode != 0) {
+        throw StateError('Building $crate: ${result.stderr}');
+      }
+      output.assets.code.add(
+        CodeAsset(
+          package: input.packageName,
+          name: asset,
+          linkMode: DynamicLoadingBundled(),
+          file: targetDir.resolve('$target/release/$library'),
+        ),
+      );
+      output.dependencies.addAll([
+        source.resolve('Cargo.toml'),
+        source.resolve('Cargo.lock'),
+        for (final f in Directory.fromUri(
+          source.resolve('src/'),
+        ).listSync(recursive: true).whereType<File>())
+          f.uri,
+      ]);
     }
-    output.assets.code.add(
-      CodeAsset(
-        package: input.packageName,
-        name: 'cloud_sync/native_reader.dart',
-        linkMode: DynamicLoadingBundled(),
-        file: targetDir.resolve('$target/release/$library'),
-      ),
-    );
-    output.dependencies.addAll([
-      source.resolve('Cargo.toml'),
-      source.resolve('Cargo.lock'),
-      for (final f in Directory.fromUri(
-        source.resolve('src/'),
-      ).listSync(recursive: true).whereType<File>())
-        f.uri,
-    ]);
   });
 }

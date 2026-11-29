@@ -91,11 +91,13 @@ class TransferInfo {
     required this.upload,
     this.interrupted = false,
     this.complete = false,
+    this.needsConfirmation = false,
     this.message,
   });
   final String name, speed;
   final double progress;
   final bool upload, interrupted, complete;
+  final bool needsConfirmation;
   final String? message;
 }
 

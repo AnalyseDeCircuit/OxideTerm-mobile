@@ -305,10 +305,64 @@ class TerminalPainter {
     Offset offset,
     BufferLine line, {
     bool reverseDisplay = false,
+    Map<int, TerminalDecoration>? decorations,
   }) {
     _paintBackgrounds(canvas, offset, line, reverseDisplay);
-    _paintForegrounds(canvas, offset, line, reverseDisplay);
+    if (decorations != null) {
+      _paintDecorations(canvas, offset, line.length, decorations, fill: true);
+    }
+    _paintForegrounds(canvas, offset, line, reverseDisplay, decorations);
     _flushSprites(canvas);
+    if (decorations != null) {
+      _paintDecorations(canvas, offset, line.length, decorations, fill: false);
+    }
+  }
+
+  void _paintDecorations(
+    Canvas canvas,
+    Offset offset,
+    int length,
+    Map<int, TerminalDecoration> decorations, {
+    required bool fill,
+  }) {
+    for (var start = 0; start < length;) {
+      final decoration = decorations[start];
+      if (decoration == null || decoration.onlyUnstyled) {
+        start++;
+        continue;
+      }
+      var end = start + 1;
+      while (end < length && identical(decorations[end], decoration)) {
+        end++;
+      }
+      final color = fill
+          ? decoration.background
+          : decoration.underline ?? decoration.outline;
+      if (color != null) {
+        final rect = _spanRect(offset, start, end);
+        if (fill) {
+          _backgroundPaint.color = color;
+          canvas.drawRect(rect, _backgroundPaint);
+        } else {
+          final outline = decoration.outline != null;
+          canvas.drawRect(
+            outline
+                ? rect.deflate(.5)
+                : Rect.fromLTRB(
+                    rect.left,
+                    rect.bottom - 1,
+                    rect.right,
+                    rect.bottom,
+                  ),
+            Paint()
+              ..color = color
+              ..style = outline ? PaintingStyle.stroke : PaintingStyle.fill
+              ..strokeWidth = 1,
+          );
+        }
+      }
+      start = end;
+    }
   }
 
   /// Fills each maximal span of cells sharing a background colour with one
@@ -400,6 +454,7 @@ class TerminalPainter {
     Offset offset,
     BufferLine line,
     bool reverseDisplay,
+    Map<int, TerminalDecoration>? decorations,
   ) {
     for (var i = 0; i < line.length; i++) {
       // As in [_paintBackgrounds], the fields are read one at a time rather
@@ -415,11 +470,23 @@ class TerminalPainter {
 
       final layoutFlags = flags & _layoutFlags;
       final inverse = (flags & CellFlags.inverse != 0) ^ reverseDisplay;
-      final argb = _foregroundArgbOf(
-        flags,
-        inverse ? line.getBackground(i) : line.getForeground(i),
-        inverse,
-      );
+      final decoration = decorations?[i];
+      final useDecoration =
+          decoration != null &&
+          (!decoration.onlyUnstyled ||
+              (!reverseDisplay &&
+                  flags == 0 &&
+                  (line.getForeground(i) & CellColor.typeMask) ==
+                      CellColor.normal &&
+                  (line.getBackground(i) & CellColor.typeMask) ==
+                      CellColor.normal));
+      final argb = useDecoration
+          ? decoration.foregroundArgb
+          : _foregroundArgbOf(
+              flags,
+              inverse ? line.getBackground(i) : line.getForeground(i),
+              inverse,
+            );
 
       // A cluster is drawn on its own: its glyph is composed from more than one
       // code point and need not advance by one cell, so a run cannot hold it.

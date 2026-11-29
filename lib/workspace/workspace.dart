@@ -5,23 +5,32 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'host_profile.dart';
+import 'quick_command.dart';
 import 'tunnel_rule.dart';
 
 class Workspace extends ChangeNotifier {
-  Workspace._(this._storage, this._hosts, this._groups, this._tunnelRules);
+  Workspace._(
+    this._storage,
+    this._hosts,
+    this._groups,
+    this._tunnelRules,
+    this._quickCommands,
+  );
   final SharedPreferencesAsync _storage;
   List<HostProfile> _hosts;
   List<HostGroup> _groups;
   List<TunnelRule> _tunnelRules;
+  List<QuickCommand> _quickCommands;
   Future<void> _writes = Future.value();
   List<HostProfile> get hosts => List.unmodifiable(_hosts);
   List<HostGroup> get groups => List.unmodifiable(_groups);
   List<TunnelRule> get tunnelRules => List.unmodifiable(_tunnelRules);
+  List<QuickCommand> get quickCommands => List.unmodifiable(_quickCommands);
 
   static Future<Workspace> load() async {
     final storage = SharedPreferencesAsync();
     final saved = await storage.getString('workspace');
-    if (saved == null) return Workspace._(storage, [], [], []);
+    if (saved == null) return Workspace._(storage, [], [], [], []);
     final data = jsonDecode(saved) as Map<String, dynamic>;
     return Workspace._(
       storage,
@@ -34,25 +43,32 @@ class Workspace extends ChangeNotifier {
       (data['tunnelRules'] as List? ?? const [])
           .map((rule) => TunnelRule.fromJson(rule as Map<String, dynamic>))
           .toList(),
+      (data['quickCommands'] as List? ?? const [])
+          .map((entry) => QuickCommand.fromJson(entry as Map<String, dynamic>))
+          .toList(),
     );
   }
 
   Future<void> _persist(
     List<HostProfile> hosts,
     List<HostGroup> groups,
-    List<TunnelRule> rules,
-  ) async {
+    List<TunnelRule> rules, {
+    List<QuickCommand>? quickCommands,
+  }) async {
+    final commands = quickCommands ?? _quickCommands;
     await _storage.setString(
       'workspace',
       jsonEncode({
         'hosts': hosts.map((h) => h.toJson()).toList(),
         'groups': groups.map((g) => {'id': g.id, 'name': g.name}).toList(),
         'tunnelRules': rules.map((r) => r.toJson()).toList(),
+        'quickCommands': commands.map((command) => command.toJson()).toList(),
       }),
     );
     _hosts = hosts;
     _groups = groups;
     _tunnelRules = rules;
+    _quickCommands = commands;
     notifyListeners();
   }
 
@@ -122,6 +138,35 @@ class Workspace extends ChangeNotifier {
       _hosts,
       _groups,
       _tunnelRules.where((rule) => rule.id != id).toList(),
+    ),
+  );
+
+  Future<void> saveQuickCommand(QuickCommand command) => _write(() {
+    if (command.name.trim().isEmpty || !QuickCommand.canInsert(command.body)) {
+      throw ArgumentError(
+        'A quick command requires a name and one line of text',
+      );
+    }
+    return _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      quickCommands: [
+        for (final entry in _quickCommands)
+          entry.id == command.id ? command : entry,
+        if (!_quickCommands.any((entry) => entry.id == command.id)) command,
+      ],
+    );
+  });
+
+  Future<void> removeQuickCommand(String id) => _write(
+    () => _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      quickCommands: _quickCommands
+          .where((command) => command.id != id)
+          .toList(),
     ),
   );
 

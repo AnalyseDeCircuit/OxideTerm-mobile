@@ -81,8 +81,13 @@ class FileConflictSheet extends StatelessWidget {
     required this.palette,
     required this.transparency,
     required this.onChoose,
+    this.targetChanged = false,
+    this.canConfirm = true,
+    this.allowKeepBoth = true,
   });
-  final String name, size;
+  final String name;
+  final String? size;
+  final bool targetChanged, canConfirm, allowKeepBoth;
   final AppPalette palette;
   final double transparency;
   final ValueChanged<FileConflictChoice?> onChoose;
@@ -93,24 +98,34 @@ class FileConflictSheet extends StatelessWidget {
       palette: palette,
       transparency: transparency,
       children: [
-        sheetTitle(s.sameName, palette, badge: name),
-        sheetNote(s.fileExistsNote(name, size), palette),
+        sheetTitle(
+          targetChanged ? s.reconfirmUpload : s.sameName,
+          palette,
+          badge: name,
+        ),
+        if (targetChanged) sheetNote(s.fileConflict, palette),
+        if (size case final value?)
+          sheetNote(s.fileExistsNote(name, value), palette),
+        if (!canConfirm) sheetNote(s.fileUnsupported, palette),
         sheetActions([
           ActionButton(
             label: s.cancel,
             palette: palette,
             onPressed: () => onChoose(null),
           ),
+          if (allowKeepBoth && size != null)
+            ActionButton(
+              label: s.keepBoth,
+              palette: palette,
+              onPressed: () => onChoose(FileConflictChoice.keepBoth),
+            ),
           ActionButton(
-            label: s.keepBoth,
-            palette: palette,
-            onPressed: () => onChoose(FileConflictChoice.keepBoth),
-          ),
-          ActionButton(
-            label: s.overwrite,
+            label: size == null ? s.upload : s.overwrite,
             palette: palette,
             primary: true,
-            onPressed: () => onChoose(FileConflictChoice.overwrite),
+            onPressed: canConfirm
+                ? () => onChoose(FileConflictChoice.overwrite)
+                : null,
           ),
         ]),
       ],

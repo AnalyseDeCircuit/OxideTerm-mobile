@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -8,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xterm/xterm.dart';
 
 import '../design/app_palette.dart';
+import '../terminal/highlight.dart';
 import 'terminal_background_file.dart';
 
 class AppSettings extends ChangeNotifier {
@@ -25,6 +27,7 @@ class AppSettings extends ChangeNotifier {
     this._cursorBlink,
     this._terminalBackground,
     this._terminalBackgroundStrength,
+    this._highlights,
   );
 
   final SharedPreferencesAsync _storage;
@@ -40,9 +43,12 @@ class AppSettings extends ChangeNotifier {
   bool _cursorBlink;
   File? _terminalBackground;
   double _terminalBackgroundStrength;
+  HighlightSettings _highlights;
+  HighlightSettings get highlights => _highlights;
 
   static const _backgroundKey = 'terminalBackgroundImage';
   static const _strengthKey = 'terminalBackgroundStrength';
+  static const _highlightKey = 'terminalHighlights';
 
   static const fonts = [
     'JetBrains Mono',
@@ -99,7 +105,33 @@ class AppSettings extends ChangeNotifier {
       await storage.getBool('terminalCursorBlink') ?? false,
       image,
       (await storage.getDouble(_strengthKey) ?? .6).clamp(0, 1),
+      _readHighlights(await storage.getString(_highlightKey)),
     );
+  }
+
+  static HighlightSettings _readHighlights(String? encoded) {
+    try {
+      return HighlightSettings.fromJson(
+        encoded == null ? null : jsonDecode(encoded),
+      );
+    } on FormatException {
+      return const HighlightSettings();
+    }
+  }
+
+  Future<void> setHighlights(HighlightSettings next) async {
+    final previous = _highlights;
+    _highlights = next;
+    notifyListeners();
+    try {
+      await _storage.setString(_highlightKey, jsonEncode(next.toJson()));
+    } on Exception {
+      if (identical(_highlights, next)) {
+        _highlights = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
   }
 
   static Locale? _decodeLocale(String? code) => switch (code) {

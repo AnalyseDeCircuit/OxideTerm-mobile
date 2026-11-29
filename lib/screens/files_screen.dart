@@ -33,7 +33,7 @@ SftpSessionInfo directoryInfo(
   entries: entries,
   transfer: transferInfo(
     context,
-    visibleTransfer(transfers.tasks.where((t) => t.sessionId == session.id)),
+    visibleTransfer(transfers.tasks.where((t) => t.belongsTo(session))),
   ),
 );
 
@@ -67,7 +67,10 @@ TransferInfo? transferInfo(BuildContext context, FileTransfer? task) {
         task.state == TransferState.interrupted ||
         task.state == TransferState.failed,
     complete: task.state == TransferState.complete,
-    message: task.failure != null
+    needsConfirmation: task.needsConfirmation,
+    message: task.needsConfirmation
+        ? s.fileConflict
+        : task.failure != null
         ? (task.failure == FileFailure.changed && task.canResume
               ? s.resumeUnsafe
               : fileFailureText(context, task.failure!))
@@ -194,7 +197,7 @@ class _FilesScreenState extends State<FilesScreen> {
       final s = AppLocalizations.of(context);
       final connected = connection.status == ConnectionStatus.connected;
       final task = visibleTransfer(
-        widget.transfers.tasks.where((t) => t.sessionId == session.id),
+        widget.transfers.tasks.where((t) => t.belongsTo(session)),
       );
       final reason = session.failure != null
           ? fileFailureText(context, session.failure!)
@@ -261,7 +264,7 @@ class _FilesScreenState extends State<FilesScreen> {
         onEntry: session.client == null ? null : _entry,
         onDownload: session.client == null
             ? null
-            : (entry) => widget.transfers.download(
+            : (entry) => _actions.download(
                 session,
                 p.posix.join(session.path, entry.name),
                 entry.name,
@@ -291,7 +294,7 @@ class _FilesScreenState extends State<FilesScreen> {
             : () => widget.transfers.cancel(task),
         onRestartTransfer: task == null
             ? null
-            : () => widget.transfers.restart(task),
+            : () => _actions.retryTransfer(task),
         onResumeTransfer: task == null || !task.canResume
             ? null
             : () => widget.transfers.resume(task),

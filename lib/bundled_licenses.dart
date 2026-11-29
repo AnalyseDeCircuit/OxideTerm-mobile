@@ -61,6 +61,17 @@ Stream<LicenseEntry> bundledLicenses() async* {
       entry.key,
     ], "${info['licenses']}\n${info['source']}\n\n${terms.join('\n\n')}");
   }
+  for (final (file, names) in [
+    ('rust-regex', ['regex', 'regex-automata', 'regex-syntax']),
+    ('andrew-gallant', ['aho-corasick', 'memchr']),
+  ]) {
+    final terms = await rootBundle.loadString(
+      'assets/licenses/terminal_regex/$file.txt',
+    );
+    for (final name in names) {
+      yield LicenseEntryWithLineBreaks([name], terms);
+    }
+  }
   if (defaultTargetPlatform == TargetPlatform.android) {
     final components = await rootBundle.loadString(
       'assets/licenses/android/components.txt',

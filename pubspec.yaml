@@ -56,6 +56,7 @@ flutter:
     - assets/licenses/NOTICE.txt
     - assets/licenses/android/
     - assets/licenses/cloud_sync.json
+    - assets/licenses/terminal_regex/
     - assets/licenses/nerd-fonts/
   fonts:
     - family: JetBrains Mono

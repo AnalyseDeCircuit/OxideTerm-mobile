@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
 import 'package:xterm/src/base/disposable.dart';
+import 'package:xterm/src/core/buffer/buffer.dart';
 import 'package:xterm/src/core/buffer/cell_offset.dart';
 import 'package:xterm/src/core/buffer/line.dart';
 import 'package:xterm/src/core/buffer/range.dart';
@@ -35,6 +36,11 @@ class TerminalController with ChangeNotifier {
 
   List<TerminalHighlight> get highlights => _highlights;
   final _highlights = <TerminalHighlight>[];
+
+  TerminalDecorations? decorations;
+  List<TerminalSearchMark> Function(Buffer, int, int)? searchMarks;
+
+  void refreshDecorations() => notifyListeners();
 
   bool _isDisposing = false;
 
@@ -167,6 +173,29 @@ class TerminalController with ChangeNotifier {
     _selectionBase = null;
     _selectionExtent = null;
   }
+}
+
+typedef TerminalDecorations =
+    Map<BufferLine, Map<int, TerminalDecoration>> Function(
+      Buffer buffer,
+      int firstVisible,
+      int lastVisible,
+    );
+
+typedef TerminalSearchMark = ({int row, int start, int end, bool active});
+
+class TerminalDecoration {
+  TerminalDecoration({
+    required Color foreground,
+    this.background,
+    this.underline,
+    this.outline,
+    this.onlyUnstyled = false,
+  }) : foregroundArgb = foreground.toARGB32();
+
+  final int foregroundArgb;
+  final Color? background, underline, outline;
+  final bool onlyUnstyled;
 }
 
 class TerminalHighlight with Disposable {

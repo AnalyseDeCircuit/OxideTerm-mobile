@@ -11,6 +11,7 @@ import 'package:oxideterm_mobile/ssh/connections.dart';
 import 'package:oxideterm_mobile/ssh/known_hosts.dart';
 import 'package:oxideterm_mobile/workspace/host_profile.dart';
 import 'package:oxideterm_mobile/workspace/session_info.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -36,6 +37,186 @@ void main() {
   );
 
   final fixture = Platform.environment['SSH_TEST_FIXTURE'];
+  for (final upload in [false, true]) {
+    test(
+      'real SFTP: ${upload ? 'upload' : 'download'} is recovered after reopening local state',
+      () async {
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        final data = jsonDecode(File(fixture!).readAsStringSync()) as Map;
+        final root = data['sftpRoot'] as String;
+        final temporary = await Directory.systemTemp.createTemp(
+          'sftp-recovery-',
+        );
+        addTearDown(() => temporary.delete(recursive: true));
+        final support = Directory('${temporary.path}/support');
+        final known = KnownHosts();
+        await known.load();
+        addTearDown(known.dispose);
+        final firstLocal = LocalFiles(
+          support,
+          scratch: Directory('${temporary.path}/cache-before'),
+        );
+        final firstConnections = SshConnections(
+          knownHosts: known,
+          findHost: (_) => null,
+        );
+        final first = SftpTransfers(
+          connections: firstConnections,
+          localFiles: firstLocal,
+        );
+        addTearDown(firstLocal.dispose);
+        addTearDown(firstConnections.dispose);
+        addTearDown(first.dispose);
+        await firstLocal.load();
+        final host = HostProfile(
+          id: 'quick-session-not-in-workspace',
+          name: 'Saved transfer endpoint',
+          address: '127.0.0.1',
+          port: data['port'] as int,
+          username: data['username'] as String,
+          authentication: Authentication.password,
+        );
+        final prompts = Prompts(data['password'] as String);
+        final directory = firstConnections.createSftp(host);
+        await firstConnections.connect(directory.connection, prompts);
+        const name = 'recovery.bin';
+        final localSource = File('${temporary.path}/$name');
+        final remoteSource = File('$root/$name');
+        final output = File('$root/recovery (1).bin');
+        final original = Uint8List.fromList(
+          List.generate(8 * 1024 * 1024, (i) => (i ~/ 257 + i) % 251),
+        );
+        await (upload ? localSource : remoteSource).writeAsBytes(original);
+        if (upload) await remoteSource.writeAsString('Keep this file');
+        final task = upload
+            ? await first.upload(
+                directory,
+                await firstLocal.importUpload(XFile(localSource.path)),
+                keepBoth: true,
+              )
+            : await first.download(directory, '/$name', name);
+        final queued = await first.download(
+          directory,
+          '/binary.bin',
+          'next.bin',
+        );
+        final checkpoint = File('${support.path}/sftp/${task.id}.json');
+        await until(
+          () =>
+              (jsonDecode(checkpoint.readAsStringSync()) as Map)['bytes']
+                  as int >=
+              1024 * 1024,
+          'a nonzero offset was saved while the old worker still owned the job',
+        );
+        expect(task.active, isTrue);
+        expect(
+          checkpoint.readAsStringSync(),
+          isNot(contains(data['password'])),
+        );
+
+        // Capture only persisted state, without giving the retiring worker a
+        // chance to update the files read by the replacement.
+        final records = {
+          for (final item in [task, queued])
+            item.id: File('${support.path}/sftp/${item.id}.json')
+                .readAsStringSync(),
+        };
+        final savedOffset =
+            (jsonDecode(records[task.id]!) as Map)['bytes'] as int;
+        firstConnections.disconnect(directory.connection);
+        final recoveredSupport = Directory(
+          '${temporary.path}/recovered-support',
+        );
+        final recoveredLocal = LocalFiles(
+          recoveredSupport,
+          scratch: Directory('${temporary.path}/cache-after'),
+        );
+        final recoveredJournal = Directory('${recoveredSupport.path}/sftp');
+        await recoveredJournal.create(recursive: true);
+        for (final entry in records.entries) {
+          await File('${recoveredJournal.path}/${entry.key}.json')
+              .writeAsString(entry.value);
+        }
+        if (upload) {
+          final staged = task.local!.file;
+          final destination = File(
+            p.join(
+              recoveredSupport.path,
+              'uploads',
+              p.basename(staged.parent.path),
+              p.basename(staged.path),
+            ),
+          );
+          await destination.parent.create(recursive: true);
+          await staged.rename(destination.path);
+        } else {
+          final partial = recoveredLocal.partial(task.id, durable: true);
+          await partial.parent.create(recursive: true);
+          await firstLocal
+              .partial(task.id, durable: true)
+              .openRead(0, savedOffset)
+              .pipe(partial.openWrite());
+        }
+        final newConnections = SshConnections(
+          knownHosts: known,
+          findHost: (_) => null,
+        );
+        final recovered = SftpTransfers(
+          connections: newConnections,
+          localFiles: recoveredLocal,
+        );
+        addTearDown(recoveredLocal.dispose);
+        addTearDown(newConnections.dispose);
+        addTearDown(recovered.dispose);
+        await recoveredLocal.load();
+        await recovered.load();
+        expect(recovered.tasks.map((t) => t.id), [task.id, queued.id]);
+        final restored = recovered.tasks.first;
+        final waiting = recovered.tasks.last;
+        final offset = restored.bytes;
+        expect(offset, savedOffset);
+        expect(offset, inInclusiveRange(1024 * 1024, original.length - 1));
+        expect(restored.canResume, isTrue);
+        expect(restored.connection, same(waiting.connection));
+        expect(restored.connection.status, ConnectionStatus.disconnected);
+        expect(waiting.state, TransferState.interrupted);
+        expect(waiting.canResume, isFalse);
+        expect(waiting.bytes, 0);
+        expect(restored.name, upload ? 'recovery (1).bin' : name);
+        expect(newConnections.directories, isEmpty);
+        await recovered.resume(restored);
+        expect(restored.bytes, offset);
+        await newConnections.connect(restored.connection, prompts);
+        expect(restored.state, TransferState.interrupted);
+        expect(restored.bytes, offset);
+        await recovered.resume(restored);
+        await until(() => !restored.active, 'restored transfer finishes');
+        expect(
+          restored.state,
+          TransferState.complete,
+          reason: '${restored.failure}',
+        );
+        final result = upload ? output : recoveredLocal.files.single.file;
+        expect(listEquals(await result.readAsBytes(), original), isTrue);
+        expect(
+          await File('${recoveredJournal.path}/${task.id}.json').exists(),
+          isFalse,
+        );
+        expect(waiting.state, TransferState.interrupted);
+        if (upload) expect(await remoteSource.readAsString(), 'Keep this file');
+        await recovered.cancel(waiting);
+        expect(
+          await File('${recoveredJournal.path}/${waiting.id}.json').exists(),
+          isFalse,
+        );
+        if (await output.exists()) await output.delete();
+      },
+      skip: fixture == null
+          ? 'Set SSH_TEST_FIXTURE for the real SFTP check.'
+          : false,
+    );
+  }
   test(
     'real SFTP: 512 MiB download resumes after server transport loss',
     () async {
@@ -86,7 +267,7 @@ void main() {
       final prompts = Prompts(data['password'] as String);
       final directory = manager.createSftp(host);
       await manager.connect(directory.connection, prompts);
-      final task = transfers.download(directory, '/$name', name);
+      final task = await transfers.download(directory, '/$name', name);
       await until(
         () => task.bytes >= 8 * blockSize || !task.active,
         'large transfer started',
@@ -239,7 +420,11 @@ void main() {
         (await transfers.preview(directory, '/binary.bin')).binary,
         isTrue,
       );
-      final download = transfers.download(directory, '/hello.txt', 'hello.txt');
+      final download = await transfers.download(
+        directory,
+        '/hello.txt',
+        'hello.txt',
+      );
       await until(() => download.state == TransferState.complete, 'download');
       expect(
         await local.files.single.file.readAsString(),
@@ -272,10 +457,29 @@ void main() {
       await until(() => !kept.active, 'keep both');
       expect(kept.state, TransferState.complete);
       expect(await File('$root/hello (1).txt').readAsString(), 'replacement\n');
+      final remoteTarget = File('$root/hello.txt');
+      final firstApproval = await transfers.inspectUploadTarget(
+        directory,
+        '/hello.txt',
+      );
+      await remoteTarget.writeAsString('Another client replaced the file.\n');
+      final replacement = await local.importUpload(XFile(source.path));
+      await expectLater(
+        transfers.upload(directory, replacement, approvedTarget: firstApproval),
+        throwsA(FileFailure.conflict),
+      );
+      expect(
+        await remoteTarget.readAsString(),
+        'Another client replaced the file.\n',
+      );
+      final secondApproval = await transfers.inspectUploadTarget(
+        directory,
+        '/hello.txt',
+      );
       final overwritten = await transfers.upload(
         directory,
-        await local.importUpload(XFile(source.path)),
-        overwrite: true,
+        replacement,
+        approvedTarget: secondApproval,
       );
       await until(() => !overwritten.active, 'overwrite');
       expect(overwritten.state, TransferState.complete);
@@ -286,19 +490,67 @@ void main() {
         reason: 'Uploads never delete the selected source',
       );
 
+      final concurrent = File('$root/concurrent.bin');
+      await concurrent.writeAsString('first');
+      final baselineTime = await concurrent.lastModified();
+      final approved = await transfers.inspectUploadTarget(
+        directory,
+        '/concurrent.bin',
+      );
+      final uploadInput = await File('$root/large.bin')
+          .copy('${temporary.path}/concurrent.bin');
+      final pending = await transfers.upload(
+        directory,
+        await local.importUpload(XFile(uploadInput.path)),
+        approvedTarget: approved,
+      );
+      await until(
+        () => pending.active && pending.bytes > 0,
+        'overwrite in progress',
+      );
+      await concurrent.writeAsString('other');
+      await concurrent.setLastModified(baselineTime);
+      final fresh = await transfers.inspectUploadTarget(
+        directory,
+        '/concurrent.bin',
+      );
+      expect(
+        (fresh.attributes!.size, fresh.attributes!.modifyTime),
+        (approved.attributes!.size, approved.attributes!.modifyTime),
+      );
+      await until(() => !pending.active, 'overwrite hits the changed target');
+      expect(pending.failure, FileFailure.conflict);
+      expect(pending.needsConfirmation, isTrue);
+      await transfers.restart(pending);
+      await transfers.resume(pending);
+      expect(pending.active, isFalse);
+      expect(await concurrent.readAsString(), 'other');
+      await transfers.confirmUpload(pending, fresh);
+      await until(() => !pending.active, 'confirmed overwrite');
+      expect(pending.state, TransferState.complete);
+      expect(await concurrent.readAsBytes(), await uploadInput.readAsBytes());
+
       final shell = await manager.newShell(directory.connection);
-      final large = transfers.download(directory, '/large.bin', 'large.bin');
+      final large = await transfers.download(
+        directory,
+        '/large.bin',
+        'large.bin',
+      );
       await until(() => large.bytes > 0, 'large download started');
       manager.closeSession(shell);
       expect(directory.connection.status, ConnectionStatus.connected);
-      final queued = transfers.download(directory, '/binary.bin', 'queued.bin');
+      final queued = await transfers.download(
+        directory,
+        '/binary.bin',
+        'queued.bin',
+      );
       await transfers.cancel(queued);
       expect(transfers.tasks, isNot(contains(queued)));
       await transfers.cancel(large);
-      expect(await local.partial(large.id).exists(), isFalse);
+      expect(await local.partial(large.id, durable: true).exists(), isFalse);
       expect(local.files.length, 1);
 
-      final interrupted = transfers.download(
+      final interrupted = await transfers.download(
         directory,
         '/large.bin',
         'interrupted.bin',
@@ -335,7 +587,7 @@ void main() {
 
       final changedSource = await File('$root/large.bin')
           .copy('$root/changed.bin');
-      final changed = transfers.download(
+      final changed = await transfers.download(
         directory,
         '/changed.bin',
         'changed.bin',
@@ -358,7 +610,7 @@ void main() {
         FileFailure.changed,
         reason: 'Same size and mtime do not bypass boundary validation',
       );
-      transfers.restart(changed);
+      await transfers.restart(changed);
       await until(() => !changed.active, 'restart changed file');
       expect(changed.state, TransferState.complete);
       expect(
@@ -415,7 +667,7 @@ void main() {
       );
       expect(await cancelSource.exists(), isTrue);
 
-      final independent = transfers.download(
+      final independent = await transfers.download(
         directory,
         '/large.bin',
         'independent.bin',

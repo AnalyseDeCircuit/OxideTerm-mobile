@@ -3,11 +3,42 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 enum TerminalBackgroundError implements Exception { invalidImage }
+
+Future<XFile?> pickTerminalBackground() async {
+  if (Platform.isIOS || Platform.isAndroid) {
+    const channel = MethodChannel(
+      'com.oxideterm.oxidetermMobile/terminal_background',
+    );
+    try {
+      final bytes = await channel.invokeMethod<Uint8List>('pickPhoto');
+      return bytes == null ? null : XFile.fromData(bytes);
+    } on PlatformException catch (error) {
+      if (error.code == 'invalidPhoto') {
+        throw TerminalBackgroundError.invalidImage;
+      }
+      rethrow;
+    }
+  }
+  return openFile(
+    acceptedTypeGroups: const [
+      XTypeGroup(
+        extensions: ['png', 'jpg', 'jpeg', 'webp'],
+        mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
+        uniformTypeIdentifiers: [
+          'public.png',
+          'public.jpeg',
+          'org.webmproject.webp',
+        ],
+      ),
+    ],
+  );
+}
 
 Future<File> terminalBackgroundFile(String id) async {
   final support = await getApplicationSupportDirectory();

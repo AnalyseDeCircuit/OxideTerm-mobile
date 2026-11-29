@@ -135,6 +135,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     _overrideTerminalCursor = value;
     markNeedsPaint();
   }
+
   set cursorType(TerminalCursorType value) {
     if (value == _cursorType) return;
     _cursorType = value;
@@ -707,6 +708,12 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
     return -_scrollOffset + _padding.top;
   }
 
+  double scrollOffsetForRow(int row) =>
+      ((row + .5) * _painter.cellSize.height - _viewportHeight / 2).clamp(
+        0.0,
+        _maxScrollExtent,
+      );
+
   /// The offset of the cursor from the top left corner of this render object.
   Offset get cursorOffset {
     return Offset(
@@ -739,6 +746,11 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
 
     final effectFirstLine = firstLine.clamp(0, lines.length - 1);
     final effectLastLine = lastLine.clamp(0, lines.length - 1);
+    final decorations = _controller.decorations?.call(
+      _terminal.buffer,
+      effectFirstLine,
+      effectLastLine,
+    );
 
     for (var i = effectFirstLine; i <= effectLastLine; i++) {
       _painter.paintLine(
@@ -749,7 +761,34 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
         ),
         lines[i],
         reverseDisplay: _terminal.reverseDisplayMode,
+        decorations: decorations?[lines[i]],
       );
+    }
+
+    final marks = _controller.searchMarks?.call(
+      _terminal.buffer,
+      effectFirstLine,
+      effectLastLine,
+    );
+    if (marks != null) {
+      // Draw the active result last when multiple matches share a glyph cell.
+      for (final active in const [false, true]) {
+        for (final mark in marks) {
+          if (mark.active != active) continue;
+          final origin = offset.translate(
+            _padding.left + mark.start * _painter.cellSize.width,
+            _lineOffset + mark.row * charHeight,
+          );
+          _painter.paintHighlight(
+            canvas,
+            origin,
+            (mark.end - mark.start).toDouble(),
+            active
+                ? _painter.theme.searchHitBackgroundCurrent
+                : _painter.theme.searchHitBackground,
+          );
+        }
+      }
     }
 
     if (_terminal.buffer.absoluteCursorY >= effectFirstLine &&

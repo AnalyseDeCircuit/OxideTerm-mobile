@@ -29,6 +29,11 @@ class BufferLine with IndexedItem {
 
   var isWrapped = false;
 
+  int _textRevision = 0;
+
+  /// Changes when this row's text or column mapping can change.
+  int get textRevision => _textRevision;
+
   int get length => _length;
 
   final _anchors = <CellAnchor>[];
@@ -85,6 +90,7 @@ class BufferLine with IndexedItem {
   /// that lays out the grid keep reading that, and only the drawn and copied
   /// text changes.
   void setCluster(int index, String cluster) {
+    _textRevision++;
     (_clusters ??= <int, String>{})[index] = cluster;
     _data[index * _cellSize + _cellContent] |= CellContent.clusterFlag;
   }
@@ -117,6 +123,7 @@ class BufferLine with IndexedItem {
   }
 
   void setContent(int index, int value) {
+    _textRevision++;
     // The flag is taken off [value] rather than trusted. It says this line
     // holds text for the cell, and this call is what replaces that text; a
     // caller passing a content word read from another cell would otherwise
@@ -131,6 +138,7 @@ class BufferLine with IndexedItem {
   }
 
   void setCell(int index, int char, int witdh, CursorStyle style) {
+    _textRevision++;
     final offset = index * _cellSize;
     _data[offset + _cellForeground] = style.foreground;
     _data[offset + _cellBackground] = style.background;
@@ -145,6 +153,7 @@ class BufferLine with IndexedItem {
   /// that a caller that built a [CellData] by hand cannot leave the cell
   /// claiming a cluster the line does not have.
   void setCellData(int index, CellData cellData) {
+    _textRevision++;
     final offset = index * _cellSize;
     _data[offset + _cellForeground] = cellData.foreground;
     _data[offset + _cellBackground] = cellData.background;
@@ -162,6 +171,7 @@ class BufferLine with IndexedItem {
   }
 
   void eraseCell(int index, CursorStyle style) {
+    _textRevision++;
     final offset = index * _cellSize;
     _data[offset + _cellForeground] = style.foreground;
     _data[offset + _cellBackground] = style.background;
@@ -171,6 +181,7 @@ class BufferLine with IndexedItem {
   }
 
   void resetCell(int index) {
+    _textRevision++;
     final offset = index * _cellSize;
     _data[offset + _cellForeground] = 0;
     _data[offset + _cellBackground] = 0;
@@ -324,6 +335,7 @@ class BufferLine with IndexedItem {
     if (length == _length) {
       return;
     }
+    _textRevision++;
 
     if (length > _length) {
       final newBufferSize = _calcCapacity(length) * _cellSize;
@@ -400,6 +412,7 @@ class BufferLine with IndexedItem {
     if (len == 0) {
       return;
     }
+    _textRevision++;
 
     resize(dstCol + len);
 

@@ -77,8 +77,14 @@ class LocalFiles extends ChangeNotifier {
 
   Directory downloadDirectory(String id) =>
       Directory(p.join(root.path, 'downloads', id));
-  File partial(String id) =>
-      File(p.join(scratch.path, 'downloads', id, 'partial'));
+  File partial(String id, {bool durable = false}) => File(
+    p.join(
+      (durable ? root : scratch).path,
+      durable ? 'incomplete' : 'downloads',
+      id,
+      'partial',
+    ),
+  );
 
   Future<void> load() async {
     final directory = Directory(p.join(root.path, 'downloads'));
@@ -112,12 +118,16 @@ class LocalFiles extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<StagedFile> complete(String id, String name, String source) async {
+  Future<StagedFile> complete(
+    String id,
+    String name,
+    String source, {
+    bool durable = false,
+  }) async {
     name = safeName(name);
     final directory = downloadDirectory(id);
     final payload = Directory(p.join(directory.path, 'payload'));
     await payload.create(recursive: true);
-    final file = await partial(id).rename(p.join(payload.path, name));
     final created = DateTime.now();
     final metadata = File(p.join(directory.path, 'metadata.new'));
     await metadata.writeAsString(
@@ -129,6 +139,10 @@ class LocalFiles extends ChangeNotifier {
       flush: true,
     );
     await metadata.rename(p.join(directory.path, 'metadata.json'));
+    // A staged download becomes visible only when both metadata and payload exist.
+    final partialFile = partial(id, durable: durable);
+    final file = await partialFile.rename(p.join(payload.path, name));
+    if (durable) await partialFile.parent.delete();
     final result = StagedFile(
       id: id,
       file: file,
@@ -146,7 +160,7 @@ class LocalFiles extends ChangeNotifier {
 
   Future<LocalUpload> importUpload(XFile source) async {
     final directory = Directory(
-      p.join(scratch.path, 'uploads', const Uuid().v4()),
+      p.join(root.path, 'uploads', const Uuid().v4()),
     );
     await directory.create(recursive: true);
     final file = File(p.join(directory.path, safeName(source.name)));
@@ -161,6 +175,13 @@ class LocalFiles extends ChangeNotifier {
       await sink.close();
     }
     return LocalUpload._(file);
+  }
+
+  LocalUpload restoreUpload(String id, String name) {
+    if (!Uuid.isValidUUID(fromString: id) || safeName(name) != name) {
+      throw const FormatException('Invalid upload reference');
+    }
+    return LocalUpload._(File(p.join(root.path, 'uploads', id, name)));
   }
 
   Future<void> removeUpload(LocalUpload upload) async {

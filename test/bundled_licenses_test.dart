@@ -79,6 +79,26 @@ void main() {
           contains('Permission is hereby granted'),
         ),
       );
+      for (final name in [
+        'regex',
+        'regex-automata',
+        'regex-syntax',
+        'aho-corasick',
+        'memchr',
+      ]) {
+        expect(
+          texts[name],
+          allOf(
+            contains(
+              name.startsWith('regex')
+                  ? 'The Rust Project Developers'
+                  : 'Andrew Gallant',
+            ),
+            contains('THE SOFTWARE IS PROVIDED "AS IS"'),
+          ),
+          reason: name,
+        );
+      }
     },
   );
 }

@@ -44,6 +44,10 @@ flutter {
     source = "../.."
 }
 
+dependencies {
+    implementation("androidx.activity:activity:1.8.1")
+}
+
 val nativeNotices = rootProject.file("../assets/licenses/android/components.txt")
 val verifyAndroidNotices = tasks.register("verifyAndroidNotices") {
     inputs.file(nativeNotices)

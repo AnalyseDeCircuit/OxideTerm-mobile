@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_palette.dart';
@@ -57,19 +56,7 @@ class _ThemePickerState extends State<ThemePicker> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _chooseBackground() => _saveBackground(() async {
-    final image = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          extensions: ['png', 'jpg', 'jpeg', 'webp'],
-          mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
-          uniformTypeIdentifiers: [
-            'public.png',
-            'public.jpeg',
-            'org.webmproject.webp',
-          ],
-        ),
-      ],
-    );
+    final image = await pickTerminalBackground();
     if (image == null || !mounted) return;
     await widget.settings.setTerminalBackground(image);
     if (mounted) setState(() => _preview = 0);

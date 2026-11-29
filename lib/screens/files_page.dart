@@ -20,12 +20,15 @@ class TransferStrip extends StatelessWidget {
     this.onRestart,
     this.onResume,
     this.onOpen,
+    this.onReconnect,
+    this.detail,
   });
   final TransferInfo transfer;
   final bool connected;
   final AppPalette palette;
   final double transparency;
-  final VoidCallback? onCancel, onRestart, onResume, onOpen;
+  final String? detail;
+  final VoidCallback? onCancel, onRestart, onResume, onOpen, onReconnect;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context), p = palette;
@@ -38,6 +41,13 @@ class TransferStrip extends StatelessWidget {
       style: TextStyle(fontSize: 12, color: p.secondary),
     );
     final actions = [
+      if (transfer.interrupted && !connected && onReconnect != null)
+        TextAction(
+          s.reconnect,
+          palette: p,
+          compact: true,
+          onPressed: onReconnect,
+        ),
       if (transfer.interrupted && connected && onResume != null)
         TextAction(
           s.resumeTransfer,
@@ -47,7 +57,7 @@ class TransferStrip extends StatelessWidget {
         ),
       if (transfer.interrupted && connected)
         TextAction(
-          s.restartTransfer,
+          transfer.needsConfirmation ? s.reconfirmUpload : s.restartTransfer,
           palette: p,
           compact: true,
           onPressed: onRestart,
@@ -94,6 +104,16 @@ class TransferStrip extends StatelessWidget {
                 if (!stacked) ...[status, ...actions],
               ],
             ),
+            if (detail case final label?)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: p.secondary),
+                ),
+              ),
             if (stacked)
               Wrap(
                 spacing: 8,

@@ -73,3 +73,10 @@ Android libraries
 Android builds list the packaged Android runtime libraries by artifact and
 version in the open-source license screen. Their Apache 2.0 or BSD 3-Clause
 license texts are available from the corresponding entries.
+
+Terminal regular expressions
+regex, regex-automata, and regex-syntax: The Rust Project Developers,
+https://github.com/rust-lang/regex.
+aho-corasick and memchr: Andrew Gallant,
+https://github.com/BurntSushi/aho-corasick and https://github.com/BurntSushi/memchr.
+These dependencies are distributed under the MIT license.

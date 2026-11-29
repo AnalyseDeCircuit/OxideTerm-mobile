@@ -211,6 +211,82 @@ void main() {
     );
   });
   setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
+  testWidgets('a changed upload destination asks for a new answer', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final boundary = GlobalKey();
+    final choices = <FileConflictChoice?>[];
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: settings.palette.theme.copyWith(
+            textTheme: settings.palette.theme.textTheme.apply(
+              fontFamily: Platform.environment['UI_LATIN_FONT'] == null
+                  ? null
+                  : 'VisualSF',
+            ),
+          ),
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: FileConflictSheet(
+                name: 'notes.txt',
+                size: '3.8 KB',
+                targetChanged: true,
+                allowKeepBoth: false,
+                palette: settings.palette,
+                transparency: .36,
+                onChoose: choices.add,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final s = AppLocalizations.of(
+      tester.element(find.byType(FileConflictSheet)),
+    );
+    expect(find.text(s.reconfirmUpload), findsOneWidget);
+    expect(find.text(s.fileExistsNote('notes.txt', '3.8 KB')), findsOneWidget);
+    expect(choices, isEmpty);
+    if (Platform.environment['UI_CAPTURE'] == '1') {
+      await tester.runAsync(() async {
+        final image =
+            await (boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File('.local/verification/sftp-reconfirm.png')
+            .writeAsBytes(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+    await tester.tap(find.text(s.cancel));
+    await tester.tap(find.text(s.overwrite));
+    expect(choices, [null, FileConflictChoice.overwrite]);
+  });
   for (final variant in [
     (391.0, 623.0, 1.0, 'zh'),
     (320.0, 720.0, 1.6, 'en'),

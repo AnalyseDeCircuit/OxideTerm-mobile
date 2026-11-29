@@ -53,7 +53,10 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 - Compact accessory bar mode for external Bluetooth and Smart Connector keyboards
 - Multi-line paste confirmation before text containing newlines is sent to the shell
 - Adjustable font family, font size (`8–32 pt`), cursor shape (block, underline or bar) and cursor blink
-- In **Settings → Appearance**, choose a local image for the terminal, preview and adjust its strength, or restore the theme’s solid color
+- In **Settings → Appearance**, choose a local image for the terminal from the system photo picker, preview and adjust its strength, or restore the theme’s solid color
+- In **Settings → Terminal highlights**, set keyword or regex rules in priority order and enable semantic coloring. Use the terminal menu to change highlighting for just that session.
+- Choose **… → Find in terminal** to search the current session’s output and jump between matches. Case-sensitive and regex searches work across soft wraps.
+- Save single-line commands under **Settings → Quick commands**, set which host they are for, and mark favorites. In a terminal, **… → Quick commands** opens a draft; **Insert** pastes it without pressing Enter.
 
 ### Files and transfers
 
@@ -61,6 +64,7 @@ OxideTerm Mobile is an SSH and SFTP client for iOS and Android in the [OxideTerm
 - Breadcrumb navigation, symlink resolution, POSIX permission display, file size and modification timestamps
 - Built-in text preview for remote and local staged files, with binary detection
 - Transfer queue for uploads and downloads with live speed, progress, cancel, restart and offset resume (checked against file metadata and the server's host key before continuing)
+- Unfinished SFTP transfers return in **Files** after restarting the app; reconnect and choose when to resume
 - Overwrite or keep-both (`name (1).ext`) conflict handling on upload
 - Import files from the system picker and export downloaded files through the native share sheet
 

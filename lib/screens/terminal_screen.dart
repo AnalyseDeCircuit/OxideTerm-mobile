@@ -11,10 +11,13 @@ import '../ssh/connections.dart';
 import '../terminal/terminal_file_channel.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
+import '../workspace/workspace.dart';
 import 'terminal_page.dart';
 import 'jump_path_page.dart' show jumpConnectionFailure;
 import '../files/sftp_transfers.dart';
 import 'file_actions.dart';
+import 'highlight_page.dart';
+import 'quick_commands.dart';
 
 class TerminalScreen extends StatefulWidget {
   const TerminalScreen({
@@ -22,6 +25,7 @@ class TerminalScreen extends StatefulWidget {
     required this.connections,
     required this.session,
     required this.settings,
+    required this.workspace,
     required this.prompts,
     required this.onNewConnection,
     this.transfers,
@@ -30,6 +34,7 @@ class TerminalScreen extends StatefulWidget {
   final SshConnections connections;
   final TerminalSession session;
   final AppSettings settings;
+  final Workspace workspace;
   final ConnectionPrompts prompts;
   final TerminalSession Function(HostProfile host) onNewConnection;
   final SftpTransfers? transfers;
@@ -40,6 +45,29 @@ class TerminalScreen extends StatefulWidget {
 
 class _TerminalScreenState extends State<TerminalScreen> {
   late TerminalSession _active = widget.session;
+
+  Future<void> _openHighlights(TerminalSession session) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final settings = widget.settings;
+    final manage = await showDesignSheet<bool>(
+      context,
+      palette: settings.palette,
+      builder: (_) => HighlightSessionSheet(
+        settings: settings,
+        getOverride: () => session.highlightOverride,
+        setOverride: (value) {
+          if (mounted) setState(() => session.highlightOverride = value);
+        },
+      ),
+    );
+    if (manage == true && mounted) {
+      await openHighlights(
+        context,
+        settings,
+        AppLocalizations.of(context).terminal,
+      );
+    }
+  }
 
   void _close(TerminalSession session) {
     widget.connections.closeSession(session);
@@ -188,10 +216,27 @@ class _TerminalScreenState extends State<TerminalScreen> {
       final failure = detail == null
           ? null
           : jumpConnectionFailure(s, connection, detail);
+      final session = _active;
+      final override = session.highlightOverride;
+      final global = widget.settings.highlights;
       return TerminalPage(
         session: _active.info,
         sessions: widget.connections.sessions.map((s) => s.info).toList(),
         liveTerminal: _active.terminal,
+        highlights: override == null
+            ? global
+            : global.copyWith(
+                custom: override.custom,
+                semantic: override.semantic,
+                mode: override.mode,
+              ),
+        onHighlights: () => _openHighlights(session),
+        onQuickCommand: () => showQuickCommands(
+          context,
+          widget.workspace,
+          widget.settings,
+          target: connection.host,
+        ),
         background: widget.settings.terminalBackground,
         backgroundStrength: widget.settings.terminalBackgroundStrength,
         transferActive: _active.fileTransfer?.active == true,

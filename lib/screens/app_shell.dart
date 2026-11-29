@@ -35,6 +35,8 @@ import '../ssh/connections.dart';
 import '../ssh/known_hosts.dart';
 import '../workspace/session_info.dart';
 import 'terminal_screen.dart';
+import 'highlight_page.dart';
+import 'quick_commands.dart';
 import '../files/local_files.dart';
 import '../files/sftp_transfers.dart';
 import 'file_actions.dart';
@@ -98,6 +100,8 @@ class _AppShellState extends State<AppShell>
   }
 
   Future<void> _loadFiles() async {
+    LocalFiles? pendingLocal;
+    SftpTransfers? pendingTransfers;
     try {
       final support = await getApplicationSupportDirectory();
       final cache = await getTemporaryDirectory();
@@ -105,16 +109,25 @@ class _AppShellState extends State<AppShell>
         Directory(p.join(support.path, 'files')),
         scratch: Directory(p.join(cache.path, 'files')),
       );
+      pendingLocal = local;
       await local.load();
-      if (!mounted) {
-        local.dispose();
-        return;
-      }
+      if (!mounted) return;
+      final transfers = SftpTransfers(
+        connections: _connections,
+        localFiles: local,
+      );
+      pendingTransfers = transfers;
+      await transfers.load();
+      if (!mounted) return;
       _localFiles = local..addListener(_refresh);
-      _transfers = SftpTransfers(connections: _connections, localFiles: local)
-        ..addListener(_refresh);
+      _transfers = transfers..addListener(_refresh);
+      pendingLocal = null;
+      pendingTransfers = null;
     } catch (_) {
       _filesError = true;
+    } finally {
+      pendingTransfers?.dispose();
+      pendingLocal?.dispose();
     }
     _refresh();
   }
@@ -247,6 +260,7 @@ class _AppShellState extends State<AppShell>
         connections: _connections,
         session: session,
         settings: settings,
+        workspace: widget.workspace,
         prompts: this,
         onNewConnection: _createConnection,
         onTunnels: (connection) =>
@@ -1004,7 +1018,9 @@ class _AppShellState extends State<AppShell>
         onShare: (info) => _fileActions.share(
           _localFiles!.files.firstWhere((f) => f.id == info.id),
         ),
-        error: _filesError ? strings.localStorageFailed : null,
+        error: _filesError || _transfers?.restoreFailed == true
+            ? strings.localStorageFailed
+            : null,
       ),
       2 => KeysBody(
         palette: palette,
@@ -1036,29 +1052,78 @@ class _AppShellState extends State<AppShell>
   }
 
   Widget _hubTransfer() {
-    final task = visibleTransfer(_transfers!.tasks)!;
+    final tasks = _transfers!.tasks;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (tasks.length > 1)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextAction(
+              '${strings.transferQueue} · ${tasks.length}',
+              palette: palette,
+              onPressed: _showTransferQueue,
+            ),
+          ),
+        _taskStrip(context, visibleTransfer(tasks)!),
+      ],
+    );
+  }
+
+  Future<void> _showTransferQueue() => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (sheet) => ListenableBuilder(
+      listenable: _transfers!,
+      builder: (context, _) => SheetFrame(
+        palette: palette,
+        transparency: settings.transparency,
+        children: [
+          sheetTitle(strings.transferQueue, palette),
+          for (final task in _transfers!.tasks)
+            _taskStrip(context, task, closeSheet: () => Navigator.pop(sheet)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _taskStrip(
+    BuildContext context,
+    FileTransfer task, {
+    VoidCallback? closeSheet,
+  }) {
+    void open() {
+      closeSheet?.call();
+      final path = p.posix.dirname(task.remotePath);
+      final directory = _connections.directories
+          .where((sf) => sf.connection == task.connection && sf.path == path)
+          .firstOrNull;
+      if (directory != null) {
+        _openSftp(directory);
+        if (task.connection.status == ConnectionStatus.disconnected) {
+          unawaited(_startConnection(task.connection, null));
+        }
+      } else {
+        _connectSftp(task.connection.host, reuse: task.connection, path: path);
+      }
+    }
+
     return TransferStrip(
       transfer: transferInfo(context, task)!,
+      detail: task.restored || closeSheet != null
+          ? '${task.connection.host.name} · ${p.posix.dirname(task.remotePath)}'
+          : null,
       connected: task.connection.status == ConnectionStatus.connected,
       palette: palette,
       transparency: settings.transparency,
       onCancel: () => _transfers!.cancel(task),
-      onRestart: () => _transfers!.restart(task),
+      onRestart: () => _fileActions.retryTransfer(task),
       onResume: !task.canResume ? null : () => _transfers!.resume(task),
-      onOpen: () {
-        final directory = _connections.directories
-            .where((sf) => sf.connection == task.connection)
-            .firstOrNull;
-        if (directory != null) {
-          _openSftp(directory);
-        } else {
-          _connectSftp(
-            task.connection.host,
-            reuse: task.connection,
-            path: p.posix.dirname(task.remotePath),
-          );
-        }
-      },
+      onOpen: open,
+      onReconnect: task.connection.status == ConnectionStatus.disconnected
+          ? open
+          : null,
     );
   }
 
@@ -1306,6 +1371,21 @@ class _AppShellState extends State<AppShell>
                   ? null
                   : (value) => _save(() => settings.setHardwareKeyboard(value)),
             ),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.terminalHighlights,
+            trailing: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 195),
+              child: _value(highlightStatus(strings, settings.highlights)),
+            ),
+            onTap: () => openHighlights(context, settings, strings.settings),
+          ),
+          _divider(),
+          SettingsRow(
+            title: strings.quickCommands,
+            trailing: DesignIcon('chevron', size: 14, color: palette.muted),
+            onTap: () => showQuickCommands(context, widget.workspace, settings),
           ),
           _divider(),
           SettingsRow(

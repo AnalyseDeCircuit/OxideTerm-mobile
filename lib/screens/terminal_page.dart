@@ -11,8 +11,14 @@ import '../design/motion.dart';
 import '../design/terminal_background.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../workspace/session_info.dart';
+import '../workspace/quick_command.dart';
+import '../terminal/highlight.dart';
+import '../terminal/highlight_decorations.dart';
 import '../terminal/mobile_terminal.dart';
+import '../terminal/terminal_find.dart';
 import 'session_popover.dart';
+import 'terminal_find_bar.dart';
+import 'quick_commands.dart';
 
 class TerminalPage extends StatefulWidget {
   const TerminalPage({
@@ -41,6 +47,9 @@ class TerminalPage extends StatefulWidget {
     this.onReconnect,
     this.onDisconnect,
     this.onTunnels,
+    this.highlights = const HighlightSettings(),
+    this.onHighlights,
+    this.onQuickCommand,
     this.tunnelCount = 0,
     this.onNewTerminal,
     this.onNewConnection,
@@ -65,10 +74,13 @@ class TerminalPage extends StatefulWidget {
   final void Function(int, int)? onMoveCursor;
   final bool expandedKeys, hardwareKeyboard;
   final int tunnelCount;
+  final HighlightSettings highlights;
+  final Future<QuickCommand?> Function()? onQuickCommand;
   final ValueChanged<TerminalSessionInfo>? onSwitch, onCloseSession;
   final VoidCallback? onReconnect,
       onDisconnect,
       onTunnels,
+      onHighlights,
       onNewTerminal,
       onNewConnection,
       onToggleKeyboard;
@@ -85,13 +97,18 @@ class _TerminalPageState extends State<TerminalPage> {
   final _viewKey = GlobalKey<TerminalViewState>();
   final _focus = FocusNode();
   final _selection = TerminalController();
+  late final _decorations = HighlightDecorations(_selection);
   final _scroll = ScrollController();
+  TerminalFind? _find;
+  QuickCommand? _commandDraft;
   Buffer? _selectionBuffer;
   CellAnchor? _pendingOrigin;
   bool get _selecting => _selectionBuffer != null;
   AppPalette get p => widget.palette;
   AppLocalizations get s => AppLocalizations.of(context);
-  bool get _canInput =>
+  bool get _hasLocalInput => _find != null || _commandDraft != null;
+  bool get _canInput => !_hasLocalInput && _terminalAvailable;
+  bool get _terminalAvailable =>
       !widget.transferActive &&
       widget.session.status == ConnectionStatus.connected &&
       !widget.session.exited;
@@ -99,6 +116,7 @@ class _TerminalPageState extends State<TerminalPage> {
   @override
   void initState() {
     super.initState();
+    _decorations.update(widget.highlights, p, widget.liveTerminal);
     widget.liveTerminal?.modifiers.addListener(_modifiersChanged);
     widget.liveTerminal?.addListener(_terminalChanged);
   }
@@ -132,6 +150,7 @@ class _TerminalPageState extends State<TerminalPage> {
   @override
   void didUpdateWidget(TerminalPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _decorations.update(widget.highlights, p, widget.liveTerminal);
     if (oldWidget.liveTerminal != widget.liveTerminal) {
       oldWidget.liveTerminal?.modifiers.removeListener(_modifiersChanged);
       widget.liveTerminal?.modifiers.addListener(_modifiersChanged);
@@ -139,9 +158,23 @@ class _TerminalPageState extends State<TerminalPage> {
       widget.liveTerminal?.addListener(_terminalChanged);
     }
     if (oldWidget.session.id != widget.session.id ||
+        oldWidget.liveTerminal != widget.liveTerminal) {
+      if (_find != null) {
+        _disposeFind();
+        _selection.setSuspendPointerInput(false);
+      }
+    }
+    if (oldWidget.session.id != widget.session.id ||
         oldWidget.liveTerminal != widget.liveTerminal ||
         widget.hardwareKeyboard) {
       _leaveSelection(rebuild: false);
+    }
+    if (_commandDraft != null &&
+        (oldWidget.session.id != widget.session.id ||
+            oldWidget.liveTerminal != widget.liveTerminal ||
+            !_terminalAvailable)) {
+      _commandDraft = null;
+      _selection.setSuspendPointerInput(false);
     }
     if (oldWidget.session.id != widget.session.id || !_canInput) {
       _ctrl = 0;
@@ -163,11 +196,120 @@ class _TerminalPageState extends State<TerminalPage> {
     widget.liveTerminal?.modifiers.removeListener(_modifiersChanged);
     widget.liveTerminal?.removeListener(_terminalChanged);
     _pendingOrigin?.dispose();
+    _decorations.dispose();
+    _disposeFind();
     _selection.dispose();
     _scroll.dispose();
     _focus.dispose();
     _paste = null;
     super.dispose();
+  }
+
+  void _openFind() {
+    final terminal = widget.liveTerminal;
+    if (terminal == null || _find != null) return;
+    _leaveSelection();
+    _viewKey.currentState?.unFocus();
+    _viewKey.currentState?.hideSelectionToolbar();
+    final find = TerminalFind(terminal, reveal: _revealSearchRow);
+    find.addListener(_selection.refreshDecorations);
+    _selection.searchMarks = find.visibleMarks;
+    _selection.setSuspendPointerInput(true);
+    setState(() {
+      _find = find;
+      _popover = null;
+      _paste = null;
+    });
+  }
+
+  void _disposeFind() {
+    _find?.dispose();
+    _find = null;
+    _selection.searchMarks = null;
+  }
+
+  Future<void> _openQuickCommands() async {
+    final picker = widget.onQuickCommand;
+    if (picker == null || !_canInput) return;
+    final session = widget.session.id, terminal = widget.liveTerminal;
+    _leaveSelection();
+    _viewKey.currentState?.unFocus();
+    setState(() {
+      _popover = null;
+      _paste = null;
+    });
+    final command = await picker();
+    if (!mounted ||
+        !_canInput ||
+        widget.session.id != session ||
+        !identical(widget.liveTerminal, terminal) ||
+        command == null ||
+        !command.appliesTo(widget.session.host.id) ||
+        !QuickCommand.canInsert(command.body)) {
+      return;
+    }
+    _selection.setSuspendPointerInput(true);
+    setState(() => _commandDraft = command);
+  }
+
+  void _closeCommandDraft() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _commandDraft = null;
+      _popover = null;
+    });
+    _selection.setSuspendPointerInput(false);
+  }
+
+  void _insertCommand(String text) {
+    if (_commandDraft == null ||
+        !_terminalAvailable ||
+        !QuickCommand.canInsert(text)) {
+      return;
+    }
+    _closeCommandDraft();
+    _pasteText(text);
+  }
+
+  void _back() {
+    if (_commandDraft != null) {
+      _closeCommandDraft();
+    } else if (_find != null) {
+      _closeFind();
+    } else {
+      widget.onBack();
+    }
+  }
+
+  void _closeFind() {
+    setState(() {
+      _disposeFind();
+      _popover = null;
+    });
+    _selection.setSuspendPointerInput(false);
+  }
+
+  void _revealSearchRow(BufferLine row) {
+    final find = _find;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !identical(_find, find) ||
+          !row.attached ||
+          !_scroll.hasClients ||
+          !_scroll.position.hasContentDimensions) {
+        return;
+      }
+      final render = _viewKey.currentState?.laidOutRenderTerminal;
+      final buffer = widget.liveTerminal?.buffer;
+      if (render == null ||
+          buffer == null ||
+          row.index < 0 ||
+          row.index >= buffer.lines.length ||
+          !identical(buffer.lines[row.index], row)) {
+        return;
+      }
+      _scroll.jumpTo(render.scrollOffsetForRow(row.index));
+    });
   }
 
   void _send(String key) {
@@ -440,9 +582,11 @@ class _TerminalPageState extends State<TerminalPage> {
       scrollController: _scroll,
       readOnly: !_canInput || _selecting,
       showToolbar: !_selecting,
-      readOnlySystemMenu: _selecting,
+      readOnlySystemMenu: _selecting || _hasLocalInput,
       onTapUp: _selecting ? _onSelectionTapUp : null,
-      onKeyEvent: _selecting ? (_, _) => KeyEventResult.handled : null,
+      onKeyEvent: _selecting || _hasLocalInput
+          ? (_, _) => KeyEventResult.handled
+          : null,
       hardwareKeyboardOnly: widget.hardwareKeyboard,
       enableSuggestions: false,
       keyboardType: TextInputType.text,
@@ -501,15 +645,23 @@ class _TerminalPageState extends State<TerminalPage> {
         brightBlue: color('term-blue'),
         brightMagenta: color('term-magenta'),
         brightCyan: color('term-cyan'),
-        searchHitBackground: p.selection,
-        searchHitBackgroundCurrent: p.accent,
+        searchHitBackground: p.accent.withValues(alpha: .20),
+        searchHitBackgroundCurrent: p.accent.withValues(alpha: .44),
         searchHitForeground: p.ink,
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_hasLocalInput,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _hasLocalInput) _back();
+    },
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final connected = widget.session.status == ConnectionStatus.connected;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
@@ -531,8 +683,8 @@ class _TerminalPageState extends State<TerminalPage> {
                     children: [
                       SmallIconButton(
                         icon: 'back',
-                        label: s.hosts,
-                        onPressed: widget.onBack,
+                        label: _hasLocalInput ? s.close : s.hosts,
+                        onPressed: _back,
                       ),
                       Expanded(
                         child: Center(
@@ -606,6 +758,15 @@ class _TerminalPageState extends State<TerminalPage> {
                     ],
                   ),
                 ),
+                if (_find case final find?)
+                  TerminalFindBar(find: find, palette: p, onClose: _closeFind),
+                if (_commandDraft case final command?)
+                  QuickCommandDraft(
+                    command: command,
+                    palette: p,
+                    onCancel: _closeCommandDraft,
+                    onInsert: _insertCommand,
+                  ),
                 if (!connected ||
                     widget.session.exited ||
                     widget.statusMessage != null)
@@ -753,7 +914,13 @@ class _TerminalPageState extends State<TerminalPage> {
                                 ))
                                 .clamp(0, MediaQuery.sizeOf(context).width - 20)
                           : null,
-                      child: _keybar(),
+                      child: IgnorePointer(
+                        ignoring: _hasLocalInput,
+                        child: Opacity(
+                          opacity: _hasLocalInput ? .55 : 1,
+                          child: _keybar(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -851,8 +1018,27 @@ class _TerminalPageState extends State<TerminalPage> {
                         ],
                       ),
                     ] else ...[
+                      if (widget.liveTerminal != null && !_hasLocalInput) ...[
+                        ActionButton(
+                          label: s.findInTerminal,
+                          palette: p,
+                          height: 36,
+                          onPressed: _openFind,
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      if (widget.onQuickCommand != null && !_hasLocalInput) ...[
+                        ActionButton(
+                          label: s.quickCommands,
+                          palette: p,
+                          height: 36,
+                          onPressed: _canInput ? _openQuickCommands : null,
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       if (widget.liveTerminal != null &&
-                          !widget.hardwareKeyboard) ...[
+                          !widget.hardwareKeyboard &&
+                          !_hasLocalInput) ...[
                         ActionButton(
                           label: s.selectTerminalText,
                           palette: p,
@@ -871,6 +1057,18 @@ class _TerminalPageState extends State<TerminalPage> {
                           onPressed: () {
                             setState(() => _popover = null);
                             widget.onTunnels!();
+                          },
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      if (widget.onHighlights != null) ...[
+                        ActionButton(
+                          label: s.terminalHighlights,
+                          palette: p,
+                          height: 36,
+                          onPressed: () {
+                            setState(() => _popover = null);
+                            widget.onHighlights!();
                           },
                         ),
                         const SizedBox(height: 4),

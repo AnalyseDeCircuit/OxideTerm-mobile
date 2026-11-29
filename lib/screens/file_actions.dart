@@ -126,43 +126,150 @@ class FileActions {
       final client = session.client;
       if (client == null) return;
       final name = localFiles.safeName(selected.name);
-      final target = await transfers.existing(
-        session,
-        p.posix.join(directory, name),
-      );
-      FileConflictChoice? choice;
-      if (target != null) {
-        if (!context.mounted) return;
-        choice = await showDesignSheet<FileConflictChoice>(
-          context,
-          palette: settings.palette,
-          builder: (ctx) => FileConflictSheet(
-            name: name,
-            size: fileSize(ctx, target.size ?? 0),
-            palette: settings.palette,
-            transparency: settings.transparency,
-            onChoose: (choice) => Navigator.pop(ctx, choice),
-          ),
+      bool sameDirectory() =>
+          context.mounted &&
+          session.client == client &&
+          session.path == directory;
+      var changed = false;
+      while (sameDirectory()) {
+        final target = await transfers.inspectUploadTarget(
+          session,
+          p.posix.join(directory, name),
         );
-        if (choice == null) return;
+        if (!sameDirectory()) return;
+        final needsAnswer = changed || target.attributes != null;
+        final choice = needsAnswer
+            ? await _confirmTarget(target, name, changed: changed)
+            : null;
+        if (!sameDirectory() || (needsAnswer && choice == null)) return;
+        imported ??= await localFiles.importUpload(selected);
+        if (!sameDirectory()) return;
+        try {
+          await transfers.upload(
+            session,
+            imported,
+            approvedTarget: choice == FileConflictChoice.overwrite
+                ? target
+                : null,
+            keepBoth: choice == FileConflictChoice.keepBoth,
+          );
+          imported = null;
+          return;
+        } on FileFailure catch (error) {
+          if (error != FileFailure.conflict) rethrow;
+          // Never transfer a new remote version under the previous answer.
+          changed = true;
+        }
       }
-      imported = await localFiles.importUpload(selected);
-      if (session.client != client ||
-          session.path != directory ||
-          !context.mounted) {
-        await localFiles.removeUpload(imported);
+    } catch (error) {
+      report(error);
+    } finally {
+      if (imported != null) await localFiles.removeUpload(imported);
+    }
+  }
+
+  Future<FileConflictChoice?> _confirmTarget(
+    UploadTarget target,
+    String name, {
+    required bool changed,
+  }) => showDesignSheet<FileConflictChoice>(
+    context,
+    palette: settings.palette,
+    builder: (ctx) => _targetSheet(
+      ctx,
+      target,
+      name,
+      changed: changed,
+      allowKeepBoth: true,
+      onChoose: (choice) => Navigator.pop(ctx, choice),
+    ),
+  );
+
+  Widget _targetSheet(
+    BuildContext ctx,
+    UploadTarget target,
+    String name, {
+    required bool changed,
+    required bool allowKeepBoth,
+    required ValueChanged<FileConflictChoice?> onChoose,
+  }) => FileConflictSheet(
+    name: name,
+    size: target.attributes == null
+        ? null
+        : fileSize(ctx, target.attributes!.size ?? 0),
+    targetChanged: changed,
+    canConfirm: target.canConfirm,
+    allowKeepBoth: allowKeepBoth,
+    palette: settings.palette,
+    transparency: settings.transparency,
+    onChoose: onChoose,
+  );
+
+  Future<void> retryTransfer(FileTransfer task) async {
+    try {
+      if (!task.needsConfirmation) {
+        await transfers.restart(task);
         return;
       }
-      await transfers.upload(
-        session,
-        imported,
-        overwrite: choice == FileConflictChoice.overwrite,
-        keepBoth: choice == FileConflictChoice.keepBoth,
+      final inspection = transfers.inspectConflict(task);
+      final approval = await showDesignSheet<UploadTarget>(
+        context,
+        palette: settings.palette,
+        builder: (sheet) => FutureBuilder<UploadTarget>(
+          future: inspection,
+          builder: (ctx, snapshot) {
+            if (snapshot.data case final target?) {
+              return _targetSheet(
+                ctx,
+                target,
+                task.name,
+                changed: true,
+                allowKeepBoth: false,
+                onChoose: (choice) => Navigator.pop(
+                  sheet,
+                  choice == FileConflictChoice.overwrite ? target : null,
+                ),
+              );
+            }
+            final s = AppLocalizations.of(ctx), palette = settings.palette;
+            final error = snapshot.error;
+            return SheetFrame(
+              palette: palette,
+              transparency: settings.transparency,
+              children: [
+                sheetTitle(s.reconfirmUpload, palette, badge: task.name),
+                if (error == null)
+                  const Center(child: CircularProgressIndicator())
+                else
+                  sheetNote(
+                    fileFailureText(
+                      ctx,
+                      error is FileFailure ? error : fileFailure(error),
+                    ),
+                    palette,
+                  ),
+                ActionButton(
+                  label: error == null ? s.cancel : s.close,
+                  palette: palette,
+                  onPressed: () => Navigator.pop(sheet),
+                ),
+              ],
+            );
+          },
+        ),
       );
-    } catch (error) {
-      if (imported != null) {
-        await localFiles.removeUpload(imported);
+      if (approval != null && context.mounted) {
+        await transfers.confirmUpload(task, approval);
       }
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  Future<void> download(SftpSession session, String path, String name) async {
+    try {
+      await transfers.download(session, path, name);
+    } catch (error) {
       report(error);
     }
   }
@@ -191,7 +298,7 @@ class FileActions {
           onExport: () {
             Navigator.pop(ctx);
             if (session.connection.status == ConnectionStatus.connected) {
-              transfers.download(session, path, entry.filename);
+              download(session, path, entry.filename);
             }
           },
         ),

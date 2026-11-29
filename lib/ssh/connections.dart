@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../files/local_files.dart';
+import '../terminal/highlight.dart';
 import '../terminal/mobile_terminal.dart';
 import '../terminal/terminal_file_channel.dart';
 import '../workspace/host_profile.dart';
@@ -96,6 +97,25 @@ class SshConnection {
   int pathHopCount = 0;
   SSHClient? client;
   String? hostKey;
+  List<HostProfile> _resolvedHops = const [];
+
+  HostProfile get transferHost {
+    if (host.jumpHostId == null) return host;
+    return HostProfile(
+      id: host.id,
+      name: host.name,
+      address: host.address,
+      port: host.port,
+      username: host.username,
+      authentication: host.authentication,
+      keyId: host.keyId,
+      useEmptyPassword: host.useEmptyPassword,
+      proxyChain: [
+        for (final hop in _resolvedHops) JumpHop.snapshot(hop, hop.id),
+      ],
+    );
+  }
+
   final List<SSHClient> _chain = [];
   int _generation = 0;
   Future<void>? _attempt;
@@ -114,6 +134,7 @@ class TerminalSession {
   final id = const Uuid().v4();
   final SshConnection connection;
   final terminal = MobileTerminal();
+  ({bool custom, bool semantic, SemanticMode mode})? highlightOverride;
   SSHSession? _channel;
   TerminalFileChannel? _fileChannel;
   StreamSubscription<String>? _stderr;
@@ -455,6 +476,13 @@ class SshConnections extends ChangeNotifier {
   void retainTransfer(String id, SshConnection connection) =>
       _transfers[id] = connection;
 
+  SshConnection restoreTransferConnection(HostProfile host) {
+    final connection = SshConnection(host)
+      ..status = ConnectionStatus.disconnected;
+    _connections.add(connection);
+    return connection;
+  }
+
   void releaseTransfer(String id) {
     final connection = _transfers.remove(id);
     if (connection != null) _releaseUnused(connection);
@@ -755,6 +783,7 @@ class SshConnections extends ChangeNotifier {
         gateway = await pending;
       }
       owner.failedPathIndex = null;
+      owner._resolvedHops = hops;
       return gateway!;
     } finally {
       entered.clear();
