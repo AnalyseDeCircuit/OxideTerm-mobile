@@ -3,8 +3,8 @@ androidx.activity:activity-ktx:1.8.1
 androidx.activity:activity:1.8.1
 androidx.annotation:annotation-experimental:1.4.1
 androidx.annotation:annotation-jvm:1.10.0
-androidx.appcompat:appcompat-resources:1.1.0
-androidx.appcompat:appcompat:1.1.0
+androidx.appcompat:appcompat-resources:1.2.0
+androidx.appcompat:appcompat:1.2.0
 androidx.arch.core:core-common:2.2.0
 androidx.arch.core:core-runtime:2.2.0
 androidx.asynclayoutinflater:asynclayoutinflater:1.0.0
@@ -13,9 +13,9 @@ androidx.collection:collection-jvm:1.4.2
 androidx.collection:collection-ktx:1.4.2
 androidx.concurrent:concurrent-futures:1.1.0
 androidx.coordinatorlayout:coordinatorlayout:1.0.0
-androidx.core:core-ktx:1.16.0
+androidx.core:core-ktx:1.18.0
 androidx.core:core-viewtree:1.0.0
-androidx.core:core:1.16.0
+androidx.core:core:1.18.0
 androidx.cursoradapter:cursoradapter:1.0.0
 androidx.customview:customview:1.1.0
 androidx.datastore:datastore-android:1.2.1
@@ -28,8 +28,8 @@ androidx.datastore:datastore-preferences-proto:1.2.1
 androidx.documentfile:documentfile:1.0.0
 androidx.drawerlayout:drawerlayout:1.0.0
 androidx.exifinterface:exifinterface:1.4.1
-androidx.fragment:fragment-ktx:1.7.1
-androidx.fragment:fragment:1.7.1
+androidx.fragment:fragment-ktx:1.8.9
+androidx.fragment:fragment:1.8.9
 androidx.interpolator:interpolator:1.0.0
 androidx.legacy:legacy-support-core-ui:1.0.0
 androidx.legacy:legacy-support-core-utils:1.0.0
