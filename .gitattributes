@@ -1,0 +1,23 @@
+# Normalize line endings across contributors and CI hosts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.sh text eol=lf
+
+# Binary assets should never undergo line-ending conversion or text diffs.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.jar binary
+
+# Keep GitHub language statistics and PR diffs focused on first-party source.
+third_party/** linguist-vendored
+design/web/** linguist-vendored
+assets/licenses/** linguist-vendored
+docs/** linguist-documentation
+pubspec.lock linguist-generated
+native/**/Cargo.lock linguist-generated
+ios/**/project.pbxproj linguist-generated
