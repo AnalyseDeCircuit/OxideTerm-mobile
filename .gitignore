@@ -3,6 +3,7 @@
 /docs/archive/
 /docs/*
 !/docs/readme/
+!/docs/screenshots/
 /design/spec/
 /design/archive/
 /design/web-v0-archive/

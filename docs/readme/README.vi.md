@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile: máy chủ, terminal và SFTP" width="920">
+
 # ⚡ OxideTerm Mobile
 
 **Ứng dụng SSH gốc cho iOS, iPadOS và Android.**
@@ -29,6 +31,18 @@ OxideTerm Mobile là ứng dụng đồng hành trên iOS, iPadOS và Android th
 - **Tối ưu cho màn hình cảm ứng, máy tính bảng và bàn phím rời.** Kéo vòng xoay vernier để dịch con trỏ từng ký tự mà không che dòng lệnh, mở rộng thanh phím hai hàng cho phím bổ trợ và ký hiệu, hoặc để màn hình rộng (`>= 840dp`) tự chuyển sang thanh bên trái, hộp thoại căn giữa và thanh thẻ phiên trực tiếp.
 - **Đồng bộ hai chiều với OxideTerm Desktop.** Đồng bộ máy chủ, nhóm, đường dẫn nhảy (jump path), chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet qua tám dịch vụ đám mây bằng cùng định dạng mã hóa v3 — không bao giờ tải lên mật khẩu cục bộ hay khóa riêng tư.
 - **Giữ nguyên giao diện và phông chữ của OxideTerm.** Tích hợp sẵn ngoại tuyến toàn bộ 33 giao diện màu OxideTerm và bốn phông chữ Nerd Fonts.
+
+---
+
+## Ảnh chụp màn hình
+
+### Trình chỉnh sửa văn bản từ xa, chuyển tiếp cổng và giao diện
+
+![Trình chỉnh sửa văn bản từ xa, chuyển tiếp cổng và 33 giao diện OxideTerm](../screenshots/editor-tunnels-themes.png)
+
+### Bố cục thích ứng màn hình rộng (iPad và máy tính bảng)
+
+![Thanh bên trái và thanh thẻ terminal trực tiếp trên iPad](../screenshots/ipad-adaptive.png)
 
 ---
 

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile: Hosts, Terminal und SFTP" width="920">
+
 # ⚡ OxideTerm Mobile
 
 **Ein nativer SSH-Client für iOS, iPadOS und Android.**
@@ -29,6 +31,18 @@ OxideTerm Mobile ist der mobile Begleiter für iOS, iPadOS und Android aus der [
 - **Für Touchscreens, Tablets und Hardware-Tastaturen.** Ziehe am Vernier-Rad, um den Cursor zeichenweise zu bewegen, ohne die Zeile zu verdecken; klappe die zweireihige Tastenleiste für Modifikatoren und Symbole aus; oder lass breite Bildschirme (`>= 840dp`) automatisch auf linke Seitenleiste, zentrierte Dialoge und Inline-Sitzungstabs umschalten.
 - **Bidirektionale Synchronisierung mit OxideTerm Desktop.** Synchronisiere Hosts, Gruppen, Jump-Pfade, Portweiterleitungen, Schnellbefehle sowie Mosh- und Telnet-Profile über acht Cloud-Backends im selben verschlüsselten v3-Format — ohne lokale Passwörter oder private Schlüssel hochzuladen.
 - **Design und Schriften wie am Desktop.** Alle 33 OxideTerm-Farbthemes und vier Nerd-Fonts sind offline enthalten.
+
+---
+
+## Screenshots
+
+### Remote-Texteditor, Portweiterleitung und Themes
+
+![Remote-Texteditor, Portweiterleitung und 33 OxideTerm-Themes](../screenshots/editor-tunnels-themes.png)
+
+### Adaptives Breitbild-Layout (iPad & Tablets)
+
+![Linke Seitenleiste und Inline-Terminaltabs auf dem iPad](../screenshots/ipad-adaptive.png)
 
 ---
 

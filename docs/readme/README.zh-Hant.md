@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile：主機清單、終端機與 SFTP" width="920">
+
 # ⚡ OxideTerm Mobile
 
 **適用於 iOS、iPadOS 與 Android 的原生 SSH 用戶端。**
@@ -29,6 +31,18 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 - **兼顧觸控螢幕、平板與外接鍵盤。** 拖曳游標撥輪可逐字微調游標且不遮擋命令列；展開雙排擴充鍵列即可輸入修飾鍵與常用符號；在 iPad 等寬螢幕視窗（`>= 840dp`）下自動切換為左側邊欄、置中彈窗與平鋪分頁列。
 - **與 OxideTerm 桌面版雙向雲端同步。** 使用同一套加密 v3 格式，支援在 8 種雲端儲存上雙向同步主機、群組、跳板路徑、連接埠轉發、快捷命令、Mosh 與 Telnet 設定，本機密碼與私鑰絕不上傳。
 - **延續桌面端主題與字體。** 離線內建 OxideTerm 全部 33 套配色主題，以及 4 款常用 Nerd Fonts 終端機字體。
+
+---
+
+## 介面截圖
+
+### 遠端文字編輯、連接埠轉發與主題
+
+![遠端文字編輯、連接埠轉發與 33 套 OxideTerm 主題](../screenshots/editor-tunnels-themes.png)
+
+### 寬螢幕自適應版面（iPad 與橫向平板）
+
+![iPad 寬螢幕左側邊欄與平鋪終端機分頁列](../screenshots/ipad-adaptive.png)
 
 ---
 

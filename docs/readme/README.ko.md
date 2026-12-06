@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile: 호스트, 터미널 및 SFTP" width="920">
+
 # ⚡ OxideTerm Mobile
 
 **iOS, iPadOS 및 Android용 네이티브 SSH 클라이언트.**
@@ -29,6 +31,18 @@ OxideTerm Mobile은 Flutter와 Rust로 만든 [OxideTerm](https://github.com/Ana
 - **터치스크린, 태블릿, 외장 키보드 모두에 최적화.** 버니어 다이얼을 드래그해 명령줄을 가리지 않고 한 글자씩 커서를 이동할 수 있으며, 2줄 확장 키바로 조합 키와 기호를 빠르게 입력합니다. iPad 등 넓은 화면(`>= 840dp`)에서는 왼쪽 사이드바, 중앙 다이얼로그, 인라인 세션 탭으로 자동 전환됩니다.
 - **OxideTerm 데스크톱과 양방향 클라우드 동기화.** 데스크톱과 동일한 암호화 v3 형식으로 8개 클라우드 백엔드에서 호스트, 그룹, 점프 경로, 포트 포워딩, 빠른 명령, Mosh 및 Telnet 프로필을 양방향 동기화하며, 로컬 비밀번호와 개인 키는 절대 업로드하지 않습니다.
 - **데스크톱의 테마와 글꼴을 그대로 유지.** OxideTerm의 33개 색상 테마와 4종의 Nerd Fonts를 오프라인 내장했습니다.
+
+---
+
+## 스크린샷
+
+### 원격 텍스트 편집기, 포트 포워딩 및 테마
+
+![원격 텍스트 편집기, 포트 포워딩 및 33개 OxideTerm 테마](../screenshots/editor-tunnels-themes.png)
+
+### 와이드 스크린 반응형 레이아웃 (iPad 및 태블릿)
+
+![iPad 왼쪽 사이드바 및 인라인 터미널 탭](../screenshots/ipad-adaptive.png)
 
 ---
 
