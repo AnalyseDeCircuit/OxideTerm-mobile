@@ -125,7 +125,7 @@
   "cloudApplyCount": "선택한 {count}개 추가",
   "cloudAddedCount": "이 기기에 호스트 {count}개를 추가했습니다.",
   "cloudViewHosts": "호스트 목록 열기",
-  "appRightsReserved": "모든 권리 보유.",
+  "appRightsReserved": "MPL-2.0 라이선스에 따라 배포됩니다.",
   "thirdPartyNotices": "타사 고지",
   "searchLicenses": "구성 요소 검색",
   "noMatchingLicenses": "일치하는 라이선스가 없습니다",

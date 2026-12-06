@@ -125,7 +125,7 @@
   "cloudApplyCount": "{count} ausgewählte hinzufügen",
   "cloudAddedCount": "{count, plural, =1{1 Host zu diesem Gerät hinzugefügt.} other{{count} Hosts zu diesem Gerät hinzugefügt.}}",
   "cloudViewHosts": "Hosts öffnen",
-  "appRightsReserved": "Alle Rechte vorbehalten.",
+  "appRightsReserved": "Lizenziert unter MPL-2.0.",
   "thirdPartyNotices": "Hinweise zu Drittanbietern",
   "searchLicenses": "Komponenten suchen",
   "noMatchingLicenses": "Keine passenden Lizenzen",

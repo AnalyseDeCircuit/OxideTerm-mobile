@@ -10,6 +10,8 @@ SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 
 
 계정 불필요. 구독 없음. 텔레메트리 없음.
 
+[![라이선스](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+
 [**문서**](https://oxideterm.app) ·
 [**OxideTerm 데스크톱**](https://github.com/AnalyseDeCircuit/oxideterm) ·
 [**WeChat 커뮤니티**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
@@ -174,7 +176,7 @@ OxideTerm Mobile은 다음 오픈소스 프로젝트와 글꼴을 기반으로 �
 
 ## 라이선스 및 고지
 
-OxideTerm Mobile 고유 애플리케이션 코드는 All Rights Reserved입니다. 서드파티 구성 요소는 각자의 라이선스에 따라 배포됩니다.
+OxideTerm Mobile 고유 애플리케이션 코드는 [Mozilla Public License 2.0 (MPL-2.0)](../../LICENSE)에 따라 배포됩니다. 서드파티 구성 요소는 각자의 라이선스에 따라 배포됩니다.
 
 **설정 → 정보 → 오픈소스 라이선스**에서 구성 요소 이름으로 검색해 내장된 라이선스 전문을 오프라인으로 확인할 수 있습니다. 예를 들어 `ServerBox`를 검색하면 xterm.dart 포크의 [MIT 라이선스 및 저작권 고지](../../third_party/xterm/LICENSE)를 볼 수 있습니다. 구성 요소와 글꼴 출처는 [서드파티 고지](../../assets/licenses/NOTICE.txt)를 참고하세요.
 

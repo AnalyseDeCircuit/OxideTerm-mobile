@@ -10,6 +10,8 @@ SSH · Mosh · Telnet · SFTP · modifica remota · port forwarding · sincroniz
 
 Nessun account. Nessun abbonamento. Nessuna telemetria.
 
+[![Licenza](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+
 [**Documentazione**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
 [**Community WeChat**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
@@ -174,7 +176,7 @@ OxideTerm Mobile si basa su questi progetti open source e font:
 
 ## Licenza e note
 
-Il codice applicativo proprio di OxideTerm Mobile ha tutti i diritti riservati. I componenti di terze parti sono distribuiti secondo le rispettive licenze.
+Il codice applicativo proprio di OxideTerm Mobile è rilasciato con licenza [Mozilla Public License 2.0 (MPL-2.0)](../../LICENSE). I componenti di terze parti sono distribuiti secondo le rispettive licenze.
 
 In **Impostazioni → Informazioni → Licenze open source**, cerca per nome del componente per leggere offline i testi completi delle licenze. Ad esempio, cerca `ServerBox` per trovare la [licenza MIT e l'avviso di copyright](../../third_party/xterm/LICENSE) del fork di xterm.dart. Consulta le [note di terze parti](../../assets/licenses/NOTICE.txt) per l'attribuzione di componenti e font.
 

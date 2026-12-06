@@ -10,6 +10,8 @@ SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方
 
 アカウント不要。サブスクリプションなし。テレメトリーなし。
 
+[![ライセンス](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+
 [**ドキュメント**](https://oxideterm.app) ·
 [**OxideTerm デスクトップ版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
 [**WeChat 交流グループ**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
@@ -174,7 +176,7 @@ OxideTerm Mobile は以下のオープンソースプロジェクトとフォン
 
 ## ライセンスと通知
 
-OxideTerm Mobile 独自のアプリケーションコードは All Rights Reserved です。サードパーティ製コンポーネントはそれぞれのライセンスに従って配布されます。
+OxideTerm Mobile 独自のアプリケーションコードは [Mozilla Public License 2.0 (MPL-2.0)](../../LICENSE) の下で公開されています。サードパーティ製コンポーネントはそれぞれのライセンスに従って配布されます。
 
 **設定 → このアプリについて → オープンソースライセンス** でコンポーネント名を検索すると、同梱されたライセンス全文をオフラインで確認できます。たとえば `ServerBox` と検索すると xterm.dart フォークの [MIT ライセンスおよび著作権表示](../../third_party/xterm/LICENSE)を確認できます。コンポーネントとフォントの帰属については[サードパーティ通知](../../assets/licenses/NOTICE.txt)をご覧ください。
 

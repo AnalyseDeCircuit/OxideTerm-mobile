@@ -10,6 +10,8 @@ SSH · Mosh · Telnet · SFTP · chỉnh sửa từ xa · chuyển tiếp cổng
 
 Không cần tài khoản. Không đăng ký trả phí. Không telemetry.
 
+[![Giấy phép](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+
 [**Tài liệu**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
 [**Cộng đồng WeChat**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
@@ -174,7 +176,7 @@ OxideTerm Mobile được xây dựng dựa trên các dự án mã nguồn mở
 
 ## Giấy phép và thông báo
 
-Mã ứng dụng riêng của OxideTerm Mobile được bảo lưu mọi quyền. Các thành phần bên thứ ba được phân phối theo giấy phép tương ứng của chúng.
+Mã ứng dụng riêng của OxideTerm Mobile được phát hành theo giấy phép [Mozilla Public License 2.0 (MPL-2.0)](../../LICENSE). Các thành phần bên thứ ba được phân phối theo giấy phép tương ứng của chúng.
 
 Trong **Cài đặt → Giới thiệu → Giấy phép mã nguồn mở**, tìm theo tên thành phần để đọc toàn văn giấy phép ngoại tuyến. Ví dụ, tìm `ServerBox` để xem [giấy phép MIT và thông báo bản quyền](../../third_party/xterm/LICENSE) của nhánh xterm.dart. Xem [thông báo bên thứ ba](../../assets/licenses/NOTICE.txt) để biết thông tin ghi công thành phần và phông chữ.
 

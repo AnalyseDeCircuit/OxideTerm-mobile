@@ -10,6 +10,8 @@ SSH · Mosh · Telnet · SFTP · 远程编辑 · 端口转发 · 双向云同步
 
 无需账号。无需订阅。没有遥测。
 
+[![许可证](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+
 [**文档**](https://oxideterm.app) ·
 [**OxideTerm 桌面版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
 [**微信交流群**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
@@ -174,7 +176,7 @@ OxideTerm Mobile 基于以下开源项目与字体构建：
 
 ## 许可与第三方声明
 
-OxideTerm Mobile 自有应用代码保留所有权利。第三方组件按各自的许可证分发。
+OxideTerm Mobile 自有应用代码采用 [Mozilla Public License 2.0（MPL-2.0）](../../LICENSE) 开源。第三方组件按各自的许可证分发。
 
 在 **设置 → 关于 → 开源许可证** 中，可按组件名搜索并离线查看许可证原文。比如搜索 `ServerBox`，就能找到 xterm.dart 分支的 [MIT 许可证和版权声明](../../third_party/xterm/LICENSE)。组件与字体的来源见[第三方声明](../../assets/licenses/NOTICE.txt)。
 

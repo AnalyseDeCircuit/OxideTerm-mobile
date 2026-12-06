@@ -125,7 +125,7 @@
   "cloudApplyCount": "新增已選 ({count})",
   "cloudAddedCount": "已新增 {count} 台主機到這部裝置。",
   "cloudViewHosts": "前往主機列表",
-  "appRightsReserved": "保留所有權利。",
+  "appRightsReserved": "依 MPL-2.0 授權條款開源。",
   "thirdPartyNotices": "第三方聲明",
   "searchLicenses": "搜尋元件",
   "noMatchingLicenses": "找不到符合的授權條款",

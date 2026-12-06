@@ -125,7 +125,7 @@
   "cloudApplyCount": "Adicionar {count} selecionados",
   "cloudAddedCount": "{count, plural, =1{1 anfitrião adicionado a este dispositivo.} other{{count} anfitriões adicionados a este dispositivo.}}",
   "cloudViewHosts": "Abrir anfitriões",
-  "appRightsReserved": "Todos os direitos reservados.",
+  "appRightsReserved": "Licenciado sob MPL-2.0.",
   "thirdPartyNotices": "Avisos de terceiros",
   "searchLicenses": "Pesquisar componentes",
   "noMatchingLicenses": "Nenhuma licença encontrada",

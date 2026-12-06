@@ -125,7 +125,7 @@
   "cloudApplyCount": "添加已选 ({count})",
   "cloudAddedCount": "已添加 {count} 台主机到此设备。",
   "cloudViewHosts": "前往主机列表",
-  "appRightsReserved": "保留所有权利。",
+  "appRightsReserved": "基于 MPL-2.0 许可证开源。",
   "thirdPartyNotices": "第三方声明",
   "searchLicenses": "搜索组件",
   "noMatchingLicenses": "未找到匹配的许可证",

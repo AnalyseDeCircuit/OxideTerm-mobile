@@ -545,9 +545,9 @@
   "cloudApplyCount": "Add {count} selected",
   "cloudAddedCount": "{count, plural, =1{Added 1 host to this device.} other{Added {count} hosts to this device.}}",
   "cloudViewHosts": "Open hosts",
-  "appRightsReserved": "All rights reserved.",
+  "appRightsReserved": "Licensed under MPL-2.0.",
   "@appRightsReserved": {
-    "description": "Copyright notice for the app's own code, separate from third-party licenses."
+    "description": "License notice for the app's own code, separate from third-party licenses."
   },
   "thirdPartyNotices": "Third-party notices",
   "@thirdPartyNotices": {

@@ -125,7 +125,7 @@
   "cloudApplyCount": "選択した {count} 件を追加",
   "cloudAddedCount": "{count} 件のホストをこの端末に追加しました。",
   "cloudViewHosts": "ホスト一覧を開く",
-  "appRightsReserved": "無断転載を禁じます。",
+  "appRightsReserved": "MPL-2.0 ライセンスの下で公開されています。",
   "thirdPartyNotices": "サードパーティに関する表示",
   "searchLicenses": "コンポーネントを検索",
   "noMatchingLicenses": "一致するライセンスがありません",
