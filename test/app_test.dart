@@ -317,6 +317,9 @@ void main() {
       tester.widget<QuickConnectSheet>(find.byType(QuickConnectSheet)).sftp,
       isFalse,
     );
+    for (final mode in ['Password', 'Key', 'Keyboard interactive']) {
+      expect(find.text(mode).hitTestable(), findsOneWidget);
+    }
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Files'));
@@ -330,6 +333,9 @@ void main() {
       tester.widget<QuickConnectSheet>(find.byType(QuickConnectSheet)).sftp,
       isTrue,
     );
+    for (final mode in ['Password', 'Key', 'Keyboard interactive']) {
+      expect(find.text(mode).hitTestable(), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 

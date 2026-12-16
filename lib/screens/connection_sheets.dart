@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
-import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/settings_controls.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
+import 'authentication_row.dart';
 
 Widget sheetTitle(
   String title,
@@ -893,54 +893,11 @@ class _QuickConnectSheetState extends State<QuickConnectSheet> {
           palette: p,
           child: Column(
             children: [
-              FieldRow(
-                sheet: true,
-                label: s.newTargetAuth,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  reverse: true,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: p.colors['ui-inset-well'],
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                    child: Row(
-                      children: [
-                        for (final mode in [
-                          Authentication.password,
-                          Authentication.key,
-                          Authentication.keyboardInteractive,
-                        ])
-                          InkWell(
-                            onTap: () => setState(() => _auth = mode),
-                            child: AnimatedContainer(
-                              duration: motionDuration(context),
-                              curve: motionCurve,
-                              constraints: const BoxConstraints(minHeight: 28),
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _auth == mode
-                                    ? p.colors['ui-surface-2']
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(100),
-                              ),
-                              child: Text(
-                                s.authName(mode.name),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _auth == mode ? p.ink : p.muted,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+              AuthenticationRow(
+                quick: true,
+                palette: p,
+                value: _auth,
+                onChanged: (mode) => setState(() => _auth = mode),
               ),
               if (_auth == Authentication.key)
                 FieldRow(

@@ -13,6 +13,7 @@ import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
 import '../workspace/telnet_profile.dart';
 import '../workspace/workspace.dart';
+import 'authentication_row.dart';
 import 'groups_page.dart';
 import 'jump_path_page.dart';
 import 'protocol_editors.dart';
@@ -714,60 +715,14 @@ class _HostEditorState extends State<HostEditor> {
                             ),
                           ),
                           Hairline(palette: p),
-                          FieldRow(
-                            label: s.authentication,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              reverse: true,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: p.colors['ui-inset-well'],
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (final mode in Authentication.values)
-                                      InkWell(
-                                        onTap: () => setState(() {
-                                          _auth = mode;
-                                          _password.clear();
-                                          _savePassword = false;
-                                        }),
-                                        child: AnimatedContainer(
-                                          duration: motionDuration(context),
-                                          curve: motionCurve,
-                                          constraints: const BoxConstraints(
-                                            minHeight: 28,
-                                          ),
-                                          alignment: Alignment.center,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _auth == mode
-                                                ? p.colors['ui-surface-2']
-                                                : Colors.transparent,
-                                            borderRadius: BorderRadius.circular(
-                                              100,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            s.authName(mode.name),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: _auth == mode
-                                                  ? p.ink
-                                                  : p.muted,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                          AuthenticationRow(
+                            palette: p,
+                            value: _auth,
+                            onChanged: (mode) => setState(() {
+                              _auth = mode;
+                              _password.clear();
+                              _savePassword = false;
+                            }),
                           ),
                           Hairline(palette: p),
                           if (_auth == Authentication.key)
