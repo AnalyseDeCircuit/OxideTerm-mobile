@@ -1,45 +1,30 @@
 <div align="center">
 
-# ⚡ OxideTerm Mobile
+# OxideTerm Mobile
 
 **適用於 iOS、iPadOS 與 Android 的原生 SSH 用戶端。**
 
 SSH · Mosh · Telnet · SFTP · 遠端編輯 · 連接埠轉發 · 雙向雲端同步
 
-無需帳號。無需訂閱。沒有遙測。
-
-[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [所有版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 安裝](#ios-install) · [同步教學](#desktop-sync) · [問題回報](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
-
+[![最新版本](https://img.shields.io/github/v/release/AnalyseDeCircuit/OxideTerm-mobile?label=release)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)
+[![支援平台](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android-blue)](#install)
 [![授權條款](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO 社群](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
+[![微信交流群](https://img.shields.io/badge/WeChat-Join-07C160?logo=wechat&logoColor=white)](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[![OxideTerm 桌面版](https://img.shields.io/badge/OxideTerm%20Desktop-macOS%20%7C%20Windows%20%7C%20Linux-E26722?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTguNSAyaDdsMS44IDEuOC00LjEgNC4xSDkuOEw2LjIgNC4zIDguNSAyem0xMC4yIDMuMkwyMC41IDd2OC41bC00LjItMi40VjguNWwyLjQtMy4zek0zLjUgOC41bDQuMiAyLjR2NC42bC0yLjQgMy4zTDMuNSAxN1Y4LjV6bTE0LjMgMTEuMkwxNS41IDIyaC03bC0xLjgtMS44IDQuMS00LjFoMy40bDMuNiAzLjZ6Ii8%2BPC9zdmc%2B)](https://github.com/AnalyseDeCircuit/oxideterm)
+[![Stars](https://img.shields.io/github/stars/AnalyseDeCircuit/OxideTerm-mobile?style=social)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/stargazers)
 
+[**下載安裝**](#install) ·
+[**同步教學**](#desktop-sync) ·
 [**文件**](https://oxideterm.app) ·
 [**OxideTerm 桌面版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
-[**微信交流群**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[**問題回報**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
 <img src="../screenshots/hero.png" alt="OxideTerm Mobile：主機清單、終端機與 SFTP" width="920">
 
 </div>
-
-<a id="ios-install"></a>
-
-## 在 iPhone 或 iPad 上安裝
-
-下載[未簽署的 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)，匯入 AltStore、SideStore 或 Sideloadly，以自己的 Apple ID 簽署後安裝。
-
-<a id="desktop-sync"></a>
-
-## 與桌面版手動同步
-
-1. 先在桌面版使用自選儲存服務完成一次 v3 同步。在手機開啟「設定 → 雲端同步」，使用相同的服務、帳號、命名空間與同步密碼。儲存服務的密碼或權杖與同步密碼不同。
-2. 只需幾台 SSH 主機？預覽主機，勾選後加入即可。不覆寫現有主機，也不回寫雲端。
-3. 雙向同步需要讀寫權限。預覽兩端的變更與刪除，選擇要保留的版本後確認同步。回到桌面版再次同步以取得手機上的變更。
-
-主機或跳板需要私鑰時，請在本機選取。儲存的登入密碼和私鑰不會同步；快捷指令的內容會同步，請勿在指令中寫入機密資訊。
-
-匯入後可在金鑰頁勾選多台 SSH 主機、個別跳點或 Mosh 設定，綁定本機金鑰。
 
 ---
 
@@ -66,6 +51,27 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 ### 寬螢幕自適應版面（iPad 與橫向平板）
 
 ![iPad 寬螢幕左側邊欄與平鋪終端機分頁列](../screenshots/ipad-adaptive.png)
+
+---
+
+<a id="install"></a>
+
+## 下載與安裝
+
+- **Android（ARM64）**：下載 [OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk)，或檢視[所有版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)。
+- <a id="ios-install"></a>**iOS / iPadOS**：下載[未簽署的 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)，匯入 AltStore、SideStore 或 Sideloadly，以自己的 Apple ID 簽署後安裝。
+
+<a id="desktop-sync"></a>
+
+## 與桌面版手動同步
+
+1. 先在桌面版使用自選儲存服務完成一次 v3 同步。在手機開啟「設定 → 雲端同步」，使用相同的服務、帳號、命名空間與同步密碼。儲存服務的密碼或權杖與同步密碼不同。
+2. 只需幾台 SSH 主機？預覽主機，勾選後加入即可。不覆寫現有主機，也不回寫雲端。
+3. 雙向同步需要讀寫權限。預覽兩端的變更與刪除，選擇要保留的版本後確認同步。回到桌面版再次同步以取得手機上的變更。
+
+主機或跳板需要私鑰時，請在本機選取。儲存的登入密碼和私鑰不會同步；快捷指令的內容會同步，請勿在指令中寫入機密資訊。
+
+匯入後可在金鑰頁勾選多台 SSH 主機、個別跳點或 Mosh 設定，綁定本機金鑰。
 
 ---
 

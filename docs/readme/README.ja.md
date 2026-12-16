@@ -1,45 +1,30 @@
 <div align="center">
 
-# ⚡ OxideTerm Mobile
+# OxideTerm Mobile
 
 **iOS、iPadOS、Android 向けのネイティブ SSH クライアント。**
 
 SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方向クラウド同期
 
-アカウント不要。サブスクリプションなし。テレメトリーなし。
-
-[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS へのインストール](#ios-install) · [同期ガイド](#desktop-sync) · [問題を報告](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
-
+[![最新リリース](https://img.shields.io/github/v/release/AnalyseDeCircuit/OxideTerm-mobile?label=release)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)
+[![対応プラットフォーム](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android-blue)](#install)
 [![ライセンス](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO コミュニティ](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
+[![WeChat 交流グループ](https://img.shields.io/badge/WeChat-Join-07C160?logo=wechat&logoColor=white)](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[![OxideTerm デスクトップ版](https://img.shields.io/badge/OxideTerm%20Desktop-macOS%20%7C%20Windows%20%7C%20Linux-E26722?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTguNSAyaDdsMS44IDEuOC00LjEgNC4xSDkuOEw2LjIgNC4zIDguNSAyem0xMC4yIDMuMkwyMC41IDd2OC41bC00LjItMi40VjguNWwyLjQtMy4zek0zLjUgOC41bDQuMiAyLjR2NC42bC0yLjQgMy4zTDMuNSAxN1Y4LjV6bTE0LjMgMTEuMkwxNS41IDIyaC03bC0xLjgtMS44IDQuMS00LjFoMy40bDMuNiAzLjZ6Ii8%2BPC9zdmc%2B)](https://github.com/AnalyseDeCircuit/oxideterm)
+[![Stars](https://img.shields.io/github/stars/AnalyseDeCircuit/OxideTerm-mobile?style=social)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/stargazers)
 
+[**ダウンロード**](#install) ·
+[**同期ガイド**](#desktop-sync) ·
 [**ドキュメント**](https://oxideterm.app) ·
 [**OxideTerm デスクトップ版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
-[**WeChat 交流グループ**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[**問題を報告**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
 <img src="../screenshots/hero.png" alt="OxideTerm Mobile：ホスト一覧・ターミナル・SFTP" width="920">
 
 </div>
-
-<a id="ios-install"></a>
-
-## iPhone・iPad へのインストール
-
-[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
-
-<a id="desktop-sync"></a>
-
-## デスクトップ版と手動で同期する
-
-1. デスクトップ版で任意のストレージに一度 v3 同期します。モバイルの「設定 → クラウド同期」で同じサービス、アカウント、名前空間、同期パスワードを指定します。ストレージのパスワードやトークンは別に入力します。
-2. 一部の SSH ホストだけを取り込むには、プレビューで選択して追加します。既存ホストとクラウドは変更されません。
-3. 双方向同期には読み書き権限が必要です。両側の変更と削除を確認し、競合を解決して確定します。デスクトップ版でもう一度同期すると、モバイルでの変更を受け取れます。
-
-ホストや踏み台の鍵は端末ごとに選びます。保存済みのログインパスワードと秘密鍵は同期されません。クイックコマンドの本文は同期されるため、機密情報を含めないでください。
-
-鍵の画面で複数の SSH ホスト、踏み台、Mosh プロファイルに端末の鍵を割り当てられます。
 
 ---
 
@@ -66,6 +51,27 @@ OxideTerm Mobile は Flutter と Rust で構築された、[OxideTerm](https://g
 ### ワイド画面アダプティブレイアウト（iPad・タブレット）
 
 ![iPad 向け左サイドバーとインラインターミナルタブ](../screenshots/ipad-adaptive.png)
+
+---
+
+<a id="install"></a>
+
+## インストール
+
+- **Android（ARM64）**：[OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) をダウンロードするか、[すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)をご覧ください。
+- <a id="ios-install"></a>**iOS / iPadOS**：[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
+
+<a id="desktop-sync"></a>
+
+## デスクトップ版と手動で同期する
+
+1. デスクトップ版で任意のストレージに一度 v3 同期します。モバイルの「設定 → クラウド同期」で同じサービス、アカウント、名前空間、同期パスワードを指定します。ストレージのパスワードやトークンは別に入力します。
+2. 一部の SSH ホストだけを取り込むには、プレビューで選択して追加します。既存ホストとクラウドは変更されません。
+3. 双方向同期には読み書き権限が必要です。両側の変更と削除を確認し、競合を解決して確定します。デスクトップ版でもう一度同期すると、モバイルでの変更を受け取れます。
+
+ホストや踏み台の鍵は端末ごとに選びます。保存済みのログインパスワードと秘密鍵は同期されません。クイックコマンドの本文は同期されるため、機密情報を含めないでください。
+
+鍵の画面で複数の SSH ホスト、踏み台、Mosh プロファイルに端末の鍵を割り当てられます。
 
 ---
 

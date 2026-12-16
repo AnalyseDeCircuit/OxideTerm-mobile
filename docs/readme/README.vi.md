@@ -1,45 +1,30 @@
 <div align="center">
 
-# ⚡ OxideTerm Mobile
+# OxideTerm Mobile
 
 **Ứng dụng SSH gốc cho iOS, iPadOS và Android.**
 
 SSH · Mosh · Telnet · SFTP · chỉnh sửa từ xa · chuyển tiếp cổng · đồng bộ đám mây
 
-Không cần tài khoản. Không đăng ký trả phí. Không telemetry.
-
-[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Cài đặt iOS](#ios-install) · [Hướng dẫn đồng bộ](#desktop-sync) · [Phản hồi](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
-
+[![Phiên bản mới nhất](https://img.shields.io/github/v/release/AnalyseDeCircuit/OxideTerm-mobile?label=release)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)
+[![Nền tảng](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android-blue)](#install)
 [![Giấy phép](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Cộng đồng LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
+[![Cộng đồng WeChat](https://img.shields.io/badge/WeChat-Join-07C160?logo=wechat&logoColor=white)](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[![OxideTerm Desktop](https://img.shields.io/badge/OxideTerm%20Desktop-macOS%20%7C%20Windows%20%7C%20Linux-E26722?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTguNSAyaDdsMS44IDEuOC00LjEgNC4xSDkuOEw2LjIgNC4zIDguNSAyem0xMC4yIDMuMkwyMC41IDd2OC41bC00LjItMi40VjguNWwyLjQtMy4zek0zLjUgOC41bDQuMiAyLjR2NC42bC0yLjQgMy4zTDMuNSAxN1Y4LjV6bTE0LjMgMTEuMkwxNS41IDIyaC03bC0xLjgtMS44IDQuMS00LjFoMy40bDMuNiAzLjZ6Ii8%2BPC9zdmc%2B)](https://github.com/AnalyseDeCircuit/oxideterm)
+[![Stars](https://img.shields.io/github/stars/AnalyseDeCircuit/OxideTerm-mobile?style=social)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/stargazers)
 
+[**Tải xuống**](#install) ·
+[**Hướng dẫn đồng bộ**](#desktop-sync) ·
 [**Tài liệu**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
-[**Cộng đồng WeChat**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[**Phản hồi**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
 <img src="../screenshots/hero.png" alt="OxideTerm Mobile: máy chủ, terminal và SFTP" width="920">
 
 </div>
-
-<a id="ios-install"></a>
-
-## Cài đặt trên iPhone hoặc iPad
-
-Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) và ký bằng Apple ID của bạn qua AltStore, SideStore hoặc Sideloadly trước khi cài đặt.
-
-<a id="desktop-sync"></a>
-
-## Đồng bộ thủ công với OxideTerm Desktop
-
-1. Trên máy tính, đồng bộ một lần với không gian v3 trên dịch vụ lưu trữ bạn chọn. Trên điện thoại, mở **Cài đặt → Đồng bộ đám mây** và dùng cùng dịch vụ, tài khoản, không gian tên và mật khẩu đồng bộ. Nhập riêng mật khẩu hoặc mã truy cập dịch vụ.
-2. Để chỉ nhập một số máy chủ SSH, chọn và thêm chúng trong bản xem trước. Máy chủ hiện có và dữ liệu đám mây không thay đổi.
-3. Đồng bộ hai chiều cần quyền đọc và ghi. Xem các thay đổi và mục bị xóa ở cả hai bên, giải quyết xung đột rồi xác nhận. Đồng bộ lại trên máy tính để nhận thay đổi.
-
-Chọn khóa cho từng máy chủ và máy trung chuyển trên thiết bị. Mật khẩu đăng nhập đã lưu và khóa riêng không được đồng bộ. Nội dung lệnh nhanh được đồng bộ nên đừng nhập bí mật vào lệnh.
-
-Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ SSH, máy trung chuyển và cấu hình Mosh.
 
 ---
 
@@ -66,6 +51,27 @@ OxideTerm Mobile là ứng dụng đồng hành trên iOS, iPadOS và Android th
 ### Bố cục thích ứng màn hình rộng (iPad và máy tính bảng)
 
 ![Thanh bên trái và thanh thẻ terminal trực tiếp trên iPad](../screenshots/ipad-adaptive.png)
+
+---
+
+<a id="install"></a>
+
+## Cài đặt
+
+- **Android (ARM64)**: Tải [OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) hoặc xem [tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases).
+- <a id="ios-install"></a>**iOS / iPadOS**: Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) và ký bằng Apple ID của bạn qua AltStore, SideStore hoặc Sideloadly trước khi cài đặt.
+
+<a id="desktop-sync"></a>
+
+## Đồng bộ thủ công với OxideTerm Desktop
+
+1. Trên máy tính, đồng bộ một lần với không gian v3 trên dịch vụ lưu trữ bạn chọn. Trên điện thoại, mở **Cài đặt → Đồng bộ đám mây** và dùng cùng dịch vụ, tài khoản, không gian tên và mật khẩu đồng bộ. Nhập riêng mật khẩu hoặc mã truy cập dịch vụ.
+2. Để chỉ nhập một số máy chủ SSH, chọn và thêm chúng trong bản xem trước. Máy chủ hiện có và dữ liệu đám mây không thay đổi.
+3. Đồng bộ hai chiều cần quyền đọc và ghi. Xem các thay đổi và mục bị xóa ở cả hai bên, giải quyết xung đột rồi xác nhận. Đồng bộ lại trên máy tính để nhận thay đổi.
+
+Chọn khóa cho từng máy chủ và máy trung chuyển trên thiết bị. Mật khẩu đăng nhập đã lưu và khóa riêng không được đồng bộ. Nội dung lệnh nhanh được đồng bộ nên đừng nhập bí mật vào lệnh.
+
+Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ SSH, máy trung chuyển và cấu hình Mosh.
 
 ---
 

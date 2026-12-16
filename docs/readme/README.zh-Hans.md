@@ -1,45 +1,30 @@
 <div align="center">
 
-# ⚡ OxideTerm Mobile
+# OxideTerm Mobile
 
 **适用于 iOS、iPadOS 和 Android 的原生 SSH 客户端。**
 
 SSH · Mosh · Telnet · SFTP · 远程编辑 · 端口转发 · 双向云同步
 
-无需账号。无需订阅。没有遥测。
-
-[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [全部版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 安装](#ios-install) · [同步教程](#desktop-sync) · [问题反馈](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
-
+[![最新版本](https://img.shields.io/github/v/release/AnalyseDeCircuit/OxideTerm-mobile?label=release)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)
+[![支持平台](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android-blue)](#install)
 [![许可证](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO 社区](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
+[![微信交流群](https://img.shields.io/badge/WeChat-Join-07C160?logo=wechat&logoColor=white)](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[![OxideTerm 桌面版](https://img.shields.io/badge/OxideTerm%20Desktop-macOS%20%7C%20Windows%20%7C%20Linux-E26722?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTguNSAyaDdsMS44IDEuOC00LjEgNC4xSDkuOEw2LjIgNC4zIDguNSAyem0xMC4yIDMuMkwyMC41IDd2OC41bC00LjItMi40VjguNWwyLjQtMy4zek0zLjUgOC41bDQuMiAyLjR2NC42bC0yLjQgMy4zTDMuNSAxN1Y4LjV6bTE0LjMgMTEuMkwxNS41IDIyaC03bC0xLjgtMS44IDQuMS00LjFoMy40bDMuNiAzLjZ6Ii8%2BPC9zdmc%2B)](https://github.com/AnalyseDeCircuit/oxideterm)
+[![Stars](https://img.shields.io/github/stars/AnalyseDeCircuit/OxideTerm-mobile?style=social)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/stargazers)
 
+[**下载安装**](#install) ·
+[**同步教程**](#desktop-sync) ·
 [**文档**](https://oxideterm.app) ·
 [**OxideTerm 桌面版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
-[**微信交流群**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[**问题反馈**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
 <img src="../screenshots/hero.png" alt="OxideTerm Mobile：主机列表、终端与 SFTP" width="920">
 
 </div>
-
-<a id="ios-install"></a>
-
-## 在 iPhone 或 iPad 上安装
-
-下载[未签名 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)，导入 AltStore、SideStore 或 Sideloadly，用自己的 Apple ID 签名后安装。
-
-<a id="desktop-sync"></a>
-
-## 与桌面端手动同步
-
-1. 先在桌面端用自选存储完成一次 v3 同步。手机打开「设置 → 云同步」，使用相同的存储服务、账号、命名空间和同步密码。存储服务的密码或令牌与同步密码是两回事。
-2. 只想带走几台 SSH 主机？预览主机，勾选后添加即可。已有主机不会被覆盖，也不会写回云端。
-3. 需要双向同步时，先授予读写权限。点「预览双向同步」，分别核对手机和云端的增删改，选好冲突版本，再点「确认同步」。回到桌面端再同步一次，就能收到手机上的修改。
-
-主机或跳板需要私钥时，请在本机选择。保存的登录密码和私钥不参与同步；快捷命令正文会同步，请勿把密码或令牌写进命令。
-
-导入后，可在「密钥 → 绑定本机密钥」中勾选多台 SSH 主机、单独的跳点或 Mosh 配置。
 
 ---
 
@@ -66,6 +51,27 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 ### 宽屏自适应布局（iPad 与横屏平板）
 
 ![iPad 宽屏左侧导航栏与平铺终端标签条](../screenshots/ipad-adaptive.png)
+
+---
+
+<a id="install"></a>
+
+## 下载与安装
+
+- **Android（ARM64）**：下载 [OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk)，或查看[全部版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)。
+- <a id="ios-install"></a>**iOS / iPadOS**：下载[未签名 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)，导入 AltStore、SideStore 或 Sideloadly，用自己的 Apple ID 签名后安装。
+
+<a id="desktop-sync"></a>
+
+## 与桌面端手动同步
+
+1. 先在桌面端用自选存储完成一次 v3 同步。手机打开「设置 → 云同步」，使用相同的存储服务、账号、命名空间和同步密码。存储服务的密码或令牌与同步密码是两回事。
+2. 只想带走几台 SSH 主机？预览主机，勾选后添加即可。已有主机不会被覆盖，也不会写回云端。
+3. 需要双向同步时，先授予读写权限。点「预览双向同步」，分别核对手机和云端的增删改，选好冲突版本，再点「确认同步」。回到桌面端再同步一次，就能收到手机上的修改。
+
+主机或跳板需要私钥时，请在本机选择。保存的登录密码和私钥不参与同步；快捷命令正文会同步，请勿把密码或令牌写进命令。
+
+导入后，可在「密钥 → 绑定本机密钥」中勾选多台 SSH 主机、单独的跳点或 Mosh 配置。
 
 ---
 

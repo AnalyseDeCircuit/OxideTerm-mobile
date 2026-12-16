@@ -1,45 +1,30 @@
 <div align="center">
 
-# ⚡ OxideTerm Mobile
+# OxideTerm Mobile
 
 **Un client SSH natif pour iOS, iPadOS et Android.**
 
 SSH · Mosh · Telnet · SFTP · édition distante · redirection de ports · synchronisation cloud
 
-Aucun compte. Aucun abonnement. Aucune télémétrie.
-
-[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Toutes les versions](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Installer sur iOS](#ios-install) · [Guide de synchronisation](#desktop-sync) · [Signaler un problème](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
-
+[![Dernière version](https://img.shields.io/github/v/release/AnalyseDeCircuit/OxideTerm-mobile?label=release)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)
+[![Plateformes](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android-blue)](#install)
 [![Licence](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Communauté LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
+[![Communauté WeChat](https://img.shields.io/badge/WeChat-Join-07C160?logo=wechat&logoColor=white)](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[![OxideTerm Desktop](https://img.shields.io/badge/OxideTerm%20Desktop-macOS%20%7C%20Windows%20%7C%20Linux-E26722?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTguNSAyaDdsMS44IDEuOC00LjEgNC4xSDkuOEw2LjIgNC4zIDguNSAyem0xMC4yIDMuMkwyMC41IDd2OC41bC00LjItMi40VjguNWwyLjQtMy4zek0zLjUgOC41bDQuMiAyLjR2NC42bC0yLjQgMy4zTDMuNSAxN1Y4LjV6bTE0LjMgMTEuMkwxNS41IDIyaC03bC0xLjgtMS44IDQuMS00LjFoMy40bDMuNiAzLjZ6Ii8%2BPC9zdmc%2B)](https://github.com/AnalyseDeCircuit/oxideterm)
+[![Stars](https://img.shields.io/github/stars/AnalyseDeCircuit/OxideTerm-mobile?style=social)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/stargazers)
 
+[**Télécharger**](#install) ·
+[**Guide de synchronisation**](#desktop-sync) ·
 [**Documentation**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
-[**Communauté WeChat**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[**Signaler un problème**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
 <img src="../screenshots/hero.png" alt="OxideTerm Mobile : hôtes, terminal et SFTP" width="920">
 
 </div>
-
-<a id="ios-install"></a>
-
-## Installer sur iPhone ou iPad
-
-Téléchargez l’[IPA non signé](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) et signez-le avec votre identifiant Apple dans AltStore, SideStore ou Sideloadly avant de l’installer.
-
-<a id="desktop-sync"></a>
-
-## Synchronisation manuelle avec OxideTerm Desktop
-
-1. Sur ordinateur, synchronisez une première fois vers un espace v3 de votre choix. Sur mobile, dans **Réglages → Synchronisation cloud**, utilisez les mêmes service, compte, espace de noms et mot de passe de synchronisation. Le jeton ou mot de passe du service est distinct.
-2. Pour importer certains hôtes SSH, sélectionnez-les dans l’aperçu et ajoutez-les. Les hôtes existants et le cloud restent inchangés.
-3. Pour synchroniser dans les deux sens, autorisez la lecture et l’écriture. Vérifiez les changements et suppressions des deux côtés, résolvez les conflits et confirmez. Relancez la synchronisation sur ordinateur.
-
-Choisissez les clés des hôtes et des rebonds sur chaque appareil. Les mots de passe de connexion enregistrés et clés privées restent locaux. Les commandes rapides sont synchronisées : n’y mettez aucun secret.
-
-Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou profils Mosh.
 
 ---
 
@@ -66,6 +51,27 @@ OxideTerm Mobile est le compagnon iOS, iPadOS et Android de la famille [OxideTer
 ### Mise en page adaptative grand écran (iPad et tablettes)
 
 ![Barre latérale gauche et onglets terminal en ligne sur iPad](../screenshots/ipad-adaptive.png)
+
+---
+
+<a id="install"></a>
+
+## Installation
+
+- **Android (ARM64)** : Téléchargez [OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) ou parcourez [toutes les versions](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases).
+- <a id="ios-install"></a>**iOS / iPadOS** : Téléchargez l’[IPA non signé](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) et signez-le avec votre identifiant Apple dans AltStore, SideStore ou Sideloadly avant de l’installer.
+
+<a id="desktop-sync"></a>
+
+## Synchronisation manuelle avec OxideTerm Desktop
+
+1. Sur ordinateur, synchronisez une première fois vers un espace v3 de votre choix. Sur mobile, dans **Réglages → Synchronisation cloud**, utilisez les mêmes service, compte, espace de noms et mot de passe de synchronisation. Le jeton ou mot de passe du service est distinct.
+2. Pour importer certains hôtes SSH, sélectionnez-les dans l’aperçu et ajoutez-les. Les hôtes existants et le cloud restent inchangés.
+3. Pour synchroniser dans les deux sens, autorisez la lecture et l’écriture. Vérifiez les changements et suppressions des deux côtés, résolvez les conflits et confirmez. Relancez la synchronisation sur ordinateur.
+
+Choisissez les clés des hôtes et des rebonds sur chaque appareil. Les mots de passe de connexion enregistrés et clés privées restent locaux. Les commandes rapides sont synchronisées : n’y mettez aucun secret.
+
+Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou profils Mosh.
 
 ---
 

@@ -1,45 +1,30 @@
 <div align="center">
 
-# ⚡ OxideTerm Mobile
+# OxideTerm Mobile
 
 **iOS, iPadOS 및 Android용 네이티브 SSH 클라이언트.**
 
 SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 클라우드 동기화
 
-계정 불필요. 구독 없음. 텔레메트리 없음.
-
-[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 설치](#ios-install) · [동기화 안내](#desktop-sync) · [문제 신고](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
-
+[![최신 릴리스](https://img.shields.io/github/v/release/AnalyseDeCircuit/OxideTerm-mobile?label=release)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)
+[![지원 플랫폼](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android-blue)](#install)
 [![라이선스](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO 커뮤니티](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
+[![WeChat 커뮤니티](https://img.shields.io/badge/WeChat-Join-07C160?logo=wechat&logoColor=white)](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[![OxideTerm 데스크톱](https://img.shields.io/badge/OxideTerm%20Desktop-macOS%20%7C%20Windows%20%7C%20Linux-E26722?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTguNSAyaDdsMS44IDEuOC00LjEgNC4xSDkuOEw2LjIgNC4zIDguNSAyem0xMC4yIDMuMkwyMC41IDd2OC41bC00LjItMi40VjguNWwyLjQtMy4zek0zLjUgOC41bDQuMiAyLjR2NC42bC0yLjQgMy4zTDMuNSAxN1Y4LjV6bTE0LjMgMTEuMkwxNS41IDIyaC03bC0xLjgtMS44IDQuMS00LjFoMy40bDMuNiAzLjZ6Ii8%2BPC9zdmc%2B)](https://github.com/AnalyseDeCircuit/oxideterm)
+[![Stars](https://img.shields.io/github/stars/AnalyseDeCircuit/OxideTerm-mobile?style=social)](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/stargazers)
 
+[**다운로드**](#install) ·
+[**동기화 안내**](#desktop-sync) ·
 [**문서**](https://oxideterm.app) ·
 [**OxideTerm 데스크톱**](https://github.com/AnalyseDeCircuit/oxideterm) ·
-[**WeChat 커뮤니티**](https://github.com/AnalyseDeCircuit/oxideterm/issues/752)
+[**문제 신고**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
 <img src="../screenshots/hero.png" alt="OxideTerm Mobile: 호스트, 터미널 및 SFTP" width="920">
 
 </div>
-
-<a id="ios-install"></a>
-
-## iPhone 및 iPad 설치
-
-[서명되지 않은 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)를 다운로드하고 AltStore, SideStore 또는 Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
-
-<a id="desktop-sync"></a>
-
-## 데스크톱과 수동 동기화
-
-1. 데스크톱에서 원하는 저장소에 v3 동기화를 한 번 실행하세요. 모바일의 **설정 → 클라우드 동기화**에서 같은 서비스, 계정, 네임스페이스 및 동기화 암호를 사용하세요. 저장소 암호 또는 토큰은 별도로 입력합니다.
-2. 일부 SSH 호스트만 가져오려면 미리 보기에서 선택하고 추가하세요. 기존 호스트와 클라우드는 변경되지 않습니다.
-3. 양방향 동기화에는 읽기 및 쓰기 권한이 필요합니다. 양쪽의 변경 및 삭제 항목을 확인하고 충돌을 해결한 뒤 확정하세요. 데스크톱에서 다시 동기화하면 변경 사항을 받을 수 있습니다.
-
-호스트와 점프 서버의 키는 기기에서 선택하세요. 저장된 로그인 암호와 개인 키는 동기화되지 않습니다. 빠른 명령 내용은 동기화되므로 비밀 정보를 넣지 마세요.
-
-키 화면에서 여러 SSH 호스트, 점프 서버 및 Mosh 프로필에 로컬 키를 연결할 수 있습니다.
 
 ---
 
@@ -66,6 +51,27 @@ OxideTerm Mobile은 Flutter와 Rust로 만든 [OxideTerm](https://github.com/Ana
 ### 와이드 스크린 반응형 레이아웃 (iPad 및 태블릿)
 
 ![iPad 왼쪽 사이드바 및 인라인 터미널 탭](../screenshots/ipad-adaptive.png)
+
+---
+
+<a id="install"></a>
+
+## 설치
+
+- **Android (ARM64)**: [OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk)을 다운로드하거나 [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)을 확인하세요.
+- <a id="ios-install"></a>**iOS / iPadOS**: [서명되지 않은 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)를 다운로드하고 AltStore, SideStore 또는 Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
+
+<a id="desktop-sync"></a>
+
+## 데스크톱과 수동 동기화
+
+1. 데스크톱에서 원하는 저장소에 v3 동기화를 한 번 실행하세요. 모바일의 **설정 → 클라우드 동기화**에서 같은 서비스, 계정, 네임스페이스 및 동기화 암호를 사용하세요. 저장소 암호 또는 토큰은 별도로 입력합니다.
+2. 일부 SSH 호스트만 가져오려면 미리 보기에서 선택하고 추가하세요. 기존 호스트와 클라우드는 변경되지 않습니다.
+3. 양방향 동기화에는 읽기 및 쓰기 권한이 필요합니다. 양쪽의 변경 및 삭제 항목을 확인하고 충돌을 해결한 뒤 확정하세요. 데스크톱에서 다시 동기화하면 변경 사항을 받을 수 있습니다.
+
+호스트와 점프 서버의 키는 기기에서 선택하세요. 저장된 로그인 암호와 개인 키는 동기화되지 않습니다. 빠른 명령 내용은 동기화되므로 비밀 정보를 넣지 마세요.
+
+키 화면에서 여러 SSH 호스트, 점프 서버 및 Mosh 프로필에 로컬 키를 연결할 수 있습니다.
 
 ---
 
