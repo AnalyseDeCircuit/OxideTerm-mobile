@@ -10,7 +10,7 @@ List<SshImportCandidate> mapSshImportCandidates(List<CloudRecord> records) =>
     records.map(SshImportCandidate.fromRecord).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
-enum SshImportBlock { conflict, unsupported }
+enum SshImportBlock { conflict, proxy, authentication, sshOptions, invalid }
 
 class SshImportCandidate {
   const SshImportCandidate._(
@@ -41,7 +41,7 @@ class SshImportCandidate {
     SshImportCandidate blocked(SshImportBlock why) =>
         SshImportCandidate._(id, name, group, null, why);
     if (record['kind'] != sshSyncResource) {
-      return blocked(SshImportBlock.unsupported);
+      return blocked(SshImportBlock.invalid);
     }
     if (record['conflict'] == true) return blocked(SshImportBlock.conflict);
     try {
@@ -51,7 +51,7 @@ class SshImportCandidate {
       if ((policy != null && policy != 'direct' && policy != 'use_global') ||
           config['proxy_command'] != null ||
           options?['proxy_command'] != null) {
-        return blocked(SshImportBlock.unsupported);
+        return blocked(SshImportBlock.proxy);
       }
       final target = _endpoint(config);
       final chain = config['proxy_chain'] as List? ?? const [];
@@ -70,10 +70,12 @@ class SshImportCandidate {
         proxyChain: List.unmodifiable(hops),
       );
       return SshImportCandidate._(id, name, group, host, null);
+    } on SshImportBlock catch (why) {
+      return blocked(why);
     } on TypeError {
-      return blocked(SshImportBlock.unsupported);
+      return blocked(SshImportBlock.invalid);
     } on FormatException {
-      return blocked(SshImportBlock.unsupported);
+      return blocked(SshImportBlock.invalid);
     }
   }
 }
@@ -87,20 +89,22 @@ typedef _Endpoint = ({
 });
 
 _Endpoint _endpoint(Map<String, dynamic> config) {
-  if (config['gssapi_authentication'] == true ||
-      config['agent_forwarding'] == true ||
+  if (config['gssapi_authentication'] == true) {
+    throw SshImportBlock.authentication;
+  }
+  if (config['agent_forwarding'] == true ||
       config['legacy_ssh_compatibility'] == true ||
       (config['ssh_algorithms'] as Map?)?.values.any(
             (value) => value is! List || value.isNotEmpty,
           ) ==
           true) {
-    throw const FormatException();
+    throw SshImportBlock.sshOptions;
   }
   final auth = switch (config['auth_type']) {
     'password' => Authentication.password,
     'key' || 'managed_key' => Authentication.key,
     'keyboard_interactive' => Authentication.keyboardInteractive,
-    _ => throw const FormatException(),
+    _ => throw SshImportBlock.authentication,
   };
   final address = TunnelRule.unbracket(config['host'] as String);
   final user = config['username'] as String;

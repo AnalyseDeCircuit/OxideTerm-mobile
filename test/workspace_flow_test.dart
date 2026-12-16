@@ -118,7 +118,9 @@ void main() {
           OxideTermApp(settings: settings, workspace: workspace),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('New connection'));
+        await tester.tap(
+          remember ? find.byTooltip('New connection') : find.text('Add host'),
+        );
         await tester.pumpAndSettle();
         await tester.enterText(editorField('Address'), '192.0.2.9');
         await tester.enterText(editorField('Port'), '2222');

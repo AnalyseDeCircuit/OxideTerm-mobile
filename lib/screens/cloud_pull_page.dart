@@ -10,12 +10,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../cloud_sync/pull.dart';
 import '../cloud_sync/ssh_import.dart';
+import '../cloud_sync/storage.dart' show cloudEndpoint;
 import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../workspace/host_profile.dart';
+import '../workspace/mosh_profile.dart';
 import '../workspace/workspace.dart';
 import 'connection_sheets.dart' show sheetTitle;
 
@@ -102,7 +104,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     try {
       final source = _source(), password = _fields[_SourceField.password]!.text;
       if (utf8.encode(password).length < 6) {
-        throw CloudPullFailure.configuration;
+        throw CloudPullFailure.shortPassword;
       }
       final profile = await SyncProfile.open(source);
       if (!mounted) {
@@ -376,10 +378,16 @@ class _CloudPullBodyState extends State<CloudPullBody> {
 
   CloudSource _source() {
     String value(_SourceField field) => _fields[field]!.text.trim();
+    final endpoint = value(_SourceField.endpoint);
+    if (_usesHttpAuth ||
+        _provider == CloudProvider.s3 ||
+        (_provider == CloudProvider.git && endpoint.isNotEmpty)) {
+      cloudEndpoint(endpoint);
+    }
     return CloudSource(
       provider: _provider,
       namespace: value(_SourceField.namespace),
-      endpoint: value(_SourceField.endpoint),
+      endpoint: endpoint,
       token: _usesHttpAuth && _auth == CloudAuth.basic
           ? _fields[_SourceField.token]!.text
           : value(_SourceField.token),
@@ -424,7 +432,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
 
   void _switchSource() {
     setState(() {
-      _pendingHint = _worker?.pending ?? false;
+      _pendingHint = _worker?.pending ?? _pendingHint;
       _worker?.close();
       _worker = null;
       _syncDone = false;
@@ -509,6 +517,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       }
       _revealed.clear();
       _failure = null;
+      _pendingHint = false;
       _provider = provider;
       _auth = provider == CloudProvider.webDav
           ? CloudAuth.basic
@@ -531,6 +540,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _fields[_SourceField.username]!.clear();
       _revealed.remove(_SourceField.token);
       _failure = null;
+      _pendingHint = false;
       _auth = auth;
     });
   }
@@ -544,6 +554,12 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       builder: (context, _) {
         final preview = _preview;
         return ListView(
+          key: ValueKey((
+            _worker != null,
+            _worker?.pending,
+            _syncDone,
+            preview != null,
+          )),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             if (_worker != null || _syncDone)
@@ -558,19 +574,22 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     );
   }
 
-  List<Widget> _buildSourceForm(AppPalette p, AppLocalizations s) {
-    final error = switch (_failure) {
-      CloudPullFailure.configuration => s.cloudInputError,
-      CloudPullFailure.network => s.cloudNetworkError,
-      CloudPullFailure.authorization =>
-        _syncMode ? _writeAccessMessage(s) : s.cloudAuthError,
-      CloudPullFailure.protocol => s.cloudProtocolError,
-      CloudPullFailure.unlock => s.cloudUnlockError,
-      CloudPullFailure.memory => s.cloudMemoryError,
-      CloudPullFailure.invalid => s.cloudInvalidSnapshot,
-      null => _saveFailed ? s.cloudSaveError : null,
-    };
+  String? _errorMessage(AppLocalizations s) => switch (_failure) {
+    CloudPullFailure.endpoint => s.cloudEndpointError,
+    CloudPullFailure.shortPassword => s.cloudPasswordLength,
+    CloudPullFailure.configuration => s.cloudInputError,
+    CloudPullFailure.network => s.cloudNetworkError,
+    CloudPullFailure.authorization =>
+      _worker?.pending == true ? _writeAccessMessage(s) : s.cloudAuthError,
+    CloudPullFailure.protocol => s.cloudProtocolError,
+    CloudPullFailure.unlock => s.cloudUnlockError,
+    CloudPullFailure.memory => s.cloudMemoryError,
+    CloudPullFailure.invalid => s.cloudInvalidSnapshot,
+    null => _saveFailed ? s.cloudSaveError : null,
+  };
 
+  List<Widget> _buildSourceForm(AppPalette p, AppLocalizations s) {
+    final error = _errorMessage(s);
     final rows = _sourceRows(p, s);
     return [
       SectionLabel(s.cloudSourceTitle, palette: p),
@@ -610,22 +629,31 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         ),
         const SizedBox(height: 12),
       ],
+      if (_pendingHint) ...[
+        ActionButton(
+          label: s.syncResume,
+          palette: p,
+          primary: true,
+          onPressed: _busy ? null : _startSync,
+        ),
+        const SizedBox(height: 12),
+      ],
       ActionButton(
-        label: _pendingHint
-            ? s.syncResume
-            : (_busy && !_syncMode ? s.cloudLoadingPreview : s.cloudPreview),
+        label: _busy && !_syncMode ? s.cloudLoadingPreview : s.cloudPreview,
         palette: p,
-        primary: true,
-        onPressed: _busy ? null : (_pendingHint ? _startSync : _load),
+        primary: !_pendingHint,
+        onPressed: _busy ? null : _load,
       ),
-      const SizedBox(height: 8),
-      ActionButton(
-        label: _pendingHint
-            ? (_busy && !_syncMode ? s.cloudLoadingPreview : s.cloudPreview)
-            : s.syncTwoWay,
-        palette: p,
-        onPressed: _busy ? null : (_pendingHint ? _load : _startSync),
-      ),
+      _scopeNote(p, s.cloudImportScope),
+      if (!_pendingHint) ...[
+        const SizedBox(height: 12),
+        ActionButton(
+          label: _busy && _syncMode ? s.cloudLoadingPreview : s.syncTwoWay,
+          palette: p,
+          onPressed: _busy ? null : _startSync,
+        ),
+        _scopeNote(p, s.cloudSyncScope),
+      ],
       if (_busy) ...[
         const SizedBox(height: 12),
         ClipRRect(
@@ -639,6 +667,14 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       ],
     ];
   }
+
+  Widget _scopeNote(AppPalette p, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, height: 1.4, color: p.secondary),
+    ),
+  );
 
   List<Widget> _sourceRows(AppPalette p, AppLocalizations s) {
     Widget field(
@@ -658,7 +694,11 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         keyboardType: keyboardType,
         textInputAction: TextInputAction.next,
         onChanged: (_) {
-          if (_pendingHint) setState(() => _pendingHint = false);
+          if (_pendingHint &&
+              field != _SourceField.username &&
+              field != _SourceField.accessKey) {
+            setState(() => _pendingHint = false);
+          }
           _clearFormError();
         },
       ),
@@ -974,7 +1014,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     final host = item.host;
     final checked = _selection.contains(item.id);
     final selectable = !_busy && !exists && host != null;
-    final dimmed = !selectable && !exists;
+    final dimmed = _busy && !exists;
 
     final badgeData = exists
         ? (
@@ -990,8 +1030,13 @@ class _CloudPullBodyState extends State<CloudPullBody> {
               bg: p.colors['danger-soft']!,
               icon: 'alert',
             ),
-            SshImportBlock.unsupported => (
-              label: s.cloudUnsupported,
+            final reason? => (
+              label: switch (reason) {
+                SshImportBlock.proxy => s.cloudSkipProxy,
+                SshImportBlock.authentication => s.cloudSkipAuth,
+                SshImportBlock.sshOptions => s.cloudSkipSsh,
+                _ => s.cloudSkipInvalid,
+              },
               fg: p.muted,
               bg: p.colors['ui-inset-well']!,
               icon: null as String?,

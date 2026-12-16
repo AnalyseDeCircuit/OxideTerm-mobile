@@ -473,20 +473,7 @@ class CloudStorage {
   Uri _endpoint({Uri? fallback}) {
     final input = source.endpoint.trim();
     if (input.isEmpty && fallback != null) return fallback;
-    final url = Uri.tryParse(input);
-    if (url == null ||
-        url.host.isEmpty ||
-        url.userInfo.isNotEmpty ||
-        url.hasQuery ||
-        url.hasFragment ||
-        (!_secure(url) &&
-            !(url.scheme == 'http' &&
-                (url.host == 'localhost' ||
-                    InternetAddress.tryParse(url.host)?.isLoopback == true)))) {
-      throw CloudPullFailure.configuration;
-    }
-    _parts(url.pathSegments.join('/'));
-    return url;
+    return cloudEndpoint(input);
   }
 
   Map<String, String> _auth() => switch (source.auth) {
@@ -513,6 +500,31 @@ class CloudStorage {
     if (!_tokenIsValid(source.token)) throw CloudPullFailure.configuration;
     return {'authorization': 'Bearer ${source.token}'};
   }
+}
+
+Uri cloudEndpoint(String input) {
+  final url = Uri.tryParse(input);
+  if (url == null ||
+      url.host.isEmpty ||
+      url.port < 1 ||
+      url.port > 65535 ||
+      url.userInfo.isNotEmpty ||
+      url.hasQuery ||
+      url.hasFragment ||
+      (!_secure(url) &&
+          !(url.scheme == 'http' &&
+              (url.host == 'localhost' ||
+                  InternetAddress.tryParse(url.host)?.isLoopback == true)))) {
+    throw CloudPullFailure.endpoint;
+  }
+  try {
+    _parts(url.pathSegments.join('/'));
+  } on FormatException {
+    throw CloudPullFailure.endpoint;
+  } on CloudPullFailure {
+    throw CloudPullFailure.endpoint;
+  }
+  return url;
 }
 
 final _gitHub = Uri.https('api.github.com');

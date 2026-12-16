@@ -38,6 +38,8 @@ external void _close(Pointer<Void> reader);
 
 enum CloudPullFailure implements Exception {
   configuration,
+  endpoint,
+  shortPassword,
   network,
   authorization,
   protocol,

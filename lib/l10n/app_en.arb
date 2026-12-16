@@ -498,13 +498,73 @@
   "@cloudViewHosts": {
     "description": "Cloud pull: navigate to Hosts tab after import."
   },
+  "addHost": "Add host",
+  "@addHost": {
+    "description": "Host list empty state action: addHost."
+  },
+  "syncFromDesktop": "Sync from desktop",
+  "@syncFromDesktop": {
+    "description": "Host list empty state action: syncFromDesktop."
+  },
+  "cloudEndpointError": "Enter a valid HTTPS server URL without credentials, a query or a fragment.",
+  "@cloudEndpointError": {
+    "description": "Sync form validation error: cloudEndpointError."
+  },
+  "cloudPasswordLength": "Two-way sync needs a sync password of at least 6 UTF-8 bytes.",
+  "@cloudPasswordLength": {
+    "description": "Sync form validation error: cloudPasswordLength."
+  },
+  "cloudImportScope": "Read only. Add selected SSH hosts with groups and jump paths. Existing hosts stay unchanged.",
+  "@cloudImportScope": {
+    "description": "Sync preview scope: cloudImportScope."
+  },
+  "cloudSyncScope": "SSH, Mosh, Telnet, groups, jumps, forwards and quick commands. Only confirmation writes changes or deletions. Login passwords and private keys stay local.",
+  "@cloudSyncScope": {
+    "description": "Sync preview scope: cloudSyncScope."
+  },
+  "cloudSkipProxy": "Custom proxies and proxy commands aren’t supported",
+  "@cloudSkipProxy": {
+    "description": "Reason a configuration is skipped: cloudSkipProxy."
+  },
+  "cloudSkipAuth": "Unsupported authentication method",
+  "@cloudSkipAuth": {
+    "description": "Reason a configuration is skipped: cloudSkipAuth."
+  },
+  "cloudSkipSsh": "Unsupported SSH options: agent forwarding, legacy mode or custom algorithms",
+  "@cloudSkipSsh": {
+    "description": "Reason a configuration is skipped: cloudSkipSsh."
+  },
+  "cloudSkipRebind": "The endpoint changed. Rebind credentials on desktop first.",
+  "@cloudSkipRebind": {
+    "description": "Reason a configuration is skipped: cloudSkipRebind."
+  },
+  "cloudSkipOwner": "The linked SSH host can’t sync",
+  "@cloudSkipOwner": {
+    "description": "Reason a configuration is skipped: cloudSkipOwner."
+  },
+  "cloudSkipSocks": "SOCKS5 requires a loopback address",
+  "@cloudSkipSocks": {
+    "description": "Reason a configuration is skipped: cloudSkipSocks."
+  },
+  "cloudSkipCommand": "Only single-line commands available over SSH can sync",
+  "@cloudSkipCommand": {
+    "description": "Reason a configuration is skipped: cloudSkipCommand."
+  },
+  "cloudSkipPreConnect": "Pre-connect commands aren’t supported",
+  "@cloudSkipPreConnect": {
+    "description": "Reason a configuration is skipped: cloudSkipPreConnect."
+  },
+  "cloudSkipInvalid": "Invalid or incomplete configuration",
+  "@cloudSkipInvalid": {
+    "description": "Reason a configuration is skipped: cloudSkipInvalid."
+  },
   "cloudPull": "Cloud sync",
   "cloudServerUrl": "Server URL",
   "cloudNamespace": "Namespace",
   "cloudToken": "Access token",
   "cloudPassword": "Sync password",
-  "cloudPreview": "Preview hosts",
-  "cloudInputError": "Check the storage settings and required fields. Use HTTPS for the server URL.",
+  "cloudPreview": "Preview SSH import",
+  "cloudInputError": "Check the required storage fields and credentials.",
   "cloudNetworkError": "Couldn’t reach the sync server. Try again.",
   "cloudAuthError": "Access denied. Check your credentials and read permissions.",
   "cloudProtocolError": "The server or snapshot doesn’t support this sync version.",
@@ -519,7 +579,7 @@
   "cloudChangeSource": "Switch sync source",
   "cloudAlreadyOnDevice": "Already on this device",
   "cloudConflict": "Resolve the conflict on desktop",
-  "cloudUnsupported": "Not supported on mobile",
+  "cloudUnsupported": "Skipped",
   "cloudBindKey": "Choose a local key before connecting",
   "cloudSourceTitle": "Sync source",
   "cloudReadOnlyNote": "Credentials and the sync password are never saved.",
@@ -2282,6 +2342,14 @@
     "description": "Mosh IP family field label"
   },
   "moshPrediction": "Prediction",
+  "moshPredictAlways": "Always",
+  "@moshPredictAlways": {
+    "description": "Mosh echo prediction mode in sync previews: Always."
+  },
+  "moshPredictNever": "Never",
+  "@moshPredictNever": {
+    "description": "Mosh echo prediction mode in sync previews: Never."
+  },
   "@moshPrediction": {
     "description": "Mosh local echo prediction mode label"
   },

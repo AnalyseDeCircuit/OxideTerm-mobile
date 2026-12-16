@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
+import 'package:oxideterm_mobile/screens/app_shell.dart';
 import 'package:oxideterm_mobile/screens/cloud_pull_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
@@ -18,7 +19,8 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 const _inputError =
-    'Check the storage settings and required fields. Use HTTPS for the server URL.';
+    'Enter a valid HTTPS server URL without credentials, a query or a fragment.';
+const _proxyReason = 'Custom proxies and proxy commands aren’t supported';
 
 Future<(HttpServer, String)> _startFixtureServer() async {
   const fixture = 'test/fixtures/cloud_sync';
@@ -71,6 +73,21 @@ class _SupportDirectory extends PathProviderPlatform {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  if (Platform.environment.containsKey('SYNC_PREVIEW_PNG')) {
+    setUpAll(() async {
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      final mono = FontLoader('JetBrains Mono')
+        ..addFont(
+          rootBundle.load(
+            'assets/fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf',
+          ),
+        );
+      await mono.load();
+    });
+  }
   testWidgets(
     'two-way preview waits for a conflict choice and keeps a denied upload resumable',
     (tester) async {
@@ -106,6 +123,7 @@ void main() {
       final app = RepaintBoundary(
         key: capture,
         child: MaterialApp(
+          debugShowCheckedModeBanner: false,
           locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [
@@ -155,6 +173,7 @@ void main() {
       }
 
       await tapUntil('Preview two-way sync', 'Choose a version');
+      expect(find.text(_proxyReason), findsOneWidget);
       expect(find.text('Choose a local key before connecting'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.widgetWithText(ActionButton, 'Confirm sync'),
@@ -303,18 +322,8 @@ void main() {
         expect(tester.widget<TextField>(tokenField.at(0)).obscureText, isFalse);
         expect(tester.widget<TextField>(tokenField.at(1)).obscureText, isTrue);
 
-        // Submitting incomplete fields shows inline error banner; editing clears it.
-        await tester.runAsync(() async {
-          await tester.tap(find.text('Preview hosts'));
-          await tester.pump();
-          for (var i = 0; i < 40; i++) {
-            if (find.text(_inputError).evaluate().isNotEmpty) {
-              break;
-            }
-            await Future<void>.delayed(const Duration(milliseconds: 25));
-            await tester.pump();
-          }
-        });
+        await tester.ensureVisible(find.text('Preview SSH import'));
+        await tester.tap(find.text('Preview SSH import'));
         await tester.pumpAndSettle();
         expect(find.text(_inputError), findsOneWidget);
 
@@ -329,7 +338,17 @@ void main() {
         await tester.pump();
         expect(find.text(_inputError), findsNothing);
 
+        await tester.enterText(tokenField.last, 'short');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Preview two-way sync'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Preview two-way sync'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('at least 6 UTF-8 bytes'), findsOneWidget);
+        await tester.ensureVisible(tokenField.first);
         await tester.enterText(tokenField.first, 'fixture-source-token');
+        await tester.ensureVisible(find.text('Storage'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Storage'));
         await tester.pumpAndSettle();
         expect(find.text('WebDAV'), findsOneWidget);
@@ -410,7 +429,7 @@ void main() {
       await tester.pump();
 
       await tester.runAsync(() async {
-        await tester.tap(find.text('Preview hosts'));
+        await tester.tap(find.text('Preview SSH import'));
         await tester.pump();
         for (var i = 0; i < 60; i++) {
           if (find.text('Desktop host').evaluate().isNotEmpty) break;
@@ -425,7 +444,7 @@ void main() {
       expect(find.text('Operations'), findsOneWidget);
       expect(find.text('Choose a local key before connecting'), findsOneWidget);
       expect(find.text('Resolve the conflict on desktop'), findsOneWidget);
-      expect(find.text('Not supported on mobile'), findsOneWidget);
+      expect(find.text(_proxyReason), findsOneWidget);
 
       // Select all / Deselect all toggle updates CTA count.
       await tester.tap(find.text('Select all'));
@@ -478,87 +497,136 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
-  testWidgets('Settings opens cloud pull route and hosts shortcut pops back', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(391, 623);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Empty hosts opens desktop sync and returns to hosts after import',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 623);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final (server, endpoint) = await tester
-        .runAsync(_startFixtureServer)
-        .then((v) => v!);
-    addTearDown(() => server.close(force: true));
+      final (server, endpoint) = await tester
+          .runAsync(_startFixtureServer)
+          .then((v) => v!);
+      addTearDown(() => server.close(force: true));
 
-    final settings = (await tester.runAsync(AppSettings.load))!;
-    final workspace = (await tester.runAsync(Workspace.load))!;
-    addTearDown(settings.dispose);
-    addTearDown(workspace.dispose);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = (await tester.runAsync(Workspace.load))!;
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
 
-    await settings.setLocale(const Locale('zh'));
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        theme: settings.palette.theme,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: CloudPullBody(
-              settings: settings,
-              workspace: workspace,
-              onOpenHosts: () => Navigator.of(context).maybePop(),
+      await settings.setLocale(const Locale('zh'));
+      FlutterSecureStorage.setMockInitialValues({});
+      final boundary = GlobalKey();
+      final font = Platform.environment['UI_CJK_FONT'];
+      if (font != null) {
+        await tester.runAsync(() async {
+          await (FontLoader('SyncCN')
+                ..addFont(File(font).readAsBytes().then(ByteData.sublistView)))
+              .load();
+        });
+      }
+      Future<void> capture(String name) async {
+        final output = Platform.environment['SYNC_PREVIEW_PNG'];
+        if (output == null) return;
+        await tester.runAsync(() async {
+          final img =
+              await (boundary.currentContext!.findRenderObject()
+                      as RenderRepaintBoundary)
+                  .toImage(pixelRatio: 2);
+          final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+          await File('$output-$name.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          img.dispose();
+        });
+      }
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            theme: settings.palette.theme.copyWith(
+              textTheme: settings.palette.theme.textTheme.apply(
+                fontFamily: font == null ? null : 'SyncCN',
+                fontFamilyFallback: font == null ? null : ['SyncCN'],
+              ),
             ),
+            home: AppShell(settings: settings, workspace: workspace),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      await capture('hosts');
+      await tester.tap(find.text('从桌面同步'));
+      await tester.pumpAndSettle();
+      await capture('sync');
+      expect(find.text('同步源'), findsOneWidget);
+      expect(find.text('服务器地址'), findsOneWidget);
+      expect(find.text('命名空间'), findsOneWidget);
+      expect(find.widgetWithText(FieldRow, '访问令牌'), findsOneWidget);
+      expect(find.text('同步密码'), findsOneWidget);
 
-    expect(find.text('同步源'), findsOneWidget);
-    expect(find.text('服务器地址'), findsOneWidget);
-    expect(find.text('命名空间'), findsOneWidget);
-    expect(find.widgetWithText(FieldRow, '访问令牌'), findsOneWidget);
-    expect(find.text('同步密码'), findsOneWidget);
-
-    await tester.enterText(
-      find.byWidgetPredicate(
-        (w) =>
-            w is TextField &&
-            w.decoration?.hintText == 'https://sync.example.com',
-      ),
-      endpoint,
-    );
-    await tester.enterText(
-      find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.hintText == '如 default',
-      ),
-      'preview space',
-    );
-    final secrets = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.hintText == '必填',
-    );
-    await tester.enterText(secrets.at(0), 'fixture-token');
-    await tester.enterText(secrets.at(1), 'synthetic sync fixture password');
-    await tester.pump();
-
-    await tester.runAsync(() async {
-      await tester.tap(find.text('预览主机'));
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.hintText == 'https://sync.example.com',
+        ),
+        endpoint,
+      );
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.hintText == '如 default',
+        ),
+        'preview space',
+      );
+      final secrets = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.hintText == '必填',
+      );
+      await tester.enterText(secrets.at(0), 'fixture-token');
+      await tester.enterText(secrets.at(1), 'synthetic sync fixture password');
       await tester.pump();
-      for (var i = 0; i < 60; i++) {
-        if (find.text('Desktop host').evaluate().isNotEmpty) break;
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await tester.pump();
-      }
-    });
-    await tester.pumpAndSettle();
 
-    expect(find.text('可添加 1 台 · 共 3 台'), findsOneWidget);
-    expect(find.text('全选'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.ensureVisible(find.text('只读预览 SSH 主机'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('只读预览 SSH 主机'));
+        await tester.pump();
+        for (var i = 0; i < 60; i++) {
+          if (find.text('Desktop host').evaluate().isNotEmpty) break;
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('可添加 1 台 · 共 3 台'), findsOneWidget);
+      expect(find.text('全选'), findsOneWidget);
+      await capture('import');
+      await tester.tap(find.text('全选'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('添加已选 (1)'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('添加已选 (1)'));
+        for (var i = 0; i < 40 && workspace.hosts.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('前往主机列表'));
+      await tester.tap(find.text('前往主机列表'));
+      await tester.pumpAndSettle();
+      expect(find.text('Desktop host'), findsOneWidget);
+      expect(find.text('从桌面同步'), findsNothing);
+      expect(find.byType(CloudPullBody), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

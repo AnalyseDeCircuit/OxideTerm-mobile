@@ -180,6 +180,8 @@ class HostsBody extends StatelessWidget {
     this.query = '',
     this.onConnect,
     this.onManage,
+    this.onAddHost,
+    this.onSync,
     this.onConnectTelnet,
     this.onManageTelnet,
     this.onConnectMosh,
@@ -196,6 +198,7 @@ class HostsBody extends StatelessWidget {
   final AppPalette palette;
   final String? groupId;
   final String query;
+  final VoidCallback? onAddHost, onSync;
   final ValueChanged<HostProfile>? onConnect, onManage;
   final ValueChanged<TelnetProfile>? onConnectTelnet, onManageTelnet;
   final ValueChanged<MoshProfile>? onConnectMosh, onManageMosh;
@@ -343,8 +346,36 @@ class HostsBody extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        if (rows.isEmpty)
-          EmptySurface(totalSaved == 0 ? s.noHosts : s.noMatches, palette: p)
+        if (totalSaved == 0 &&
+            groupId == null &&
+            query.isEmpty &&
+            onAddHost != null &&
+            onSync != null) ...[
+          SectionLabel(s.noHosts, palette: p),
+          const SizedBox(height: 6),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                SettingsRow(
+                  title: s.addHost,
+                  trailing: DesignIcon('plus', color: p.accent),
+                  onTap: onAddHost,
+                ),
+                Hairline(palette: p),
+                SettingsRow(
+                  title: s.syncFromDesktop,
+                  trailing: DesignIcon('chevron', size: 14, color: p.muted),
+                  onTap: onSync,
+                ),
+              ],
+            ),
+          ),
+        ] else if (rows.isEmpty)
+          EmptySurface(
+            totalSaved == 0 && query.isEmpty ? s.noHosts : s.noMatches,
+            palette: p,
+          )
         else
           SurfaceGroup(
             palette: p,

@@ -1375,6 +1375,8 @@ class _AppShellState extends State<AppShell>
         palette: palette,
         query: _query,
         groupId: _groupFilter,
+        onAddHost: _openHostEditor,
+        onSync: () => _openSettingsPage('cloud-pull'),
         onManage: _manageHost,
         onConnectTelnet: _connectTelnet,
         onManageTelnet: _manageTelnet,
@@ -2142,7 +2144,9 @@ class _AppShellState extends State<AppShell>
                             _ => strings.language,
                           },
                           palette: palette,
-                          backLabel: strings.settings,
+                          backLabel: _tab == 0
+                              ? strings.hosts
+                              : strings.settings,
                           onBack: () => Navigator.pop(pageContext),
                           trailing: page != 'theme' && page != 'font'
                               ? null
@@ -2176,6 +2180,7 @@ class _AppShellState extends State<AppShell>
                                 workspace: widget.workspace,
                                 onOpenHosts: () {
                                   Navigator.pop(pageContext);
+                                  _groupFilter = null;
                                   _switchTab(0);
                                 },
                               ),

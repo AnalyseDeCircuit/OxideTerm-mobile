@@ -38,7 +38,15 @@ extension _SyncPanel on _CloudPullBodyState {
     if (kind == 'telnet' && value is Map) {
       final host = value['host']?.toString() ?? '';
       final port = value['port'];
-      return port == 23 || port == null ? host : '$host:$port';
+      return [
+        port == 23 || port == null ? host : '$host:$port',
+        for (final (field, label) in [
+          ('input_line_ending', s.telnetInputEnding),
+          ('output_line_ending', s.telnetOutputEnding),
+        ])
+          if (value[field] != null && value[field] != 'none')
+            '$label: ${value[field].toString().toUpperCase()}',
+      ].join(' · ');
     }
     if (kind == 'mosh' && value is Map) {
       final authType = value['auth_type'] as String? ?? 'password';
@@ -49,7 +57,25 @@ extension _SyncPanel on _CloudPullBodyState {
       final extra = value['empty_password'] == true
           ? ' · ${s.emptyPassword}'
           : '';
-      return "${value['username']}@${value['host']}:$port · $authName$extra";
+      final udp = value['udp_port'] as Map?;
+      return [
+        "${value['username']}@${value['host']}:$port · $authName$extra",
+        if (value['server_executable'] != null &&
+            value['server_executable'] != MoshProfile.defaultServerExecutable)
+          "${s.moshServerPath}: ${value['server_executable']}",
+        if (value['udp_host_override'] != null)
+          "${s.moshUdpHost}: ${value['udp_host_override']}",
+        if (udp?['mode'] == 'fixed') "${s.moshUdpPort}: ${udp!['port']}",
+        if (udp?['mode'] == 'range')
+          "${s.moshUdpPort}: ${udp!['start']}–${udp['end']}",
+        if (value['ip_family'] == 'ipv4') 'IPv4',
+        if (value['ip_family'] == 'ipv6') 'IPv6',
+        if (value['prediction'] == 'always')
+          '${s.moshPrediction}: ${s.moshPredictAlways}',
+        if (value['prediction'] == 'never')
+          '${s.moshPrediction}: ${s.moshPredictNever}',
+        if (value['locale'] != null) "${s.moshLocale}: ${value['locale']}",
+      ].join(' · ');
     }
     if (value is Map && value.containsKey('target')) {
       String endpoint(Map e) =>
@@ -114,8 +140,41 @@ extension _SyncPanel on _CloudPullBodyState {
     'quick_command' => s.quickCommands,
     'telnet' => 'Telnet',
     'mosh' => 'Mosh',
-    _ => '',
+    _ => 'SSH',
   };
+
+  String _skipReason(AppLocalizations s, String reason) => switch (reason) {
+    'proxy' => s.cloudSkipProxy,
+    'authentication' => s.cloudSkipAuth,
+    'ssh_options' => s.cloudSkipSsh,
+    'jump' => s.jumpUnavailable,
+    'mosh_jump' => s.moshJumpUnsupported,
+    'rebind' => s.cloudSkipRebind,
+    'owner' => s.cloudSkipOwner,
+    'socks' => s.cloudSkipSocks,
+    'command' => s.cloudSkipCommand,
+    'pre_connect' => s.cloudSkipPreConnect,
+    _ => s.cloudSkipInvalid,
+  };
+
+  String _skippedTitle(Map item) {
+    final id = item['id'];
+    final remote = item['name'] as String?;
+    if (remote != null && remote.trim().isNotEmpty) return remote;
+    final workspace = widget.workspace;
+    final local = switch (item['kind']) {
+      'forward' =>
+        workspace.tunnelRules.where((r) => r.id == id).firstOrNull?.label,
+      'quick_command' =>
+        workspace.quickCommands.where((r) => r.id == id).firstOrNull?.name,
+      'telnet' =>
+        workspace.telnetProfiles.where((r) => r.id == id).firstOrNull?.name,
+      'mosh' =>
+        workspace.moshProfiles.where((r) => r.id == id).firstOrNull?.name,
+      _ => workspace.hosts.where((r) => r.id == id).firstOrNull?.name,
+    };
+    return local ?? id as String;
+  }
 
   bool _needsLocalKeyForInbound(String id, Map<String, dynamic> merged) {
     final host = syncUpdates(widget.workspace, merged, [id]).single.host;
@@ -211,68 +270,8 @@ extension _SyncPanel on _CloudPullBodyState {
       (c) => _stagedChoices.containsKey((c as Map)['token'] as String),
     );
     final hostContext = merged.isEmpty ? cloud : merged;
-    final excludedItems = <(String, String, String)>[
-      for (final rawId in (preview?['excluded'] as List?) ?? const [])
-        (
-          'connection',
-          rawId.toString(),
-          _itemTitle(
-            'connection',
-            rawId.toString(),
-            local[rawId.toString()] as Map?,
-            cloud[rawId.toString()] as Map?,
-            hostContext,
-          ),
-        ),
-      for (final rawId in (forwardsSection['excluded'] as List?) ?? const [])
-        (
-          'forward',
-          rawId.toString(),
-          _itemTitle(
-            'forward',
-            rawId.toString(),
-            localForwards[rawId.toString()] as Map?,
-            cloudForwards[rawId.toString()] as Map?,
-            hostContext,
-          ),
-        ),
-      for (final rawId in (commandsSection['excluded'] as List?) ?? const [])
-        (
-          'quick_command',
-          rawId.toString(),
-          _itemTitle(
-            'quick_command',
-            rawId.toString(),
-            localCommands[rawId.toString()] as Map?,
-            cloudCommands[rawId.toString()] as Map?,
-            hostContext,
-          ),
-        ),
-      for (final rawId in (telnetsSection['excluded'] as List?) ?? const [])
-        (
-          'telnet',
-          rawId.toString(),
-          _itemTitle(
-            'telnet',
-            rawId.toString(),
-            localTelnets[rawId.toString()] as Map?,
-            cloudTelnets[rawId.toString()] as Map?,
-            hostContext,
-          ),
-        ),
-      for (final rawId in (moshesSection['excluded'] as List?) ?? const [])
-        (
-          'mosh',
-          rawId.toString(),
-          _itemTitle(
-            'mosh',
-            rawId.toString(),
-            localMoshes[rawId.toString()] as Map?,
-            cloudMoshes[rawId.toString()] as Map?,
-            hostContext,
-          ),
-        ),
-    ];
+    final excludedItems = (preview?['skipped'] as List? ?? const [])
+        .cast<Map>();
     final resolved = preview?['resolved'] as bool? ?? false;
     final stale = !w.pending && widget.workspace.revision != _revision;
 
@@ -399,17 +398,7 @@ extension _SyncPanel on _CloudPullBodyState {
       ];
     }
 
-    final errorMessage = stale
-        ? s.syncRefresh
-        : _failure == CloudPullFailure.authorization
-        ? _writeAccessMessage(s)
-        : _saveFailed
-        ? s.cloudSaveError
-        : _failure == CloudPullFailure.network
-        ? s.cloudNetworkError
-        : _failure != null
-        ? s.cloudInvalidSnapshot
-        : null;
+    final errorMessage = stale ? s.syncRefresh : _errorMessage(s);
 
     return [
       if (!w.pending) ...[
@@ -425,6 +414,7 @@ extension _SyncPanel on _CloudPullBodyState {
           SurfaceGroup(
             palette: p,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (index, entry) in excludedItems.indexed) ...[
                   if (index != 0) Hairline(palette: p),
@@ -433,30 +423,23 @@ extension _SyncPanel on _CloudPullBodyState {
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (entry.$1 != 'connection')
-                            _pillTag(
-                              label: _kindTag(entry.$1, s),
-                              fg: p.secondary,
-                              bg: p.colors['ui-inset-well']!,
-                            ),
-                          Text(
-                            entry.$3,
-                            style: TextStyle(fontSize: 14, color: p.secondary),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${_kindTag(entry['kind'] as String, s)} · ${_skippedTitle(entry)}',
+                          style: TextStyle(fontSize: 14, color: p.ink),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _skipReason(s, entry['reason'] as String),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: p.secondary,
                           ),
-                          _pillTag(
-                            label: s.cloudUnsupported,
-                            fg: p.muted,
-                            bg: p.colors['ui-inset-well']!,
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -601,26 +584,24 @@ extension _SyncPanel on _CloudPullBodyState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _pillTag(label: badgeLabel, fg: badgeFg, bg: badgeBg),
-              if (kind != 'connection') ...[
-                const SizedBox(width: 6),
+              if (kind != 'connection')
                 _pillTag(
                   label: _kindTag(kind, s),
                   fg: p.secondary,
                   bg: p.colors['ui-inset-well']!,
                 ),
-              ],
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w500,
-                    color: p.ink,
-                  ),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: p.ink,
                 ),
               ),
             ],

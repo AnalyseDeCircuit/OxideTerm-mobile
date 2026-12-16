@@ -112,16 +112,47 @@ pub struct LocalMosh {
     locale: Option<String>,
 }
 
+// Only send stable reasons to the UI, never raw configuration or error text.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Skip {
+    Proxy,
+    Authentication,
+    SshOptions,
+    Jump,
+    MoshJump,
+    Rebind,
+    Owner,
+    Socks,
+    Command,
+    PreConnect,
+    Invalid,
+}
+impl std::fmt::Display for Skip {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl Skip {
+    fn from_error(error: &anyhow::Error) -> Self {
+        error
+            .downcast_ref::<Self>()
+            .copied()
+            .unwrap_or(Self::Invalid)
+    }
+}
+
 fn check(e: &Endpoint) -> Result<()> {
     ensure!(
-        !e.host.is_empty()
-            && e.port > 0
-            && !e.username.is_empty()
-            && matches!(
-                e.auth_type.as_str(),
-                "key" | "password" | "keyboard_interactive"
-            ),
+        !e.host.is_empty() && e.port > 0 && !e.username.is_empty(),
         "Invalid SSH endpoint"
+    );
+    ensure!(
+        matches!(
+            e.auth_type.as_str(),
+            "key" | "password" | "keyboard_interactive"
+        ),
+        Skip::Authentication
     );
     Ok(())
 }
@@ -129,6 +160,7 @@ fn portable(v: &Value) -> Result<Endpoint> {
     let auth = v["auth_type"]
         .as_str()
         .ok_or_else(|| anyhow::anyhow!("Missing authentication"))?;
+    ensure!(v["gssapi_authentication"] != true, Skip::Authentication);
     let ep = Endpoint {
         host: v["host"].as_str().unwrap_or_default().into(),
         port: v["port"]
@@ -141,13 +173,12 @@ fn portable(v: &Value) -> Result<Endpoint> {
     };
     check(&ep)?;
     ensure!(
-        v["gssapi_authentication"] != true
-            && v["legacy_ssh_compatibility"] != true
+        v["legacy_ssh_compatibility"] != true
             && v["agent_forwarding"] != true
             && v["ssh_algorithms"]
                 .as_object()
                 .is_none_or(|m| m.values().all(|x| x.as_array().is_some_and(Vec::is_empty))),
-        "Unsupported SSH configuration"
+        Skip::SshOptions
     );
     Ok(ep)
 }
@@ -165,7 +196,7 @@ fn configuration_view(config: &Value) -> Result<Value> {
             None | Some("direct" | "use_global")
         ) && config["proxy_command"].is_null()
             && config["options"]["proxy_command"].is_null(),
-        "Unsupported proxy"
+        Skip::Proxy
     );
     Ok(
         json!({"target":portable(config)?, "hops":chain(config)?.iter().map(portable).collect::<Result<Vec<_>>>()?}),
@@ -194,7 +225,7 @@ fn endpoint(base: Option<&Value>, e: &Endpoint) -> Result<Value> {
             .iter()
             .any(|k| !out[k].is_null())
         {
-            bail!("Rebind desktop credentials before changing this endpoint");
+            bail!(Skip::Rebind);
         }
     }
     out["host"] = json!(e.host);
@@ -244,7 +275,7 @@ fn config(base: Option<&Value>, host: &LocalHost, created: &str) -> Result<Value
                         ) || v.is_null()
                             || v.as_bool() == Some(false)
                             || v.as_array().is_some_and(Vec::is_empty))),
-                    "Ambiguous desktop jump configuration"
+                    Skip::Jump
                 );
             }
         }
@@ -255,7 +286,7 @@ fn config(base: Option<&Value>, host: &LocalHost, created: &str) -> Result<Value
                 .enumerate()
                 .filter(|(_, o)| o.host == e.host && o.port == e.port && o.username == e.username);
             let i = found.next().map(|(i, _)| i);
-            ensure!(found.next().is_none(), "Ambiguous jump host identity");
+            ensure!(found.next().is_none(), Skip::Jump);
             mapped.push(endpoint(i.map(|i| &hops[i]), e)?);
         }
         out["proxy_chain"] = json!(mapped);
@@ -323,10 +354,7 @@ fn forward_view(config: &Value) -> Result<ForwardView> {
         .and_then(|n| n.try_into().ok())
         .unwrap_or(0);
     if forward_type == "dynamic" {
-        ensure!(
-            is_loopback(&bind_address),
-            "Unsupported non-loopback SOCKS5 bind address"
-        );
+        ensure!(is_loopback(&bind_address), Skip::Socks);
     } else {
         ensure!(
             !target_host.is_empty() && target_port > 0,
@@ -411,10 +439,10 @@ fn command_view(config: &Value) -> Result<CommandView> {
     let body = config["body"]
         .as_str()
         .ok_or_else(|| anyhow::anyhow!("Missing quick command body"))?;
-    ensure!(can_insert_command(body), "Unsupported quick command text");
+    ensure!(can_insert_command(body), Skip::Command);
     if let Some(protocols) = config["availability"]["protocols"].as_array() {
         if !protocols.is_empty() && !protocols.iter().any(|p| p.as_str() == Some("ssh")) {
-            bail!("Unsupported quick command protocol");
+            bail!(Skip::Command);
         }
     }
     ensure!(
@@ -470,10 +498,14 @@ fn telnet_view(config: &Value) -> Result<TelnetView> {
         matches!(
             config["upstream_proxy"]["mode"].as_str(),
             None | Some("direct" | "use_global")
-        ) && config["pre_connect_command"]
+        ),
+        Skip::Proxy
+    );
+    ensure!(
+        config["pre_connect_command"]
             .as_str()
             .is_none_or(|s| s.trim().is_empty()),
-        "Unsupported Telnet configuration"
+        Skip::PreConnect
     );
     let host = config["host"].as_str().unwrap_or_default().trim();
     let port: u16 = config["port"]
@@ -574,15 +606,21 @@ fn normalize_mosh_prediction(value: Option<&str>) -> Result<String> {
 }
 fn mosh_view(config: &Value) -> Result<MoshView> {
     ensure!(
-        config["proxy_chain"].as_array().is_none_or(Vec::is_empty)
-            && config["legacy_ssh_compatibility"] != true
+        config["proxy_chain"].as_array().is_none_or(Vec::is_empty),
+        Skip::MoshJump
+    );
+    ensure!(
+        config["legacy_ssh_compatibility"] != true
             && config["ssh_algorithms"]
                 .as_object()
-                .is_none_or(|m| m.values().all(|x| x.as_array().is_some_and(Vec::is_empty)))
-            && config["pre_connect_command"]
-                .as_str()
-                .is_none_or(|s| s.trim().is_empty()),
-        "Unsupported Mosh configuration"
+                .is_none_or(|m| m.values().all(|x| x.as_array().is_some_and(Vec::is_empty))),
+        Skip::SshOptions
+    );
+    ensure!(
+        config["pre_connect_command"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty()),
+        Skip::PreConnect
     );
     let host = config["host"].as_str().unwrap_or_default().trim();
     let ssh_port: u16 = config["ssh_port"]
@@ -602,7 +640,7 @@ fn mosh_view(config: &Value) -> Result<MoshView> {
         "password" => ("password", auth["empty_password"] == true),
         "key" | "managed_key" => ("key", false),
         "keyboard_interactive" => ("keyboard_interactive", false),
-        _ => bail!("Unsupported Mosh authentication"),
+        _ => bail!(Skip::Authentication),
     };
     let server_executable = config["server_executable"]
         .as_str()
@@ -683,7 +721,7 @@ fn mosh_config(base: Option<&Value>, m: &LocalMosh, created: &str) -> Result<Val
             != (view.host.as_str(), view.ssh_port, view.username.as_str())
             && mosh_auth_has_desktop_credentials(&out["auth"])
         {
-            bail!("Rebind desktop Mosh credentials before changing this endpoint");
+            bail!(Skip::Rebind);
         }
     }
     out["host"] = json!(view.host);
@@ -794,7 +832,7 @@ pub struct Session {
     incoming: oxideterm_sync_core::SyncReplica,
     local: Option<SyncValues>,
     changed: BTreeSet<(String, String)>,
-    excluded: BTreeSet<(String, String)>,
+    excluded: BTreeMap<(String, String), Skip>,
     resolved: bool,
 }
 impl Session {
@@ -804,7 +842,7 @@ impl Session {
             incoming: oxideterm_sync_core::SyncReplica::new(uuid::Uuid::nil()),
             local: None,
             changed: BTreeSet::new(),
-            excluded: BTreeSet::new(),
+            excluded: BTreeMap::new(),
             resolved: false,
         }
     }
@@ -832,26 +870,30 @@ impl Session {
         )?;
         for (f, v) in &remote {
             if f.group == "configuration"
-                && display(&f.resource.kind, "configuration", Some(v)).is_err()
+                && let Err(error) = display(&f.resource.kind, "configuration", Some(v))
             {
-                self.excluded
-                    .insert((f.resource.kind.clone(), f.resource.id.clone()));
+                self.excluded.insert(
+                    (f.resource.kind.clone(), f.resource.id.clone()),
+                    Skip::from_error(&error),
+                );
             }
         }
         for c in self.incoming.conflicts()? {
             if is_synced_kind(&c.field.resource.kind)
                 && c.field.group == "configuration"
-                && c.candidates.iter().any(|v| {
+                && let Some(error) = c.candidates.iter().find_map(|v| {
                     display(
                         &c.field.resource.kind,
                         "configuration",
                         self.incoming.candidate_value(v),
                     )
-                    .is_err()
+                    .err()
                 })
             {
-                self.excluded
-                    .insert((c.field.resource.kind.clone(), c.field.resource.id.clone()));
+                self.excluded.insert(
+                    (c.field.resource.kind.clone(), c.field.resource.id.clone()),
+                    Skip::from_error(&error),
+                );
             }
         }
         let mut current = SyncValues::new();
@@ -864,8 +906,8 @@ impl Session {
             );
             let id = &h.id;
             let key = ("connection".into(), id.clone());
-            if h.invalid || self.excluded.contains(&key) {
-                self.excluded.insert(key);
+            if h.invalid || self.excluded.contains_key(&key) {
+                self.excluded.entry(key).or_insert(Skip::Jump);
                 continue;
             }
             current.insert(field(id, "$present"), FieldValue::encode(&true)?);
@@ -885,8 +927,8 @@ impl Session {
                 .transpose()?;
             let configuration = match config(prev.as_ref(), &h, created) {
                 Ok(v) => v,
-                Err(_) if prev.is_some() => {
-                    self.excluded.insert(key);
+                Err(error) if prev.is_some() => {
+                    self.excluded.insert(key, Skip::from_error(&error));
                     current.retain(|f, _| f.resource != resource_of("connection", id));
                     continue;
                 }
@@ -910,10 +952,10 @@ impl Session {
                 if let Ok(fv) = v.decode::<Value>().and_then(|val| forward_view(&val)) {
                     if self
                         .excluded
-                        .contains(&("connection".into(), fv.owner_connection_id))
+                        .contains_key(&("connection".into(), fv.owner_connection_id))
                     {
                         self.excluded
-                            .insert(("forward".into(), f.resource.id.clone()));
+                            .insert(("forward".into(), f.resource.id.clone()), Skip::Owner);
                     }
                 }
             }
@@ -927,11 +969,11 @@ impl Session {
                         .and_then(|val| forward_view(&val).ok())
                         .is_some_and(|fv| {
                             self.excluded
-                                .contains(&("connection".into(), fv.owner_connection_id))
+                                .contains_key(&("connection".into(), fv.owner_connection_id))
                         })
                 }) {
                     self.excluded
-                        .insert(("forward".into(), c.field.resource.id.clone()));
+                        .insert(("forward".into(), c.field.resource.id.clone()), Skip::Owner);
                 }
             }
         }
@@ -942,8 +984,8 @@ impl Session {
             );
             let id = &fwd.id;
             let key = ("forward".into(), id.clone());
-            if self.excluded.contains(&key) || !valid_local_hosts.contains(&fwd.host_id) {
-                self.excluded.insert(key);
+            if self.excluded.contains_key(&key) || !valid_local_hosts.contains(&fwd.host_id) {
+                self.excluded.entry(key).or_insert(Skip::Owner);
                 continue;
             }
             let prev = base
@@ -953,8 +995,8 @@ impl Session {
                 .transpose()?;
             let configuration = match forward_config(prev.as_ref(), &fwd, created) {
                 Ok(v) => v,
-                Err(_) if prev.is_some() => {
-                    self.excluded.insert(key);
+                Err(error) if prev.is_some() => {
+                    self.excluded.insert(key, Skip::from_error(&error));
                     continue;
                 }
                 Err(e) => return Err(e),
@@ -986,7 +1028,7 @@ impl Session {
             );
             let id = &cmd.id;
             let key = ("quick_command".into(), id.clone());
-            if self.excluded.contains(&key) {
+            if self.excluded.contains_key(&key) {
                 continue;
             }
             let prev = base
@@ -996,8 +1038,8 @@ impl Session {
                 .transpose()?;
             let configuration = match command_config(prev.as_ref(), &cmd, created_ms) {
                 Ok(v) => v,
-                Err(_) if prev.is_some() => {
-                    self.excluded.insert(key);
+                Err(error) if prev.is_some() => {
+                    self.excluded.insert(key, Skip::from_error(&error));
                     continue;
                 }
                 Err(e) => return Err(e),
@@ -1022,7 +1064,7 @@ impl Session {
             );
             let id = &t.id;
             let key = ("telnet".into(), id.clone());
-            if self.excluded.contains(&key) {
+            if self.excluded.contains_key(&key) {
                 continue;
             }
             let prev = base
@@ -1032,8 +1074,8 @@ impl Session {
                 .transpose()?;
             let configuration = match telnet_config(prev.as_ref(), &t, created) {
                 Ok(v) => v,
-                Err(_) if prev.is_some() => {
-                    self.excluded.insert(key);
+                Err(error) if prev.is_some() => {
+                    self.excluded.insert(key, Skip::from_error(&error));
                     continue;
                 }
                 Err(e) => return Err(e),
@@ -1066,7 +1108,7 @@ impl Session {
             );
             let id = &m.id;
             let key = ("mosh".into(), id.clone());
-            if self.excluded.contains(&key) {
+            if self.excluded.contains_key(&key) {
                 continue;
             }
             let prev = base
@@ -1076,8 +1118,8 @@ impl Session {
                 .transpose()?;
             let configuration = match mosh_config(prev.as_ref(), &m, created) {
                 Ok(v) => v,
-                Err(_) if prev.is_some() => {
-                    self.excluded.insert(key);
+                Err(error) if prev.is_some() => {
+                    self.excluded.insert(key, Skip::from_error(&error));
                     continue;
                 }
                 Err(e) => return Err(e),
@@ -1103,7 +1145,7 @@ impl Session {
         let mut selected = BTreeSet::new();
         for (f, v) in &base {
             let key = (f.resource.kind.clone(), f.resource.id.clone());
-            if self.excluded.contains(&key) || (seen.contains(&key) && !owned(f)) {
+            if self.excluded.contains_key(&key) || (seen.contains(&key) && !owned(f)) {
                 current.insert(f.clone(), v.clone());
             }
         }
@@ -1167,7 +1209,7 @@ impl Session {
                 owned(&c.field)
                     && !self
                         .excluded
-                        .contains(&(c.field.resource.kind.clone(), c.field.resource.id.clone()))
+                        .contains_key(&(c.field.resource.kind.clone(), c.field.resource.id.clone()))
             })
             .collect())
     }
@@ -1175,7 +1217,7 @@ impl Session {
         let replica = self.store.edit()?.replica_mut();
         let mut deleted = Vec::new();
         for r in replica.resources()?.into_iter().filter(|r| r.kind == kind) {
-            if self.excluded.contains(&(kind.into(), r.id.clone())) {
+            if self.excluded.contains_key(&(kind.into(), r.id.clone())) {
                 continue;
             }
             let presence = replica.field_values(&SyncField::presence(r.clone()))?;
@@ -1194,7 +1236,7 @@ impl Session {
                 && f.group == "configuration"
                 && !self
                     .excluded
-                    .contains(&("connection".into(), f.resource.id.clone()))
+                    .contains_key(&("connection".into(), f.resource.id.clone()))
                 && values
                     .get(&field(&f.resource.id, "$present"))
                     .and_then(|p| p.decode::<bool>().ok())
@@ -1244,7 +1286,7 @@ impl Session {
         supported.retain(|f, _| {
             let kind = f.resource.kind.as_str();
             let id = f.resource.id.as_str();
-            if self.excluded.contains(&(kind.into(), id.into())) {
+            if self.excluded.contains_key(&(kind.into(), id.into())) {
                 return false;
             }
             match kind {
@@ -1306,7 +1348,7 @@ impl Session {
         let local_values = self.local.as_ref().unwrap();
         let excluded_for = |kind: &str| -> Vec<&str> {
             self.excluded
-                .iter()
+                .keys()
                 .filter(|(k, _)| k == kind)
                 .map(|(_, id)| id.as_str())
                 .collect()
@@ -1318,7 +1360,21 @@ impl Session {
                 .map(|(_, id)| id.as_str())
                 .collect()
         };
+        let mut skipped = Vec::new();
+        for ((kind, id), reason) in &self.excluded {
+            let label = if kind == "forward" {
+                "description"
+            } else {
+                "name"
+            };
+            let field = field_of(kind, id, label);
+            let name = cloud_all
+                .get(&field)
+                .and_then(|value| value.decode::<String>().ok());
+            skipped.push(json!({"kind": kind, "id": id, "name": name, "reason": reason}));
+        }
         Ok(json!({
+            "skipped": skipped,
             "excluded": excluded_for("connection"),
             "deleted": deleted_hosts,
             "cloud": projection("connection", &cloud)?,
@@ -1557,13 +1613,13 @@ impl Session {
             let key = (f.resource.kind.clone(), f.resource.id.clone());
             if f.resource.kind == "forward"
                 && f.group == "configuration"
-                && !self.excluded.contains(&key)
+                && !self.excluded.contains_key(&key)
             {
                 if let Ok(fv) = v.decode::<Value>().and_then(|raw| forward_view(&raw)) {
                     if !active_hosts.contains(&fv.owner_connection_id)
                         && !self
                             .excluded
-                            .contains(&("connection".into(), fv.owner_connection_id))
+                            .contains_key(&("connection".into(), fv.owner_connection_id))
                     {
                         orphan_forwards.push(f.resource.clone());
                     }
@@ -1601,7 +1657,7 @@ impl Session {
         values.retain(|f, _| {
             !self
                 .excluded
-                .contains(&(f.resource.kind.clone(), f.resource.id.clone()))
+                .contains_key(&(f.resource.kind.clone(), f.resource.id.clone()))
         });
         projection("connection", &values)?;
         projection("forward", &values)?;
@@ -1611,7 +1667,7 @@ impl Session {
         for (f, v) in self.store.effective() {
             if self
                 .excluded
-                .contains(&(f.resource.kind.clone(), f.resource.id.clone()))
+                .contains_key(&(f.resource.kind.clone(), f.resource.id.clone()))
             {
                 values.insert(f.clone(), v.clone());
             }
@@ -1924,6 +1980,13 @@ mod tests {
         let preview = session.preview().unwrap();
         assert!(preview["merged"]["h1"].is_object());
         assert_eq!(preview["excluded"], json!(["h_bad"]));
+        assert_eq!(
+            preview["skipped"][0],
+            json!({"kind":"connection","id":"h_bad","name":"ProxyCmd","reason":"proxy"})
+        );
+        assert_eq!(preview["skipped"][1]["reason"], "owner");
+        assert_eq!(preview["skipped"][2]["reason"], "socks");
+        assert_eq!(preview["skipped"][3]["reason"], "command");
         assert_eq!(
             preview["forwards"]["excluded"],
             json!(["f_bad_host", "f_bad_socks"])

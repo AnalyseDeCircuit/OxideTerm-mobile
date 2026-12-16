@@ -86,7 +86,8 @@ void main() {
         unorderedEquals(['ssh-test', 'conflict-test', 'proxy-test']),
       );
       expect(rows['conflict-test']!.block, SshImportBlock.conflict);
-      expect(rows['proxy-test']!.block, SshImportBlock.unsupported);
+      expect(rows['proxy-test']!.block, SshImportBlock.proxy);
+      expect(rows['proxy-test']!.host, isNull);
       final incoming = rows['ssh-test']!;
       final host = incoming.host!;
       expect(host.name, 'Desktop host');
