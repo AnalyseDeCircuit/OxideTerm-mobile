@@ -210,6 +210,15 @@ extension _SyncPanel on _CloudPullBodyState {
           border: p.accent.withValues(alpha: .35),
         ),
         const SizedBox(height: 16),
+        if (widget.onBindKeys != null) ...[
+          ActionButton(
+            label: s.bindLocalKey,
+            icon: 'key',
+            palette: p,
+            onPressed: widget.onBindKeys,
+          ),
+          const SizedBox(height: 8),
+        ],
         if (widget.onOpenHosts != null) ...[
           ActionButton(
             label: s.cloudViewHosts,

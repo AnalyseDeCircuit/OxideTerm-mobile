@@ -34,7 +34,15 @@ class HostProfile {
     return '$username@$host${port == 22 ? '' : ':$port'}';
   }
 
-  HostProfile withGroup(String? id) => HostProfile(
+  HostProfile withGroup(String? id) => _copy(id, keyId, proxyChain);
+
+  HostProfile withLocalKeys(String? key, List<JumpHop> hops) =>
+      _copy(groupId, key, List.unmodifiable(hops));
+
+  bool referencesKey(String key) =>
+      keyId == key || proxyChain.any((hop) => hop.keyId == key);
+
+  HostProfile _copy(String? id, String? key, List<JumpHop> hops) => HostProfile(
     id: this.id,
     name: name,
     address: address,
@@ -42,9 +50,9 @@ class HostProfile {
     username: username,
     authentication: authentication,
     groupId: id,
-    keyId: keyId,
+    keyId: key,
     jumpHostId: jumpHostId,
-    proxyChain: proxyChain,
+    proxyChain: hops,
     useEmptyPassword: useEmptyPassword,
   );
 
@@ -115,6 +123,18 @@ class JumpHop {
   final Authentication authentication;
   final String? keyId, sourceHostId;
   final bool useEmptyPassword;
+
+  JumpHop withKey(String key) => JumpHop(
+    id: id,
+    name: name,
+    address: address,
+    port: port,
+    username: username,
+    authentication: authentication,
+    keyId: key,
+    useEmptyPassword: useEmptyPassword,
+    sourceHostId: sourceHostId,
+  );
 
   HostProfile get profile => HostProfile(
     id: id,

@@ -78,6 +78,8 @@
   "backgroundImageStrength": "图片强度",
   "restoreTerminalSolid": "恢复纯色",
   "terminalBackgroundInvalid": "无法使用这张图片，请换一张试试。",
+  "bindLocalKey": "绑定本机密钥",
+  "unboundTargets": "待绑定的连接",
   "addHost": "添加主机",
   "syncFromDesktop": "从桌面同步",
   "cloudEndpointError": "请输入有效的 HTTPS 地址，不要包含账号密码、查询参数或片段。",

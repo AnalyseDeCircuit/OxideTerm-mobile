@@ -78,6 +78,8 @@
   "backgroundImageStrength": "圖片強度",
   "restoreTerminalSolid": "恢復純色",
   "terminalBackgroundInvalid": "無法使用這張圖片，請換一張試試。",
+  "bindLocalKey": "綁定本機金鑰",
+  "unboundTargets": "待綁定的連線",
   "addHost": "新增主機",
   "syncFromDesktop": "從桌面版同步",
   "cloudEndpointError": "請輸入有效的 HTTPS 位址，不要包含帳號密碼、查詢參數或片段。",

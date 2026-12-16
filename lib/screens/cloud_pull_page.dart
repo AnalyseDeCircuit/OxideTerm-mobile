@@ -29,11 +29,13 @@ class CloudPullBody extends StatefulWidget {
     required this.settings,
     required this.workspace,
     this.onOpenHosts,
+    this.onBindKeys,
   });
 
   final AppSettings settings;
   final Workspace workspace;
   final VoidCallback? onOpenHosts;
+  final VoidCallback? onBindKeys;
 
   @override
   State<CloudPullBody> createState() => _CloudPullBodyState();
@@ -927,6 +929,15 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           border: p.accent.withValues(alpha: .35),
         ),
         const SizedBox(height: 12),
+      ],
+      if (_lastAddedCount > 0 && widget.onBindKeys != null) ...[
+        ActionButton(
+          label: s.bindLocalKey,
+          icon: 'key',
+          palette: p,
+          onPressed: _busy ? null : widget.onBindKeys,
+        ),
+        const SizedBox(height: 8),
       ],
       if (selectableIds.isNotEmpty) ...[
         ActionButton(

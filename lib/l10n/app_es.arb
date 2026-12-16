@@ -78,6 +78,8 @@
   "backgroundImageStrength": "Intensidad de la imagen",
   "restoreTerminalSolid": "Restaurar color sólido",
   "terminalBackgroundInvalid": "No se pudo usar la imagen. Elige otra.",
+  "bindLocalKey": "Vincular clave local",
+  "unboundTargets": "Conexiones sin clave",
   "addHost": "Añadir host",
   "syncFromDesktop": "Sincronizar desde el escritorio",
   "cloudEndpointError": "Introduce una URL HTTPS válida sin credenciales, parámetros ni fragmento.",

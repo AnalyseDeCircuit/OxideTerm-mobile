@@ -482,6 +482,7 @@ class KeysBody extends StatelessWidget {
     this.hosts = const [],
     this.onKey,
     this.onKnownHost,
+    this.onBindKeys,
     this.error,
   });
   final AppPalette palette;
@@ -491,6 +492,7 @@ class KeysBody extends StatelessWidget {
   final List<HostProfile> hosts;
   final ValueChanged<PrivateKeyInfo>? onKey;
   final ValueChanged<KnownHostInfo>? onKnownHost;
+  final VoidCallback? onBindKeys;
   final String? error;
   String _shortFingerprint(String value) => value.length > 26
       ? '${value.substring(0, 14)}…${value.substring(value.length - 6)}'
@@ -501,6 +503,15 @@ class KeysBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
+        if (!known && onBindKeys != null) ...[
+          ActionButton(
+            label: s.bindLocalKey,
+            palette: palette,
+            icon: 'key',
+            onPressed: onBindKeys,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (error != null)
           EmptySurface(error!, palette: palette)
         else if (known ? knownHosts.isEmpty : keys.isEmpty)
@@ -545,9 +556,11 @@ class KeysBody extends StatelessWidget {
                           '${_shortFingerprint(keys[i].fingerprint)} · ${keys[i].encrypted ? (keys[i].passphraseSaved ? s.passphraseSaved : s.passphraseProtected) : s.systemSecureStorage}',
                       icon: 'key',
                       badge: keys[i].algorithm,
-                      extraBadge: hosts.any((h) => h.keyId == keys[i].id)
+                      extraBadge: hosts.any((h) => h.referencesKey(keys[i].id))
                           ? s.keyReferenceCount(
-                              hosts.where((h) => h.keyId == keys[i].id).length,
+                              hosts
+                                  .where((h) => h.referencesKey(keys[i].id))
+                                  .length,
                             )
                           : null,
                       palette: palette,

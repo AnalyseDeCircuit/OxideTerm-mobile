@@ -14,6 +14,9 @@ import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/app_shell.dart';
 import 'package:oxideterm_mobile/screens/cloud_pull_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/cloud_sync/workspace_sync.dart';
+import 'package:oxideterm_mobile/workspace/host_profile.dart';
+import 'package:oxideterm_mobile/workspace/mosh_profile.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -516,7 +519,20 @@ void main() {
       addTearDown(workspace.dispose);
 
       await settings.setLocale(const Locale('zh'));
-      FlutterSecureStorage.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({
+        'key-index': jsonEncode([
+          {
+            'id': 'local-only-key',
+            'name': 'Work',
+            'algorithm': 'Ed25519',
+            'fingerprint': 'SHA256:fixture',
+            'encrypted': false,
+            'passphraseSaved': false,
+            'publicKey': '',
+            'signatureType': 'ssh-ed25519',
+          },
+        ]),
+      });
       final boundary = GlobalKey();
       final font = Platform.environment['UI_CJK_FONT'];
       if (font != null) {
@@ -620,6 +636,49 @@ void main() {
         }
       });
       await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => workspace.saveMoshProfile(
+          const MoshProfile(
+            id: 'mosh',
+            name: 'Lab',
+            address: '192.0.2.33',
+            username: 'admin',
+            authentication: Authentication.key,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('绑定本机密钥'));
+      await tester.tap(find.text('绑定本机密钥'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work · Ed25519'));
+      await tester.tap(find.text('jump2@192.0.2.11:2200'));
+      await tester.tap(find.text('admin@192.0.2.33'));
+      await tester.pumpAndSettle();
+      await capture('bind');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('绑定本机密钥 (2)'));
+        for (
+          var i = 0;
+          i < 40 && workspace.moshProfiles.single.keyId == null;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      final restored = (await tester.runAsync(Workspace.load))!;
+      addTearDown(restored.dispose);
+      final host = restored.hosts.single;
+      expect(host.keyId, isNull);
+      expect(host.proxyChain.map((h) => h.keyId), [null, 'local-only-key']);
+      expect(restored.moshProfiles.single.keyId, 'local-only-key');
+      expect(
+        jsonEncode([localSyncHosts(restored), localSyncMoshes(restored)]),
+        isNot(contains('local-only-key')),
+      );
+      expect(find.text('绑定本机密钥'), findsNothing);
       await tester.ensureVisible(find.text('前往主机列表'));
       await tester.tap(find.text('前往主机列表'));
       await tester.pumpAndSettle();

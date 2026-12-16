@@ -78,6 +78,8 @@
   "backgroundImageStrength": "이미지 강도",
   "restoreTerminalSolid": "단색으로 복원",
   "terminalBackgroundInvalid": "이 이미지를 사용할 수 없습니다. 다른 이미지를 선택해 주세요.",
+  "bindLocalKey": "로컬 키 연결",
+  "unboundTargets": "키가 없는 연결",
   "addHost": "호스트 추가",
   "syncFromDesktop": "데스크톱에서 동기화",
   "cloudEndpointError": "인증 정보, 쿼리, 프래그먼트가 없는 올바른 HTTPS 주소를 입력하세요.",

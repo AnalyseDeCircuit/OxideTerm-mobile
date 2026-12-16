@@ -498,6 +498,14 @@
   "@cloudViewHosts": {
     "description": "Cloud pull: navigate to Hosts tab after import."
   },
+  "bindLocalKey": "Bind local key",
+  "@bindLocalKey": {
+    "description": "Local key selection: bindLocalKey."
+  },
+  "unboundTargets": "Unbound targets",
+  "@unboundTargets": {
+    "description": "Local key selection: unboundTargets."
+  },
   "addHost": "Add host",
   "@addHost": {
     "description": "Host list empty state action: addHost."

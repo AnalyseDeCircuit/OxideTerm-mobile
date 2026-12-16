@@ -78,6 +78,8 @@
   "backgroundImageStrength": "画像の濃さ",
   "restoreTerminalSolid": "単色に戻す",
   "terminalBackgroundInvalid": "この画像は使用できません。別の画像をお試しください。",
+  "bindLocalKey": "端末の鍵を割り当てる",
+  "unboundTargets": "鍵が未設定の接続",
   "addHost": "ホストを追加",
   "syncFromDesktop": "デスクトップ版から同期",
   "cloudEndpointError": "認証情報、クエリ、フラグメントを含まない有効な HTTPS URL を入力してください。",

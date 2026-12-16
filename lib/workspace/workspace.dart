@@ -11,6 +11,14 @@ import 'sftp_bookmark.dart';
 import 'telnet_profile.dart';
 import 'tunnel_rule.dart';
 
+typedef KeyTarget = ({
+  String id,
+  int? hop,
+  bool mosh,
+  String name,
+  String endpoint,
+});
+
 class Workspace extends ChangeNotifier {
   Workspace._(
     this._storage,
@@ -219,6 +227,88 @@ class Workspace extends ChangeNotifier {
           .where((b) => !deleted.contains(b.hostId))
           .toList(),
       receipts: {..._syncReceipts, space: transaction},
+    );
+  });
+
+  Iterable<KeyTarget> unboundTargets(Set<String> localKeys) sync* {
+    for (final h in _hosts) {
+      if (h.authentication == Authentication.key &&
+          !localKeys.contains(h.keyId)) {
+        yield (
+          id: h.id,
+          hop: null,
+          mosh: false,
+          name: h.name,
+          endpoint: h.endpoint,
+        );
+      }
+      for (final (index, hop) in h.proxyChain.indexed) {
+        if (hop.authentication == Authentication.key &&
+            !localKeys.contains(hop.keyId)) {
+          yield (
+            id: h.id,
+            hop: index,
+            mosh: false,
+            name: h.name,
+            endpoint: hop.profile.endpoint,
+          );
+        }
+      }
+    }
+    for (final m in _moshProfiles) {
+      if (m.authentication == Authentication.key &&
+          !localKeys.contains(m.keyId)) {
+        yield (
+          id: m.id,
+          hop: null,
+          mosh: true,
+          name: m.name,
+          endpoint: m.endpoint,
+        );
+      }
+    }
+  }
+
+  // A hop index is meaningful only for the exact revision the user reviewed.
+  Future<void> bindLocalKey({
+    required int revision,
+    required String keyId,
+    required Set<KeyTarget> targets,
+    required Set<String> localKeys,
+  }) => _write(() async {
+    if (revision != _revision ||
+        targets.isEmpty ||
+        !localKeys.contains(keyId) ||
+        !unboundTargets(localKeys).toSet().containsAll(targets)) {
+      throw StateError('Key selection changed');
+    }
+    final selected = {for (final t in targets) (t.mosh, t.id, t.hop)};
+    final hostIds = {
+      for (final t in targets)
+        if (!t.mosh) t.id,
+    };
+    await _persist(
+      [
+        for (final h in _hosts)
+          if (!hostIds.contains(h.id))
+            h
+          else
+            h.withLocalKeys(
+              selected.contains((false, h.id, null)) ? keyId : h.keyId,
+              [
+                for (final (i, hop) in h.proxyChain.indexed)
+                  selected.contains((false, h.id, i))
+                      ? hop.withKey(keyId)
+                      : hop,
+              ],
+            ),
+      ],
+      _groups,
+      _tunnelRules,
+      moshProfiles: [
+        for (final m in _moshProfiles)
+          selected.contains((true, m.id, null)) ? m.withKey(keyId) : m,
+      ],
     );
   });
 

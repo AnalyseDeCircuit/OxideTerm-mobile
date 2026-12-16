@@ -78,6 +78,8 @@
   "backgroundImageStrength": "Độ đậm của ảnh",
   "restoreTerminalSolid": "Khôi phục nền một màu",
   "terminalBackgroundInvalid": "Không thể dùng ảnh này. Hãy thử chọn ảnh khác.",
+  "bindLocalKey": "Gán khóa cục bộ",
+  "unboundTargets": "Kết nối chưa gán khóa",
   "addHost": "Thêm máy chủ",
   "syncFromDesktop": "Đồng bộ từ máy tính",
   "cloudEndpointError": "Nhập URL HTTPS hợp lệ, không chứa thông tin xác thực, truy vấn hay đoạn neo.",

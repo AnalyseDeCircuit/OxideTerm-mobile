@@ -22,6 +22,7 @@ import '../settings/settings_controls.dart';
 import 'theme_picker.dart';
 import 'about_page.dart';
 import 'cloud_pull_page.dart';
+import 'bind_keys_page.dart';
 import '../workspace/workspace.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
@@ -484,6 +485,40 @@ class _AppShellState extends State<AppShell>
     ),
   );
 
+  List<HostProfile> get _keyOwners => [
+    ...widget.workspace.hosts,
+    for (final m in widget.workspace.moshProfiles) m.toBootstrapHost(),
+  ];
+
+  VoidCallback? get _bindKeys {
+    if (_vaultError ||
+        widget.workspace
+            .unboundTargets(_vault.keys.map((k) => k.id).toSet())
+            .isEmpty) {
+      return null;
+    }
+    return () async {
+      try {
+        await _vaultReady;
+      } catch (_) {
+        _storageError();
+        return;
+      }
+      if (!mounted) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BindKeysPage(
+            settings: settings,
+            workspace: widget.workspace,
+            vault: _vault,
+            onImport: _openKeyEditor,
+          ),
+        ),
+      );
+    };
+  }
+
   Future<void> _openKeyEditor() async {
     try {
       await _vaultReady;
@@ -531,12 +566,8 @@ class _AppShellState extends State<AppShell>
           keyInfo: current,
           onCopyPublicKey: () =>
               Clipboard.setData(ClipboardData(text: _vault.publicKey(key.id))),
-          affectedHosts: widget.workspace.hosts
-              .where(
-                (h) =>
-                    h.keyId == key.id ||
-                    h.proxyChain.any((hop) => hop.keyId == key.id),
-              )
+          affectedHosts: _keyOwners
+              .where((h) => h.referencesKey(key.id))
               .toList(),
           palette: palette,
           transparency: settings.transparency,
@@ -1498,7 +1529,8 @@ class _AppShellState extends State<AppShell>
             },
           ),
         ),
-        hosts: widget.workspace.hosts,
+        hosts: _keyOwners,
+        onBindKeys: _bindKeys,
       ),
       _ => ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
@@ -2175,14 +2207,21 @@ class _AppShellState extends State<AppShell>
                               'font' => _fontPicker(),
                               'theme' => _themePicker(),
                               'about' => AboutBody(settings: settings),
-                              'cloud-pull' => CloudPullBody(
-                                settings: settings,
-                                workspace: widget.workspace,
-                                onOpenHosts: () {
-                                  Navigator.pop(pageContext);
-                                  _groupFilter = null;
-                                  _switchTab(0);
-                                },
+                              'cloud-pull' => ListenableBuilder(
+                                listenable: Listenable.merge([
+                                  widget.workspace,
+                                  _vault,
+                                ]),
+                                builder: (_, _) => CloudPullBody(
+                                  settings: settings,
+                                  workspace: widget.workspace,
+                                  onBindKeys: _bindKeys,
+                                  onOpenHosts: () {
+                                    Navigator.pop(pageContext);
+                                    _groupFilter = null;
+                                    _switchTab(0);
+                                  },
+                                ),
                               ),
                               _ => _languagePicker(),
                             },

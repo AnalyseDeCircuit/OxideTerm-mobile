@@ -157,7 +157,10 @@ class MoshProfile {
     useEmptyPassword: useEmptyPassword,
   );
 
-  MoshProfile withGroup(String? groupId) => MoshProfile(
+  MoshProfile withGroup(String? groupId) => _copy(groupId, keyId);
+  MoshProfile withKey(String key) => _copy(groupId, key);
+
+  MoshProfile _copy(String? groupId, String? keyId) => MoshProfile(
     id: id,
     name: name,
     address: address,

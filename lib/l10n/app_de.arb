@@ -78,6 +78,8 @@
   "backgroundImageStrength": "Bildintensität",
   "restoreTerminalSolid": "Einfarbig wiederherstellen",
   "terminalBackgroundInvalid": "Dieses Bild lässt sich nicht verwenden. Wähle ein anderes Bild.",
+  "bindLocalKey": "Lokalen Schlüssel zuweisen",
+  "unboundTargets": "Verbindungen ohne Schlüssel",
   "addHost": "Host hinzufügen",
   "syncFromDesktop": "Vom Desktop synchronisieren",
   "cloudEndpointError": "Gib eine gültige HTTPS-Adresse ohne Zugangsdaten, Abfrage oder Fragment ein.",
