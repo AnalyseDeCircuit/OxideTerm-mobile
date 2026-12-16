@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="../screenshots/hero.png" alt="OxideTerm Mobile: 호스트, 터미널 및 SFTP" width="920">
-
 # ⚡ OxideTerm Mobile
 
 **iOS, iPadOS 및 Android용 네이티브 SSH 클라이언트.**
@@ -10,7 +8,10 @@ SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 
 
 계정 불필요. 구독 없음. 텔레메트리 없음.
 
+[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 설치](#ios-install) · [동기화 안내](#desktop-sync) · [문제 신고](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+
 [![라이선스](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+[![LINUX DO 커뮤니티](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
 
 [**문서**](https://oxideterm.app) ·
 [**OxideTerm 데스크톱**](https://github.com/AnalyseDeCircuit/oxideterm) ·
@@ -18,7 +19,27 @@ SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile: 호스트, 터미널 및 SFTP" width="920">
+
 </div>
+
+<a id="ios-install"></a>
+
+## iPhone 및 iPad 설치
+
+[서명되지 않은 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa)를 다운로드하고 AltStore, SideStore 또는 Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
+
+<a id="desktop-sync"></a>
+
+## 데스크톱과 수동 동기화
+
+1. 데스크톱에서 원하는 저장소에 v3 동기화를 한 번 실행하세요. 모바일의 **설정 → 클라우드 동기화**에서 같은 서비스, 계정, 네임스페이스 및 동기화 암호를 사용하세요. 저장소 암호 또는 토큰은 별도로 입력합니다.
+2. 일부 SSH 호스트만 가져오려면 미리 보기에서 선택하고 추가하세요. 기존 호스트와 클라우드는 변경되지 않습니다.
+3. 양방향 동기화에는 읽기 및 쓰기 권한이 필요합니다. 양쪽의 변경 및 삭제 항목을 확인하고 충돌을 해결한 뒤 확정하세요. 데스크톱에서 다시 동기화하면 변경 사항을 받을 수 있습니다.
+
+호스트와 점프 서버의 키는 기기에서 선택하세요. 저장된 로그인 암호와 개인 키는 동기화되지 않습니다. 빠른 명령 내용은 동기화되므로 비밀 정보를 넣지 마세요.
+
+**소스 빌드 · main** — 키 화면에서 여러 SSH 호스트, 점프 서버 및 Mosh 프로필에 로컬 키를 연결할 수 있습니다.
 
 ---
 
@@ -57,7 +78,7 @@ OxideTerm Mobile은 Flutter와 Rust로 만든 [OxideTerm](https://github.com/Ana
 - **점프 호스트**: 연결 전에 순서가 지정된 점프 경로를 구성하고 각 홉마다 개별 인증하며, 경로 테스트로 실패 지점을 정확히 파악
 - **Mosh**: 전용 Mosh 프로필 또는 직접 SSH 호스트 메뉴의 **Mosh로 열기** 지원. 짧은 SSH 채널로 `mosh-server`를 부트스트랩하고 세션 키는 메모리에만 보관하며, 네트워크 복귀 시 로컬 UDP 소켓을 다시 바인딩합니다. 실행 또는 UDP 실패 시 **SSH로 전환** 폴백을 제공합니다
 - **Telnet**: 순수 Dart RFC 854 클라이언트(`NAWS`, `TTYPE`, `ECHO`, `SGA`)로 입력/출력 줄바꿈(`LF`, `CRLF`, `CR`, 변경 안 함)을 각각 설정 가능
-- **클라우드 동기화**(**설정 → 클라우드 동기화**): 읽기 전용 가져오기 또는 OxideTerm 데스크톱과의 양방향 동기화(SSH 호스트, 그룹, 점프 경로, 포트 포워딩, 빠른 명령, Mosh/Telnet 프로필). 모든 충돌 선택을 먼저 스테이징한 뒤 일괄 확정할 수 있으며, 중단된 업로드를 같은 공간에서 이어서 진행할 수 있습니다. HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git(GitHub 호환 API), GitHub Gist, Dropbox, OneDrive, Google Drive를 지원하며 로컬 비밀번호·토큰·개인 키는 업로드되지 않습니다.
+- **클라우드 동기화**(**설정 → 클라우드 동기화**): 읽기 전용으로 SSH 호스트, 그룹, 점프 경로를 가져옵니다. 수동 양방향 동기화에는 포트 포워딩, 빠른 명령, Mosh 및 Telnet 프로필도 포함됩니다. 모든 충돌 선택을 먼저 스테이징한 뒤 일괄 확정할 수 있으며, 중단된 업로드를 같은 공간에서 이어서 진행할 수 있습니다. HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git(GitHub 호환 API), GitHub Gist, Dropbox, OneDrive, Google Drive를 지원하며 로컬 비밀번호·토큰·개인 키는 업로드되지 않습니다.
 
   Dropbox, OneDrive, Google Drive는 수동 입력 액세스 토큰을 사용합니다. 앱 전용 폴더를 사용할 경우 데스크톱과 동일한 클라우드 앱 및 계정에서 발급된 토큰을 입력하세요.
 - 여러 독립 연결(같은 서버에 대한 다중 연결 포함)을 동시에 유지하고, 전체 연결을 끊기 전에 영향을 받는 터미널·SFTP 디렉터리·전송·포트 포워딩을 모두 확인할 수 있습니다

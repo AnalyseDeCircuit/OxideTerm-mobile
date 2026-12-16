@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="../screenshots/hero.png" alt="OxideTerm Mobile：主機清單、終端機與 SFTP" width="920">
-
 # ⚡ OxideTerm Mobile
 
 **適用於 iOS、iPadOS 與 Android 的原生 SSH 用戶端。**
@@ -10,7 +8,10 @@ SSH · Mosh · Telnet · SFTP · 遠端編輯 · 連接埠轉發 · 雙向雲端
 
 無需帳號。無需訂閱。沒有遙測。
 
+[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [所有版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 安裝](#ios-install) · [同步教學](#desktop-sync) · [問題回報](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+
 [![授權條款](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+[![LINUX DO 社群](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
 
 [**文件**](https://oxideterm.app) ·
 [**OxideTerm 桌面版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
@@ -18,7 +19,27 @@ SSH · Mosh · Telnet · SFTP · 遠端編輯 · 連接埠轉發 · 雙向雲端
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile：主機清單、終端機與 SFTP" width="920">
+
 </div>
+
+<a id="ios-install"></a>
+
+## 在 iPhone 或 iPad 上安裝
+
+下載[未簽署的 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa)，匯入 AltStore、SideStore 或 Sideloadly，以自己的 Apple ID 簽署後安裝。
+
+<a id="desktop-sync"></a>
+
+## 與桌面版手動同步
+
+1. 先在桌面版使用自選儲存服務完成一次 v3 同步。在手機開啟「設定 → 雲端同步」，使用相同的服務、帳號、命名空間與同步密碼。儲存服務的密碼或權杖與同步密碼不同。
+2. 只需幾台 SSH 主機？預覽主機，勾選後加入即可。不覆寫現有主機，也不回寫雲端。
+3. 雙向同步需要讀寫權限。預覽兩端的變更與刪除，選擇要保留的版本後確認同步。回到桌面版再次同步以取得手機上的變更。
+
+主機或跳板需要私鑰時，請在本機選取。儲存的登入密碼和私鑰不會同步；快捷指令的內容會同步，請勿在指令中寫入機密資訊。
+
+**原始碼建置版 · main** — 匯入後可在金鑰頁勾選多台 SSH 主機、個別跳點或 Mosh 設定，綁定本機金鑰。
 
 ---
 
@@ -57,7 +78,7 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 - **多級跳板機**：連線前設定有序跳板路徑，每一跳獨立驗證，支援測試整條路徑並定位失敗跳點
 - **Mosh**：支援獨立 Mosh 設定，也可在無跳板的 SSH 主機選單一鍵「以 Mosh 開啟」；透過短命 SSH 通道啟動 `mosh-server`，工作階段金鑰僅駐留記憶體，切換網路或返回前景時自動重繫結本機 UDP 連接埠，啟動或 UDP 失敗時提供明確的「改用 SSH」回退
 - **Telnet**：純 Dart RFC 854 用戶端（支援 `NAWS`、`TTYPE`、`ECHO`、`SGA`），可分別設定輸入／輸出換行符號（`LF`、`CRLF`、`CR` 或保持原樣）
-- **雙向雲端同步**（**設定 → 雲端同步**）：支援唯讀匯入或與桌面版雙向同步 SSH 主機、群組、跳板路徑、連接埠轉發、快捷命令、Mosh 與 Telnet 設定。所有衝突可先暫存選擇再統一確認寫入，中斷的上傳可在同一空間續傳。支援 HTTP JSON、WebDAV、S3 / 阿里雲 OSS、Git（相容 GitHub API）、GitHub Gist、Dropbox、OneDrive 與 Google Drive。本機密碼、權杖與私鑰不會上傳。
+- **雙向雲端同步**（**設定 → 雲端同步**）：唯讀匯入只加入 SSH 主機、所屬群組與跳板路徑。與桌面版手動雙向同步還包括連接埠轉發、快捷命令、Mosh 與 Telnet 設定。所有衝突可先暫存選擇再統一確認寫入，中斷的上傳可在同一空間續傳。支援 HTTP JSON、WebDAV、S3 / 阿里雲 OSS、Git（相容 GitHub API）、GitHub Gist、Dropbox、OneDrive 與 Google Drive。本機密碼、權杖與私鑰不會上傳。
 
   Dropbox、OneDrive 與 Google Drive 使用手動輸入的存取權杖。若同步空間位於應用程式專用資料夾，權杖須由桌面端使用的同一雲端應用程式為同一帳號簽發。
 - 支援同時保持多條獨立連線（包括同一台伺服器的多條連線）；中斷整條連線前會列出所有受影響的終端機、SFTP 目錄、進行中傳輸與執行中的連接埠轉發

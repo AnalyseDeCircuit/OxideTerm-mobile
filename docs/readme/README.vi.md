@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="../screenshots/hero.png" alt="OxideTerm Mobile: máy chủ, terminal và SFTP" width="920">
-
 # ⚡ OxideTerm Mobile
 
 **Ứng dụng SSH gốc cho iOS, iPadOS và Android.**
@@ -10,7 +8,10 @@ SSH · Mosh · Telnet · SFTP · chỉnh sửa từ xa · chuyển tiếp cổng
 
 Không cần tài khoản. Không đăng ký trả phí. Không telemetry.
 
+[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Cài đặt iOS](#ios-install) · [Hướng dẫn đồng bộ](#desktop-sync) · [Phản hồi](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+
 [![Giấy phép](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+[![Cộng đồng LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
 
 [**Tài liệu**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
@@ -18,7 +19,27 @@ Không cần tài khoản. Không đăng ký trả phí. Không telemetry.
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile: máy chủ, terminal và SFTP" width="920">
+
 </div>
+
+<a id="ios-install"></a>
+
+## Cài đặt trên iPhone hoặc iPad
+
+Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) và ký bằng Apple ID của bạn qua AltStore, SideStore hoặc Sideloadly trước khi cài đặt.
+
+<a id="desktop-sync"></a>
+
+## Đồng bộ thủ công với OxideTerm Desktop
+
+1. Trên máy tính, đồng bộ một lần với không gian v3 trên dịch vụ lưu trữ bạn chọn. Trên điện thoại, mở **Cài đặt → Đồng bộ đám mây** và dùng cùng dịch vụ, tài khoản, không gian tên và mật khẩu đồng bộ. Nhập riêng mật khẩu hoặc mã truy cập dịch vụ.
+2. Để chỉ nhập một số máy chủ SSH, chọn và thêm chúng trong bản xem trước. Máy chủ hiện có và dữ liệu đám mây không thay đổi.
+3. Đồng bộ hai chiều cần quyền đọc và ghi. Xem các thay đổi và mục bị xóa ở cả hai bên, giải quyết xung đột rồi xác nhận. Đồng bộ lại trên máy tính để nhận thay đổi.
+
+Chọn khóa cho từng máy chủ và máy trung chuyển trên thiết bị. Mật khẩu đăng nhập đã lưu và khóa riêng không được đồng bộ. Nội dung lệnh nhanh được đồng bộ nên đừng nhập bí mật vào lệnh.
+
+**Bản biên dịch từ mã nguồn · main** — Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ SSH, máy trung chuyển và cấu hình Mosh.
 
 ---
 
@@ -57,7 +78,7 @@ OxideTerm Mobile là ứng dụng đồng hành trên iOS, iPadOS và Android th
 - **Máy chủ nhảy (Jump hosts)**: cấu hình đường dẫn nhảy có thứ tự trước khi kết nối, xác thực riêng từng chặng và kiểm tra đường dẫn để chỉ rõ chặng gặp lỗi
 - **Mosh**: kết nối bằng cấu hình Mosh riêng hoặc chọn **Mở bằng Mosh** từ bất kỳ máy chủ SSH trực tiếp nào; khởi chạy `mosh-server` qua kênh SSH ngắn hạn, chỉ giữ khóa phiên trong bộ nhớ, tự gắn lại socket UDP cục bộ khi có mạng trở lại và cung cấp tùy chọn **Chuyển sang SSH** rõ ràng nếu khởi chạy hoặc UDP thất bại
 - **Telnet**: trình khách RFC 854 thuần Dart (`NAWS`, `TTYPE`, `ECHO`, `SGA`) hỗ trợ cấu hình ký tự xuống dòng đầu vào/đầu ra (`LF`, `CRLF`, `CR` hoặc giữ nguyên)
-- **Đồng bộ đám mây** (**Cài đặt → Đồng bộ đám mây**): nhập chỉ đọc hoặc đồng bộ hai chiều với OxideTerm Desktop cho máy chủ SSH, nhóm, đường dẫn nhảy, chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet. Chọn trước phương án xử lý mọi xung đột rồi xác nhận một lần, và tiếp tục các lần tải lên bị gián đoạn trong cùng không gian. Hỗ trợ HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API tương thích GitHub), GitHub Gist, Dropbox, OneDrive và Google Drive. Mật khẩu, token và khóa riêng tư cục bộ không bao giờ được tải lên.
+- **Đồng bộ đám mây** (**Cài đặt → Đồng bộ đám mây**): chế độ chỉ đọc nhập máy chủ SSH, nhóm và đường dẫn nhảy. Đồng bộ thủ công hai chiều còn bao gồm chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet. Chọn trước phương án xử lý mọi xung đột rồi xác nhận một lần, và tiếp tục các lần tải lên bị gián đoạn trong cùng không gian. Hỗ trợ HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API tương thích GitHub), GitHub Gist, Dropbox, OneDrive và Google Drive. Mật khẩu, token và khóa riêng tư cục bộ không bao giờ được tải lên.
 
   Dropbox, OneDrive và Google Drive sử dụng access token nhập thủ công. Nếu dùng thư mục ứng dụng, hãy dùng token cấp cho cùng ứng dụng đám mây và cùng tài khoản như trên bản desktop.
 - Giữ nhiều kết nối độc lập cùng lúc — bao gồm nhiều kết nối tới cùng một máy chủ — và xem trước toàn bộ terminal, thư mục SFTP, tác vụ truyền và tunnel bị ảnh hưởng trước khi ngắt kết nối

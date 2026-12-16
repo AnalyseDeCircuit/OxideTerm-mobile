@@ -34,7 +34,7 @@ OxideTerm Mobile `0.1.0` 正式发布。这是 [OxideTerm](https://github.com/An
 #### 🌐 端口转发与双向云同步
 
 - **端口转发（`-L` / `-R` / `-D`）**：支持随主机保存与仅本次连接有效的临时规则；默认仅监听回环地址（`127.0.0.1` / `::1`），支持端口冲突检测、目标可达性提示与一键复制监听地址。
-- **与桌面版双向云同步**：基于 Rust CRDT 与加密 v3 格式，支持与 OxideTerm 桌面版双向同步或只读导入主机、分组、跳板路径、端口转发、快捷命令、Mosh 与 Telnet 配置；冲突可逐项暂存后再统一确认写入，支持 HTTP JSON、WebDAV、S3 / 阿里云 OSS、Git（兼容 GitHub API）、GitHub Gist、Dropbox、OneDrive 与 Google Drive，本地密码、令牌与私钥绝不上传。
+- **与桌面版双向云同步**：基于 Rust CRDT 与加密 v3 格式，只读导入仅添加 SSH 主机、所属分组和跳板路径，手动双向同步还包括端口转发、快捷命令、Mosh 与 Telnet 配置；冲突可逐项暂存后再统一确认写入，支持 HTTP JSON、WebDAV、S3 / 阿里云 OSS、Git（兼容 GitHub API）、GitHub Gist、Dropbox、OneDrive 与 Google Drive，本地密码、令牌与私钥绝不上传。
 
 #### 🔐 密钥、安全与多屏自适应
 

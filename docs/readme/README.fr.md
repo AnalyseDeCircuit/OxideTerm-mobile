@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="../screenshots/hero.png" alt="OxideTerm Mobile : hôtes, terminal et SFTP" width="920">
-
 # ⚡ OxideTerm Mobile
 
 **Un client SSH natif pour iOS, iPadOS et Android.**
@@ -10,7 +8,10 @@ SSH · Mosh · Telnet · SFTP · édition distante · redirection de ports · sy
 
 Aucun compte. Aucun abonnement. Aucune télémétrie.
 
+[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Toutes les versions](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Installer sur iOS](#ios-install) · [Guide de synchronisation](#desktop-sync) · [Signaler un problème](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+
 [![Licence](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+[![Communauté LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
 
 [**Documentation**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
@@ -18,7 +19,27 @@ Aucun compte. Aucun abonnement. Aucune télémétrie.
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile : hôtes, terminal et SFTP" width="920">
+
 </div>
+
+<a id="ios-install"></a>
+
+## Installer sur iPhone ou iPad
+
+Téléchargez l’[IPA non signé](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) et signez-le avec votre identifiant Apple dans AltStore, SideStore ou Sideloadly avant de l’installer.
+
+<a id="desktop-sync"></a>
+
+## Synchronisation manuelle avec OxideTerm Desktop
+
+1. Sur ordinateur, synchronisez une première fois vers un espace v3 de votre choix. Sur mobile, dans **Réglages → Synchronisation cloud**, utilisez les mêmes service, compte, espace de noms et mot de passe de synchronisation. Le jeton ou mot de passe du service est distinct.
+2. Pour importer certains hôtes SSH, sélectionnez-les dans l’aperçu et ajoutez-les. Les hôtes existants et le cloud restent inchangés.
+3. Pour synchroniser dans les deux sens, autorisez la lecture et l’écriture. Vérifiez les changements et suppressions des deux côtés, résolvez les conflits et confirmez. Relancez la synchronisation sur ordinateur.
+
+Choisissez les clés des hôtes et des rebonds sur chaque appareil. Les mots de passe de connexion enregistrés et clés privées restent locaux. Les commandes rapides sont synchronisées : n’y mettez aucun secret.
+
+**Version compilée depuis les sources · main** — Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou profils Mosh.
 
 ---
 
@@ -57,7 +78,7 @@ OxideTerm Mobile est le compagnon iOS, iPadOS et Android de la famille [OxideTer
 - **Hôtes de rebond (Jump hosts)** : configurez un chemin ordonné de rebonds avant la connexion, avec authentification distincte par saut et test de chemin identifiant précisément le saut en échec
 - **Mosh** : connectez-vous via un profil Mosh dédié ou via **Ouvrir avec Mosh** depuis n'importe quel hôte SSH direct ; lance `mosh-server` sur un canal SSH éphémère, garde la clé de session uniquement en mémoire, réassocie les sockets UDP locaux à la reprise du réseau et propose un basculement explicite **Passer en SSH** si le lancement ou l'UDP échoue
 - **Telnet** : client RFC 854 pur Dart (`NAWS`, `TTYPE`, `ECHO`, `SGA`) avec fins de ligne d'entrée/sortie configurables (`LF`, `CRLF`, `CR` ou inchangé)
-- **Synchronisation cloud** (**Réglages → Synchronisation cloud**) : import en lecture seule ou synchronisation bidirectionnelle avec OxideTerm Desktop pour les hôtes SSH, groupes, chemins de rebond, redirections de ports, commandes rapides et profils Mosh / Telnet. Préparez chaque résolution de conflit avant de confirmer, et reprenez les envois interrompus dans le même espace. Prend en charge HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API compatible GitHub), GitHub Gist, Dropbox, OneDrive et Google Drive. Les mots de passe, jetons et clés privées locaux ne sont jamais publiés.
+- **Synchronisation cloud** (**Réglages → Synchronisation cloud**) : l’import en lecture seule ajoute les hôtes SSH, leurs groupes et chemins de rebond. La synchronisation manuelle bidirectionnelle inclut aussi les redirections de ports, commandes rapides et profils Mosh et Telnet. Préparez chaque résolution de conflit avant de confirmer, et reprenez les envois interrompus dans le même espace. Prend en charge HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API compatible GitHub), GitHub Gist, Dropbox, OneDrive et Google Drive. Les mots de passe, jetons et clés privées locaux ne sont jamais publiés.
 
   Dropbox, OneDrive et Google Drive utilisent un jeton d'accès saisi manuellement. Pour un dossier d'application, utilisez un jeton émis pour la même application cloud et le même compte que sur la version bureau.
 - Maintenez plusieurs connexions indépendantes en parallèle — y compris plusieurs connexions vers le même serveur — et vérifiez chaque terminal, vue SFTP, transfert et tunnel impacté avant de déconnecter

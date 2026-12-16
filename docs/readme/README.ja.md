@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="../screenshots/hero.png" alt="OxideTerm Mobile：ホスト一覧・ターミナル・SFTP" width="920">
-
 # ⚡ OxideTerm Mobile
 
 **iOS、iPadOS、Android 向けのネイティブ SSH クライアント。**
@@ -10,7 +8,10 @@ SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方
 
 アカウント不要。サブスクリプションなし。テレメトリーなし。
 
+[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS へのインストール](#ios-install) · [同期ガイド](#desktop-sync) · [問題を報告](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+
 [![ライセンス](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
+[![LINUX DO コミュニティ](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
 
 [**ドキュメント**](https://oxideterm.app) ·
 [**OxideTerm デスクトップ版**](https://github.com/AnalyseDeCircuit/oxideterm) ·
@@ -18,7 +19,27 @@ SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方
 
 [English](../../README.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt-BR.md) | [Tiếng Việt](README.vi.md)
 
+<img src="../screenshots/hero.png" alt="OxideTerm Mobile：ホスト一覧・ターミナル・SFTP" width="920">
+
 </div>
+
+<a id="ios-install"></a>
+
+## iPhone・iPad へのインストール
+
+[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
+
+<a id="desktop-sync"></a>
+
+## デスクトップ版と手動で同期する
+
+1. デスクトップ版で任意のストレージに一度 v3 同期します。モバイルの「設定 → クラウド同期」で同じサービス、アカウント、名前空間、同期パスワードを指定します。ストレージのパスワードやトークンは別に入力します。
+2. 一部の SSH ホストだけを取り込むには、プレビューで選択して追加します。既存ホストとクラウドは変更されません。
+3. 双方向同期には読み書き権限が必要です。両側の変更と削除を確認し、競合を解決して確定します。デスクトップ版でもう一度同期すると、モバイルでの変更を受け取れます。
+
+ホストや踏み台の鍵は端末ごとに選びます。保存済みのログインパスワードと秘密鍵は同期されません。クイックコマンドの本文は同期されるため、機密情報を含めないでください。
+
+**ソースビルド版 · main** — 鍵の画面で複数の SSH ホスト、踏み台、Mosh プロファイルに端末の鍵を割り当てられます。
 
 ---
 
@@ -57,7 +78,7 @@ OxideTerm Mobile は Flutter と Rust で構築された、[OxideTerm](https://g
 - **多段踏み台（Jump hosts）**：接続前に順序付き踏み台経路を構成でき、各ホップで個別に認証。経路テストで失敗したホップを特定可能
 - **Mosh**：専用プロファイルに加え、直接続 SSH ホストのメニューから **Mosh で開く** を実行可能。短命の SSH チャネル経由で `mosh-server` を起動し、セッション鍵はメモリ上のみに保持。回線復帰時にローカル UDP ソケットを再バインドし、起動や UDP 失敗時には明示的な **SSH に切り替え** フォールバックを提供
 - **Telnet**：純粋 Dart 製の RFC 854 クライアント（`NAWS`、`TTYPE`、`ECHO`、`SGA` 対応）。入出力それぞれの改行コード（`LF`、`CRLF`、`CR`、変換なし）を設定可能
-- **双方向クラウド同期**（**設定 → クラウド同期**）：読み取り専用インポートまたは OxideTerm デスクトップ版との双方向同期に対応（SSH ホスト、グループ、踏み台経路、ポート転送、クイックコマンド、Mosh／Telnet プロファイル）。すべての競合選択をステージングしてから一括確定でき、中断したアップロードも同じスペースで再開可能。HTTP JSON、WebDAV、S3 / Alibaba Cloud OSS、Git（GitHub 互換 API）、GitHub Gist、Dropbox、OneDrive、Google Drive に対応。ローカルのパスワード、トークン、秘密鍵は公開されません。
+- **双方向クラウド同期**（**設定 → クラウド同期**）：読み取り専用インポートでは SSH ホスト、所属グループと踏み台経路を追加します。手動の双方向同期ではポート転送、クイックコマンド、Mosh／Telnet プロファイルも対象になります。すべての競合選択をステージングしてから一括確定でき、中断したアップロードも同じスペースで再開可能。HTTP JSON、WebDAV、S3 / Alibaba Cloud OSS、Git（GitHub 互換 API）、GitHub Gist、Dropbox、OneDrive、Google Drive に対応。ローカルのパスワード、トークン、秘密鍵は公開されません。
 
   Dropbox、OneDrive、Google Drive は手動入力のアクセストークンを使用します。アプリ専用フォルダを使う場合は、デスクトップ版と同じクラウドアプリ・同じアカウントで発行したトークンを指定してください。
 - 複数サーバーへの同時接続や同一サーバーへの複数独立接続に対応。接続全体を切断する際は、影響を受けるターミナル、SFTP ディレクトリ、転送タスク、ポート転送を一覧で確認できます

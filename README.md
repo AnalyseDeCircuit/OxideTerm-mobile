@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/screenshots/hero.png" alt="OxideTerm Mobile: hosts, terminal and SFTP on iPhone" width="920">
-
 # ⚡ OxideTerm Mobile
 
 **A native SSH client for iOS, iPadOS and Android.**
@@ -10,7 +8,10 @@ SSH · Mosh · Telnet · SFTP · remote editing · port forwarding · cloud sync
 
 No account. No subscription. No telemetry.
 
+[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [All releases](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Install on iOS](#ios-install) · [Sync guide](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
+[![LINUX DO community](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
 
 [**Documentation**](https://oxideterm.app) ·
 [**OxideTerm Desktop**](https://github.com/AnalyseDeCircuit/oxideterm) ·
@@ -18,7 +19,27 @@ No account. No subscription. No telemetry.
 
 [English](README.md) | [简体中文](docs/readme/README.zh-Hans.md) | [繁體中文](docs/readme/README.zh-Hant.md) | [日本語](docs/readme/README.ja.md) | [한국어](docs/readme/README.ko.md) | [Français](docs/readme/README.fr.md) | [Deutsch](docs/readme/README.de.md) | [Español](docs/readme/README.es.md) | [Italiano](docs/readme/README.it.md) | [Português](docs/readme/README.pt-BR.md) | [Tiếng Việt](docs/readme/README.vi.md)
 
+<img src="docs/screenshots/hero.png" alt="OxideTerm Mobile: hosts, terminal and SFTP on iPhone" width="920">
+
 </div>
+
+<a id="ios-install"></a>
+
+## Install the unsigned IPA
+
+Download the [unsigned IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) and sign it with your Apple ID using AltStore, SideStore or Sideloadly before installing it on an iPhone or iPad.
+
+<a id="desktop-sync"></a>
+
+## Sync with OxideTerm Desktop
+
+1. On desktop, sync once to a v3 space in storage you control. On mobile, open **Settings → Cloud sync**. Use the same storage, account, namespace and sync password. The storage password or token is separate.
+2. To copy selected SSH hosts, preview the hosts and add the ones you want. This keeps existing hosts intact and writes nothing to the cloud.
+3. For manual two-way sync, grant read and write access. Review changes and deletions on both sides, resolve conflicts and confirm. Sync again on desktop to receive mobile changes.
+
+Choose a local key for each host or jump that needs one. Saved login passwords and private keys stay on the device. Quick command text does sync, so keep secrets out of it.
+
+**Source builds · main** — After import, **Keys → Bind local key** lets you select multiple SSH hosts, individual jumps and Mosh profiles.
 
 ---
 
@@ -57,7 +78,7 @@ OxideTerm Mobile is the iOS, iPadOS and Android companion in the [OxideTerm](htt
 - **Jump hosts**: configure an ordered jump-host path before connecting, with separate sign-in for each hop and a path test that pinpoints failures
 - **Mosh**: connect using dedicated Mosh profiles or **Open with Mosh** from any direct SSH host; bootstraps `mosh-server` over a short-lived SSH channel, keeps the session key in memory only, rebinds local UDP sockets on network resume, and offers an explicit **Switch to SSH** fallback if launch or UDP fails
 - **Telnet**: pure-Dart RFC 854 client (`NAWS`, `TTYPE`, `ECHO`, `SGA`) with configurable input/output line endings (`LF`, `CRLF`, `CR`, or unchanged)
-- **Cloud sync** (**Settings → Cloud sync**): read-only import or two-way sync with OxideTerm Desktop for SSH hosts, groups, jump paths, port forwards, quick commands, Mosh profiles and Telnet profiles. Stage every conflict choice before confirming, and resume interrupted uploads in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive. Local passwords, tokens and private keys are never published.
+- **Cloud sync** (**Settings → Cloud sync**): Read-only import adds SSH hosts with groups and jump paths. Manual two-way sync also includes port forwards, quick commands, Mosh and Telnet profiles. Stage every conflict choice before confirming, and resume interrupted uploads in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive. Local passwords, tokens and private keys are never published.
 
   Dropbox, OneDrive, and Google Drive use an access token entered manually. For an app folder, use a token issued for the same cloud app and account as on desktop.
 - Open multiple independent connections at once — including several connections to the same server — and review every affected terminal, SFTP directory, transfer and tunnel before disconnecting
