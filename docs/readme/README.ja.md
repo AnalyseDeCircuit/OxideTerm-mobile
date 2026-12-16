@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方
 
 アカウント不要。サブスクリプションなし。テレメトリーなし。
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS へのインストール](#ios-install) · [同期ガイド](#desktop-sync) · [問題を報告](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS へのインストール](#ios-install) · [同期ガイド](#desktop-sync) · [問題を報告](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![ライセンス](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO コミュニティ](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方
 
 ## iPhone・iPad へのインストール
 
-[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
+[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ SSH · Mosh · Telnet · SFTP · リモート編集 · ポート転送 · 双方
 
 ホストや踏み台の鍵は端末ごとに選びます。保存済みのログインパスワードと秘密鍵は同期されません。クイックコマンドの本文は同期されるため、機密情報を含めないでください。
 
-**ソースビルド版 · main** — 鍵の画面で複数の SSH ホスト、踏み台、Mosh プロファイルに端末の鍵を割り当てられます。
+鍵の画面で複数の SSH ホスト、踏み台、Mosh プロファイルに端末の鍵を割り当てられます。
 
 ---
 

@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 
 
 계정 불필요. 구독 없음. 텔레메트리 없음.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 설치](#ios-install) · [동기화 안내](#desktop-sync) · [문제 신고](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 설치](#ios-install) · [동기화 안내](#desktop-sync) · [문제 신고](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![라이선스](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO 커뮤니티](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 
 
 ## iPhone 및 iPad 설치
 
-[서명되지 않은 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa)를 다운로드하고 AltStore, SideStore 또는 Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
+[서명되지 않은 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)를 다운로드하고 AltStore, SideStore 또는 Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ SSH · Mosh · Telnet · SFTP · 원격 편집 · 포트 포워딩 · 양방향 
 
 호스트와 점프 서버의 키는 기기에서 선택하세요. 저장된 로그인 암호와 개인 키는 동기화되지 않습니다. 빠른 명령 내용은 동기화되므로 비밀 정보를 넣지 마세요.
 
-**소스 빌드 · main** — 키 화면에서 여러 SSH 호스트, 점프 서버 및 Mosh 프로필에 로컬 키를 연결할 수 있습니다.
+키 화면에서 여러 SSH 호스트, 점프 서버 및 Mosh 프로필에 로컬 키를 연결할 수 있습니다.
 
 ---
 

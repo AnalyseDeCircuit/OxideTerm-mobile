@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · chỉnh sửa từ xa · chuyển tiếp cổng
 
 Không cần tài khoản. Không đăng ký trả phí. Không telemetry.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Cài đặt iOS](#ios-install) · [Hướng dẫn đồng bộ](#desktop-sync) · [Phản hồi](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Cài đặt iOS](#ios-install) · [Hướng dẫn đồng bộ](#desktop-sync) · [Phản hồi](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![Giấy phép](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Cộng đồng LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ Không cần tài khoản. Không đăng ký trả phí. Không telemetry.
 
 ## Cài đặt trên iPhone hoặc iPad
 
-Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) và ký bằng Apple ID của bạn qua AltStore, SideStore hoặc Sideloadly trước khi cài đặt.
+Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) và ký bằng Apple ID của bạn qua AltStore, SideStore hoặc Sideloadly trước khi cài đặt.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/relea
 
 Chọn khóa cho từng máy chủ và máy trung chuyển trên thiết bị. Mật khẩu đăng nhập đã lưu và khóa riêng không được đồng bộ. Nội dung lệnh nhanh được đồng bộ nên đừng nhập bí mật vào lệnh.
 
-**Bản biên dịch từ mã nguồn · main** — Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ SSH, máy trung chuyển và cấu hình Mosh.
+Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ SSH, máy trung chuyển và cấu hình Mosh.
 
 ---
 

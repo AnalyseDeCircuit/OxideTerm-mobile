@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · edición remota · reenvío de puertos · sincr
 
 Sin cuenta. Sin suscripción. Sin telemetría.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Todas las versiones](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Instalar en iOS](#ios-install) · [Guía de sincronización](#desktop-sync) · [Comentarios](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Todas las versiones](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Instalar en iOS](#ios-install) · [Guía de sincronización](#desktop-sync) · [Comentarios](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![Licencia](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Comunidad LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ Sin cuenta. Sin suscripción. Sin telemetría.
 
 ## Instalar en iPhone o iPad
 
-Descarga la [IPA sin firmar](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) y fírmala con tu Apple ID en AltStore, SideStore o Sideloadly antes de instalarla.
+Descarga la [IPA sin firmar](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) y fírmala con tu Apple ID en AltStore, SideStore o Sideloadly antes de instalarla.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Descarga la [IPA sin firmar](https://github.com/AnalyseDeCircuit/OxideTerm-mobil
 
 Elige las claves de hosts y saltos en cada dispositivo. Las contraseñas de acceso guardadas y las claves privadas no se sincronizan. Los comandos rápidos sí: no incluyas secretos.
 
-**Compilación desde el código fuente · main** — En **Claves** puedes asociar una clave local a varios hosts SSH, saltos o perfiles Mosh.
+En **Claves** puedes asociar una clave local a varios hosts SSH, saltos o perfiles Mosh.
 
 ---
 

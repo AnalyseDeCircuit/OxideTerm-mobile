@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · édition distante · redirection de ports · sy
 
 Aucun compte. Aucun abonnement. Aucune télémétrie.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Toutes les versions](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Installer sur iOS](#ios-install) · [Guide de synchronisation](#desktop-sync) · [Signaler un problème](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Toutes les versions](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Installer sur iOS](#ios-install) · [Guide de synchronisation](#desktop-sync) · [Signaler un problème](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![Licence](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Communauté LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ Aucun compte. Aucun abonnement. Aucune télémétrie.
 
 ## Installer sur iPhone ou iPad
 
-Téléchargez l’[IPA non signé](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) et signez-le avec votre identifiant Apple dans AltStore, SideStore ou Sideloadly avant de l’installer.
+Téléchargez l’[IPA non signé](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) et signez-le avec votre identifiant Apple dans AltStore, SideStore ou Sideloadly avant de l’installer.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Téléchargez l’[IPA non signé](https://github.com/AnalyseDeCircuit/OxideTerm
 
 Choisissez les clés des hôtes et des rebonds sur chaque appareil. Les mots de passe de connexion enregistrés et clés privées restent locaux. Les commandes rapides sont synchronisées : n’y mettez aucun secret.
 
-**Version compilée depuis les sources · main** — Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou profils Mosh.
+Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou profils Mosh.
 
 ---
 

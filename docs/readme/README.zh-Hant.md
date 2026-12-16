@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · 遠端編輯 · 連接埠轉發 · 雙向雲端
 
 無需帳號。無需訂閱。沒有遙測。
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [所有版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 安裝](#ios-install) · [同步教學](#desktop-sync) · [問題回報](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [所有版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS 安裝](#ios-install) · [同步教學](#desktop-sync) · [問題回報](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![授權條款](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO 社群](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ SSH · Mosh · Telnet · SFTP · 遠端編輯 · 連接埠轉發 · 雙向雲端
 
 ## 在 iPhone 或 iPad 上安裝
 
-下載[未簽署的 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa)，匯入 AltStore、SideStore 或 Sideloadly，以自己的 Apple ID 簽署後安裝。
+下載[未簽署的 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa)，匯入 AltStore、SideStore 或 Sideloadly，以自己的 Apple ID 簽署後安裝。
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ SSH · Mosh · Telnet · SFTP · 遠端編輯 · 連接埠轉發 · 雙向雲端
 
 主機或跳板需要私鑰時，請在本機選取。儲存的登入密碼和私鑰不會同步；快捷指令的內容會同步，請勿在指令中寫入機密資訊。
 
-**原始碼建置版 · main** — 匯入後可在金鑰頁勾選多台 SSH 主機、個別跳點或 Mosh 設定，綁定本機金鑰。
+匯入後可在金鑰頁勾選多台 SSH 主機、個別跳點或 Mosh 設定，綁定本機金鑰。
 
 ---
 

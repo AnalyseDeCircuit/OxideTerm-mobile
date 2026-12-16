@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · Remote-Editor · Portweiterleitung · Cloud-Syn
 
 Kein Konto. Kein Abo. Keine Telemetrie.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Alle Versionen](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS-Installation](#ios-install) · [Synchronisierung](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Alle Versionen](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [iOS-Installation](#ios-install) · [Synchronisierung](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![Lizenz](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![LINUX DO-Community](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ Kein Konto. Kein Abo. Keine Telemetrie.
 
 ## Installation auf iPhone und iPad
 
-Lade die [unsignierte IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) herunter und signiere sie vor der Installation mit deiner Apple-ID in AltStore, SideStore oder Sideloadly.
+Lade die [unsignierte IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) herunter und signiere sie vor der Installation mit deiner Apple-ID in AltStore, SideStore oder Sideloadly.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Lade die [unsignierte IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/
 
 Wähle die Schlüssel für Hosts und Sprungserver lokal. Gespeicherte Anmeldepasswörter und private Schlüssel bleiben auf dem Gerät. Schnellbefehle werden synchronisiert – trage dort keine Geheimnisse ein.
 
-**Build aus dem Quellcode · main** — Unter **Schlüssel** kannst du mehreren SSH-Hosts, Sprungservern oder Mosh-Profilen einen lokalen Schlüssel zuweisen.
+Unter **Schlüssel** kannst du mehreren SSH-Hosts, Sprungservern oder Mosh-Profilen einen lokalen Schlüssel zuweisen.
 
 ---
 

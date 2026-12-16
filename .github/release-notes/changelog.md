@@ -2,6 +2,22 @@
 
 Releases are listed newest first. The release workflow extracts the matching `## <version>` section into the GitHub Release body.
 
+## 0.1.1
+
+### 中文
+
+- **首次连接**：主机列表为空时，可直接添加主机或从桌面端同步配置。
+- **云同步**：只读导入仅添加选中的 SSH 主机、所属分组和跳板路径，不覆盖已有主机。双向同步会分别预览本机和云端的变更，并列出跳过的条目和原因。地址、同步密码长度和访问权限错误也有了独立提示。
+- **批量绑定密钥**：导入后或在「密钥 → 绑定本机密钥」中，选择一把本机密钥，勾选需要它的 SSH 主机、跳点和 Mosh 配置。已绑定有效密钥的连接不受影响。
+- **窄屏布局**：主机编辑和 SSH、SFTP 快速连接中的认证选项会自动换行，避免长文本遮住选项。
+
+### English
+
+- **First connection**: Add a host or sync from OxideTerm Desktop directly from the empty host list.
+- **Cloud sync**: Read-only import adds selected SSH hosts with their groups and jump paths, leaving existing hosts untouched. Two-way sync previews changes on each side and explains why items were skipped. Invalid URLs, short sync passwords and permission errors now have distinct messages.
+- **Local keys**: After import or under **Keys → Bind local key**, assign one key to multiple SSH hosts, individual jumps and Mosh profiles. Existing valid bindings are preserved.
+- **Small screens**: Authentication options now wrap in the host editor and in SSH and SFTP quick connections.
+
 ## 0.1.0
 
 ### 中文

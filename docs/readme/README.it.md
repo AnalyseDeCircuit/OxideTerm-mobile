@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · modifica remota · port forwarding · sincroniz
 
 Nessun account. Nessun abbonamento. Nessuna telemetria.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Tutte le versioni](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Installa su iOS](#ios-install) · [Guida alla sincronizzazione](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Tutte le versioni](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Installa su iOS](#ios-install) · [Guida alla sincronizzazione](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![Licenza](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Community LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ Nessun account. Nessun abbonamento. Nessuna telemetria.
 
 ## Installazione su iPhone o iPad
 
-Scarica il [file IPA non firmato](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) e firmalo con il tuo ID Apple in AltStore, SideStore o Sideloadly prima di installarlo.
+Scarica il [file IPA non firmato](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) e firmalo con il tuo ID Apple in AltStore, SideStore o Sideloadly prima di installarlo.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Scarica il [file IPA non firmato](https://github.com/AnalyseDeCircuit/OxideTerm-
 
 Scegli le chiavi per host e salti sul dispositivo. Le password di accesso salvate e le chiavi private restano locali. I comandi rapidi vengono sincronizzati: non inserirvi segreti.
 
-**Build da sorgente · main** — In **Chiavi** puoi associare una chiave locale a più host SSH, salti o profili Mosh.
+In **Chiavi** puoi associare una chiave locale a più host SSH, salti o profili Mosh.
 
 ---
 

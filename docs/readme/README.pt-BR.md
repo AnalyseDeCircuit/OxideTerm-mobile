@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · edição remota · encaminhamento de portas · 
 
 Sem conta. Sem assinatura. Sem telemetria.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [Todas as versões](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Instalar no iOS](#ios-install) · [Guia de sincronização](#desktop-sync) · [Relatar problema](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [Todas as versões](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Instalar no iOS](#ios-install) · [Guia de sincronização](#desktop-sync) · [Relatar problema](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![Licença](https://img.shields.io/badge/license-MPL--2.0-blue)](../../LICENSE)
 [![Comunidade LINUX DO](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ Sem conta. Sem assinatura. Sem telemetria.
 
 ## Instalar no iPhone ou iPad
 
-Baixe o [IPA não assinado](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) e assine-o com seu ID Apple no AltStore, SideStore ou Sideloadly antes de instalar.
+Baixe o [IPA não assinado](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) e assine-o com seu ID Apple no AltStore, SideStore ou Sideloadly antes de instalar.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Baixe o [IPA não assinado](https://github.com/AnalyseDeCircuit/OxideTerm-mobile
 
 Escolha as chaves dos hosts e saltos em cada dispositivo. Senhas de acesso salvas e chaves privadas ficam no dispositivo. Os comandos rápidos são sincronizados: não inclua segredos.
 
-**Versão compilada do código-fonte · main** — Em **Chaves** você pode vincular uma chave local a vários hosts SSH, saltos e perfis Mosh.
+Em **Chaves** você pode vincular uma chave local a vários hosts SSH, saltos e perfis Mosh.
 
 ---
 

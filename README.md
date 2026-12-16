@@ -8,7 +8,7 @@ SSH · Mosh · Telnet · SFTP · remote editing · port forwarding · cloud sync
 
 No account. No subscription. No telemetry.
 
-[**Android ARM64 APK · v0.1.0**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-android-arm64-v8a.apk) · [All releases](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Install on iOS](#ios-install) · [Sync guide](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
+[**Android ARM64 APK · v0.1.1**](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) · [All releases](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases) · [Install on iOS](#ios-install) · [Sync guide](#desktop-sync) · [Feedback](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues)
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![LINUX DO community](https://img.shields.io/badge/LINUX-DO-FFB003.svg)](https://linux.do/)
@@ -27,7 +27,7 @@ No account. No subscription. No telemetry.
 
 ## Install the unsigned IPA
 
-Download the [unsigned IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.0/OxideTerm-Mobile-v0.1.0-ios-unsigned.ipa) and sign it with your Apple ID using AltStore, SideStore or Sideloadly before installing it on an iPhone or iPad.
+Download the [unsigned IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) and sign it with your Apple ID using AltStore, SideStore or Sideloadly before installing it on an iPhone or iPad.
 
 <a id="desktop-sync"></a>
 
@@ -39,7 +39,7 @@ Download the [unsigned IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile
 
 Choose a local key for each host or jump that needs one. Saved login passwords and private keys stay on the device. Quick command text does sync, so keep secrets out of it.
 
-**Source builds · main** — After import, **Keys → Bind local key** lets you select multiple SSH hosts, individual jumps and Mosh profiles.
+After import, **Keys → Bind local key** lets you select multiple SSH hosts, individual jumps and Mosh profiles.
 
 ---
 
