@@ -58,8 +58,8 @@ OxideTerm Mobile は Flutter と Rust で構築された、[OxideTerm](https://g
 
 ## インストール
 
-- **Android（ARM64）**：[OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-android-arm64-v8a.apk) をダウンロードするか、[すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)をご覧ください。
-- <a id="ios-install"></a>**iOS / iPadOS**：[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.1/OxideTerm-Mobile-v0.1.1-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
+- **Android（ARM64）**：[OxideTerm-Mobile-v0.1.2-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.2/OxideTerm-Mobile-v0.1.2-android-arm64-v8a.apk) をダウンロードするか、[すべてのリリース](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)をご覧ください。
+- <a id="ios-install"></a>**iOS / iPadOS**：[未署名の IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.2/OxideTerm-Mobile-v0.1.2-ios-unsigned.ipa) をダウンロードし、AltStore、SideStore、Sideloadly などで自分の Apple ID を使って署名してからインストールします。
 
 <a id="desktop-sync"></a>
 

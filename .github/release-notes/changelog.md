@@ -2,6 +2,20 @@
 
 Releases are listed newest first. The release workflow extracts the matching `## <version>` section into the GitHub Release body.
 
+## 0.1.2
+
+### 中文
+
+- **Android 输入法**：修复小米 HyperOS 上终端和新建连接的普通输入框误触发安全键盘的问题。密码、私钥和令牌仍按敏感字段处理，无需关闭系统安全键盘。[#1](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues/1)
+- **可选的登录密码同步**：已保存的 SSH、跳板机和 Mosh 登录密码可随 v3 快照端到端加密同步。先在桌面端开启「同步敏感凭据」并同步，再在手机「设置 → 云同步」开启「同步登录密码」。手机端默认关闭，仅对本次操作生效，不包含私钥。
+- **同步预览**：只读导入可带入所选新主机的密码。双向同步时，若两端密码不同，可逐项选择保留哪一端或跳过，预览不显示密码。恢复含密码变更的上传时需再次确认。
+
+### English
+
+- **Android keyboard**: Fixed ordinary text fields in the terminal and new connection form triggering the secure keyboard on Xiaomi HyperOS. Passwords, private keys and tokens remain sensitive. You can leave the system secure keyboard enabled. [#1](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues/1)
+- **Optional login password sync**: Saved SSH, jump host and Mosh passwords can now travel in the end-to-end encrypted v3 snapshot. Enable **Sync sensitive credentials** on desktop and sync, then turn on **Settings → Cloud sync → Sync login passwords** on mobile. The mobile switch defaults to off, applies to one sync and excludes private keys.
+- **Sync preview**: Read-only import can include passwords for selected new SSH hosts. When passwords differ during two-way sync, choose which one to keep or skip the entry without revealing either password. Resuming an upload with password changes requires confirmation.
+
 ## 0.1.1
 
 ### 中文
