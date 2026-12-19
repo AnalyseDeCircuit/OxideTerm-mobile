@@ -820,6 +820,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
             hint: hint,
             palette: p,
             mono: true,
+            sensitive: true,
             obscure: !revealed,
             enabled: !_busy,
             textInputAction: textInputAction,

@@ -592,7 +592,7 @@ class _TerminalPageState extends State<TerminalPage> {
           ? (_, _) => KeyEventResult.handled
           : null,
       hardwareKeyboardOnly: widget.hardwareKeyboard,
-      enableSuggestions: false,
+      enableSuggestions: plainTextSuggestions,
       keyboardType: TextInputType.text,
       deleteDetection: true,
       keyboardAppearance: p.brightness,

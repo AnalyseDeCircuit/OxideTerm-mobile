@@ -350,6 +350,11 @@ void main() {
         expect(find.textContaining('at least 6 UTF-8 bytes'), findsOneWidget);
         await tester.ensureVisible(tokenField.first);
         await tester.enterText(tokenField.first, 'fixture-source-token');
+        // Revealing a token must not switch it to a regular keyboard.
+        final revealed = tester.testTextInput.setClientArgs!;
+        expect(revealed['obscureText'], isFalse);
+        expect(revealed['enableSuggestions'], isFalse);
+        expect(revealed['enableIMEPersonalizedLearning'], isFalse);
         await tester.ensureVisible(find.text('Storage'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Storage'));

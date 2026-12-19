@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -363,6 +365,11 @@ class GroupChip extends StatelessWidget {
   );
 }
 
+// Flutter Android adds TYPE_TEXT_VARIATION_VISIBLE_PASSWORD when suggestions
+// are disabled. Keep ordinary text on the user's IME without autocorrection.
+bool get plainTextSuggestions =>
+    defaultTargetPlatform == TargetPlatform.android;
+
 class InlineField extends StatelessWidget {
   const InlineField({
     super.key,
@@ -372,6 +379,7 @@ class InlineField extends StatelessWidget {
     this.hint,
     this.mono = false,
     this.obscure = false,
+    this.sensitive = false,
     this.enabled = true,
     this.keyboardType,
     this.textInputAction,
@@ -388,6 +396,8 @@ class InlineField extends StatelessWidget {
   final String? hint;
   final AppPalette palette;
   final bool mono, obscure, enabled;
+  // Includes revealed secrets and multiline private keys.
+  final bool sensitive;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
@@ -410,7 +420,8 @@ class InlineField extends StatelessWidget {
       onSubmitted: onSubmitted,
       maxLines: obscure ? 1 : maxLines,
       autocorrect: false,
-      enableSuggestions: false,
+      enableSuggestions: plainTextSuggestions && !obscure && !sensitive,
+      enableIMEPersonalizedLearning: false,
       textAlign: align,
       style: TextStyle(
         fontSize: fontSize ?? (mono ? 13 : 14.5),

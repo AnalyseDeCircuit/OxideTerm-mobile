@@ -123,6 +123,11 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.enterText(editorField('Address'), '192.0.2.9');
+        final addressIme = tester.testTextInput.setClientArgs!;
+        expect(addressIme['inputType']['name'], 'TextInputType.text');
+        expect(addressIme['enableSuggestions'], isTrue);
+        expect(addressIme['autocorrect'], isFalse);
+        expect(addressIme['enableIMEPersonalizedLearning'], isFalse);
         await tester.enterText(editorField('Port'), '2222');
         await tester.enterText(editorField('User'), 'tester');
         await tester.ensureVisible(find.text('Password'));
@@ -130,6 +135,10 @@ void main() {
         await tester.tap(find.text('Password'));
         await tester.pumpAndSettle();
         await tester.enterText(editorField('Password'), 'temporary-secret');
+        final passwordIme = tester.testTextInput.setClientArgs!;
+        expect(passwordIme['obscureText'], isTrue);
+        expect(passwordIme['enableSuggestions'], isFalse);
+        expect(passwordIme['enableIMEPersonalizedLearning'], isFalse);
         if (remember) {
           final toggle = find.byWidgetPredicate(
             (w) => w is CompactSwitch && w.label == 'Save password',

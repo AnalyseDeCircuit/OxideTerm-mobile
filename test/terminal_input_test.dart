@@ -422,6 +422,12 @@ void main() {
     await tester.tap(find.byType(TerminalView));
     await tester.pump();
     expect(tester.testTextInput.isVisible, isTrue);
+    final ime = tester.testTextInput.setClientArgs!;
+    expect(ime['inputType']['name'], 'TextInputType.text');
+    expect(ime['obscureText'], isFalse);
+    expect(ime['enableSuggestions'], isTrue);
+    expect(ime['autocorrect'], isFalse);
+    expect(ime['enableIMEPersonalizedLearning'], isFalse);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.pumpAndSettle();
     final hide = find.bySemanticsLabel('Hide keyboard');

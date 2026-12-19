@@ -501,7 +501,8 @@ class _CommandField extends StatelessWidget {
       enabled: enabled,
       textInputAction: TextInputAction.done,
       autocorrect: false,
-      enableSuggestions: false,
+      enableSuggestions: plainTextSuggestions,
+      enableIMEPersonalizedLearning: false,
       onChanged: onChanged,
       style: TextStyle(fontFamily: monoFont(context), fontSize: 13),
       decoration: InputDecoration(

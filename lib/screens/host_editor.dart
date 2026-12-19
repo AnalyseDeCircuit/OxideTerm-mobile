@@ -843,6 +843,7 @@ class _HostEditorState extends State<HostEditor> {
                                             : s.loginPassword,
                                         palette: p,
                                         mono: true,
+                                        sensitive: true,
                                         obscure: !_showPassword,
                                         enabled: !_empty,
                                       ),

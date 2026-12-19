@@ -336,6 +336,7 @@ class _CredentialSheetState extends State<CredentialSheet> {
                             ? s.privateKeyPassphrase
                             : s.password,
                         palette: p,
+                        sensitive: true,
                         obscure: !_show,
                         mono: true,
                         fontSize: 12,
@@ -540,6 +541,7 @@ class _KeyboardChallengeSheetState extends State<KeyboardChallengeSheet> {
                       palette: p,
                       mono: true,
                       fontSize: 12,
+                      sensitive: true,
                       obscure: !widget.prompts[i].echo,
                       align: TextAlign.start,
                     ),

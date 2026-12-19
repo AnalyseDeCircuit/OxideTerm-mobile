@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/app_palette.dart';
 import '../design/components.dart';
+import '../design/page_parts.dart' show plainTextSuggestions;
 import '../l10n/generated/app_localizations.dart';
 import '../terminal/highlight.dart' show maxHighlightPattern;
 import '../terminal/terminal_find.dart';
@@ -68,7 +69,8 @@ class _TerminalFindBarState extends State<TerminalFindBar> {
                       autofocus: true,
                       maxLines: 1,
                       autocorrect: false,
-                      enableSuggestions: false,
+                      enableSuggestions: plainTextSuggestions,
+                      enableIMEPersonalizedLearning: false,
                       inputFormatters: [
                         FilteringTextInputFormatter.singleLineFormatter,
                       ],

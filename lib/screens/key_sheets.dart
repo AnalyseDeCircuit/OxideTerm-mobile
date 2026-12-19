@@ -137,6 +137,7 @@ class _KeyEditorSheetState extends State<KeyEditorSheet> {
             child: InlineField(
               controller: _material,
               label: s.privateKeyContent,
+              sensitive: true,
               hint: s.privateKeyHint,
               palette: p,
               mono: true,
@@ -212,6 +213,7 @@ class _KeyEditorSheetState extends State<KeyEditorSheet> {
                           palette: p,
                           mono: true,
                           fontSize: 12,
+                          sensitive: true,
                           obscure: !_show,
                           onChanged: (_) => setState(() {}),
                         ),
