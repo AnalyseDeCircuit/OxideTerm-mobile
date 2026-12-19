@@ -1,4 +1,5 @@
 mod bridge;
+mod passwords;
 mod reader;
 mod session;
 mod state;
@@ -49,9 +50,25 @@ extern "C" fn oxide_sync_records(
 ) -> *mut c_char {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let reader = unsafe { &mut *reader };
-        let kinds = serde_json::from_slice::<Vec<String>>(input(kinds, kinds_len)).ok()?;
+        #[derive(serde::Deserialize)]
+        #[serde(untagged)]
+        enum Request {
+            Records(Vec<String>),
+            Passwords { passwords: Vec<String> },
+        }
+        let request = serde_json::from_slice(input(kinds, kinds_len)).ok()?;
         let mut out = Zeroizing::new(Vec::new());
-        serde_json::to_writer(&mut *out, &reader.records(&kinds).ok()?).ok()?;
+        match request {
+            Request::Records(kinds) => {
+                serde_json::to_writer(&mut *out, &reader.records(&kinds).ok()?).ok()?;
+            }
+            Request::Passwords { passwords } => {
+                let mut values = passwords::read(reader.replica_mut(), &passwords);
+                let result = serde_json::to_writer(&mut *out, &values);
+                oxideterm_sync_core::clear_json(&mut values);
+                result.ok()?;
+            }
+        }
         out.flush().ok()?;
         Some(out)
     }));

@@ -1592,6 +1592,13 @@ impl Session {
         self.resolved = true;
         Ok(())
     }
+    pub fn stage_passwords(&mut self, passwords: BTreeMap<String, String>) -> Result<()> {
+        ensure!(
+            self.local.is_some() && self.active_conflicts()?.is_empty(),
+            "Refresh preview"
+        );
+        self.store.stage_passwords(passwords)
+    }
     pub fn commit(
         &mut self,
         applied: BTreeSet<String>,
@@ -1674,7 +1681,11 @@ impl Session {
         }
         self.store.save_checkpoint(
             values,
-            (!self.changed.is_empty() || self.resolved || tombstones_added).then_some(now),
+            (!self.changed.is_empty()
+                || self.resolved
+                || tombstones_added
+                || self.store.has_password_changes())
+            .then_some(now),
             Some(transaction),
         )?;
         self.local = None;

@@ -243,7 +243,16 @@ class Credentials extends ChangeNotifier {
     ]);
   });
 
-  Future<void> savePassword(HostProfile host, String? password) async {
+  int _passwordRevision = 0;
+  int get passwordRevision => _passwordRevision;
+
+  Future<void> savePassword(HostProfile host, String? password) =>
+      _serial(() async {
+        await _writePassword(host, password);
+        _passwordRevision++;
+      });
+
+  Future<void> _writePassword(HostProfile host, String? password) async {
     if (password == null) {
       await storage.delete(key: 'password:${host.id}');
       return;
@@ -260,6 +269,7 @@ class Credentials extends ChangeNotifier {
   }
 
   Future<String?> password(HostProfile host) async {
+    await _pending;
     final raw = await storage.read(key: 'password:${host.id}');
     if (raw == null) return null;
     final data = jsonDecode(raw) as Map<String, dynamic>;
@@ -269,6 +279,47 @@ class Credentials extends ChangeNotifier {
         ? data['password'] as String
         : null;
   }
+
+  /// Serialize with interactive saves. An upload must still describe the
+  /// reviewed passwords, even if the workspace itself has not changed.
+  Future<void> applyPasswords(
+    int revision,
+    Map<HostProfile, String?> changes,
+    Future<void> Function() persist, {
+    bool addOnly = false,
+  }) => _serial(() async {
+    if (revision != _passwordRevision) throw StateError('Refresh passwords');
+    final previous = <String, String?>{};
+    try {
+      for (final entry in changes.entries) {
+        final key = 'password:${entry.key.id}';
+        if (previous.containsKey(key)) {
+          throw StateError('Duplicate password slot');
+        }
+        final raw = await storage.read(key: key);
+        if (addOnly && raw != null) {
+          throw StateError('Password slot already in use');
+        }
+        previous[key] = raw;
+        await _writePassword(entry.key, entry.value);
+      }
+      await persist();
+      if (changes.isNotEmpty) _passwordRevision++;
+    } catch (_) {
+      await Future.wait(
+        previous.entries.map((entry) async {
+          if (entry.value == null) {
+            await storage.delete(key: entry.key);
+          } else {
+            await storage.write(key: entry.key, value: entry.value);
+          }
+        }),
+      );
+      rethrow;
+    } finally {
+      previous.clear();
+    }
+  });
 
   SSHIdentity identity(
     String id,

@@ -96,7 +96,28 @@ void main() {
     expect(await vault.password(changed), isNull);
     final preferences = await SharedPreferencesAsync().getString('workspace');
     expect(preferences!.contains('test-only-password'), isFalse);
+    final revision = vault.passwordRevision;
+    await expectLater(
+      vault.applyPasswords(
+        revision,
+        {changed: 'foreign'},
+        () async {},
+        addOnly: true,
+      ),
+      throwsStateError,
+    );
+    await expectLater(
+      vault.applyPasswords(revision, {
+        host: 'incoming',
+      }, () async => throw StateError('workspace write failed')),
+      throwsStateError,
+    );
+    expect(await vault.password(host), 'test-only-password');
     await vault.savePassword(host, '');
+    await expectLater(
+      vault.applyPasswords(revision, {host: 'stale'}, () async {}),
+      throwsStateError,
+    );
     expect(await vault.password(host), '');
     await vault.savePassword(host, null);
     expect(await vault.password(host), isNull);

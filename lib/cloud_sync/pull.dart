@@ -19,15 +19,17 @@ Future<T> pullCloudRecords<T>({
   required String password,
   required List<String> resourceKinds,
   required T Function(List<CloudRecord>) mapRecords,
-}) => Isolate.run(
-  () async => mapRecords(await _pull(source, password, resourceKinds)),
+}) => readCloudSnapshot(
+  source,
+  password,
+  (reader) => mapRecords(reader.records(resourceKinds)),
 );
 
-Future<List<CloudRecord>> _pull(
+Future<T> readCloudSnapshot<T>(
   CloudSource source,
   String password,
-  List<String> kinds,
-) async {
+  T Function(SnapshotReader) read,
+) => Isolate.run(() async {
   if (password.isEmpty) {
     throw CloudPullFailure.configuration;
   }
@@ -36,7 +38,7 @@ Future<List<CloudRecord>> _pull(
     final reader = SnapshotReader(password);
     try {
       await readLatestPublications(source, http, reader.add);
-      return reader.records(kinds);
+      return read(reader);
     } finally {
       reader.close();
     }
@@ -51,7 +53,7 @@ Future<List<CloudRecord>> _pull(
   } finally {
     http.close();
   }
-}
+});
 
 Future<void> readLatestPublications(
   CloudSource source,

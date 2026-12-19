@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../cloud_sync/sync_profile.dart';
+import '../cloud_sync/password_sync.dart';
 import '../cloud_sync/sync_worker.dart';
 import '../cloud_sync/workspace_sync.dart';
 
@@ -16,6 +17,8 @@ import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
+import '../settings/settings_controls.dart';
+import '../ssh/credentials.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/workspace.dart';
@@ -28,12 +31,14 @@ class CloudPullBody extends StatefulWidget {
     super.key,
     required this.settings,
     required this.workspace,
+    required this.credentials,
     this.onOpenHosts,
     this.onBindKeys,
   });
 
   final AppSettings settings;
   final Workspace workspace;
+  final Credentials credentials;
   final VoidCallback? onOpenHosts;
   final VoidCallback? onBindKeys;
 
@@ -57,6 +62,35 @@ class _CloudPullBodyState extends State<CloudPullBody> {
   int _revision = 0;
   bool _syncDone = false;
   bool _syncMode = false;
+  bool _includePasswords = false;
+  PasswordPlan? _passwordPlan;
+  PasswordImport? _passwordImport;
+
+  void _clearPasswords() {
+    _passwordPlan?.clear();
+    _passwordPlan = null;
+    _passwordImport?.clear();
+    _passwordImport = null;
+  }
+
+  Future<void> _previewPasswords(CloudSyncWorker worker) async {
+    if (!_includePasswords ||
+        worker.pending ||
+        (worker.preview!['conflicts'] as List).isNotEmpty) {
+      return;
+    }
+    final plan = await PasswordPlan.preview(
+      worker,
+      widget.workspace,
+      widget.credentials,
+    );
+    if (!mounted) {
+      plan.clear();
+      return;
+    }
+    _passwordPlan = plan;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -130,11 +164,22 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         worker.close();
         return;
       }
-      _worker = worker;
-      _space = profile.id;
-      _stagedChoices.clear();
-      _clearCredentials();
-      await SyncProfile.remember(source, profile.id);
+      try {
+        await _previewPasswords(worker);
+        if (mounted) await SyncProfile.remember(source, profile.id);
+        if (!mounted) {
+          await worker.close();
+          return;
+        }
+        _worker = worker;
+        _space = profile.id;
+        _stagedChoices.clear();
+        _clearCredentials();
+      } catch (_) {
+        _clearPasswords();
+        await worker.close();
+        rethrow;
+      }
     } catch (e) {
       if (mounted) {
         _failure = e is CloudPullFailure ? e : CloudPullFailure.invalid;
@@ -171,6 +216,10 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     setState(() => _stagedChoices[token] = operation);
   }
 
+  void _selectPassword(PasswordChange change, PasswordAction choice) {
+    if (!_busy) setState(() => change.action = choice);
+  }
+
   Future<void> _confirmSync() async {
     final worker = _worker!, workspace = widget.workspace;
     if (!worker.pending) {
@@ -185,6 +234,11 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         }
         await worker.choose(token, operation);
         _stagedChoices.remove(token);
+      }
+      if (_includePasswords && _passwordPlan == null) {
+        // Destination identities may have changed during conflict resolution.
+        await _previewPasswords(worker);
+        return;
       }
       final p = worker.preview!,
           merged = p['merged'] as Map<String, dynamic>,
@@ -276,39 +330,69 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           .where(localMoshes.containsKey)
           .toSet();
       final receipt = const Uuid().v4();
-      await worker.prepare(
-        merged.keys,
-        receipt,
-        forwardIds: mergedForwards.keys,
-        commandIds: mergedCommands.keys,
-        telnetIds: mergedTelnets.keys,
-        moshIds: mergedMoshes.keys,
+      final plan = _passwordPlan;
+      if (plan != null &&
+          (!plan.ready ||
+              plan.revision != widget.credentials.passwordRevision)) {
+        throw StateError('Refresh password choices');
+      }
+      Future<void> persist() => workspace.applyCloudChanges(
+        revision: _revision,
+        space: _space,
+        transaction: receipt,
+        updates: updates,
+        deleted: deleted,
+        forwardUpdates: forwardUpdates,
+        deletedForwards: deletedForwards,
+        commandUpdates: commandUpdates,
+        deletedCommands: deletedCommands,
+        telnetUpdates: telnetUpdates,
+        deletedTelnet: deletedTelnet,
+        moshUpdates: moshUpdates,
+        deletedMosh: deletedMosh,
       );
-      if (!mounted) return;
       try {
-        await workspace.applyCloudChanges(
-          revision: _revision,
-          space: _space,
-          transaction: receipt,
-          updates: updates,
-          deleted: deleted,
-          forwardUpdates: forwardUpdates,
-          deletedForwards: deletedForwards,
-          commandUpdates: commandUpdates,
-          deletedCommands: deletedCommands,
-          telnetUpdates: telnetUpdates,
-          deletedTelnet: deletedTelnet,
-          moshUpdates: moshUpdates,
-          deletedMosh: deletedMosh,
+        await worker.prepare(
+          merged.keys,
+          receipt,
+          forwardIds: mergedForwards.keys,
+          commandIds: mergedCommands.keys,
+          telnetIds: mergedTelnets.keys,
+          moshIds: mergedMoshes.keys,
+          passwords: plan?.uploads() ?? const {},
         );
+        if (!mounted) return;
+        if (plan == null) {
+          await persist();
+        } else {
+          final hosts = {
+            for (final h in workspace.hosts)
+              if (!deleted.contains(h.id)) h.id: h,
+            for (final u in updates) u.host.id: u.host,
+          };
+          final profiles = {
+            for (final m in workspace.moshProfiles)
+              if (!deletedMosh.contains(m.id)) m.id: m,
+            for (final u in moshUpdates)
+              if (u.profile.valid) u.profile.id: u.profile,
+          };
+          await plan.apply(widget.credentials, [
+            for (final h in hosts.values) ...PasswordTarget.forHost(h),
+            for (final m in profiles.values)
+              ...PasswordTarget.forHost(m.toBootstrapHost(), mosh: true),
+          ], persist);
+        }
+        _clearPasswords();
         await worker.finish(receipt);
       } catch (_) {
-        worker.close();
+        _clearPasswords();
+        _includePasswords = false;
+        await worker.close();
         _worker = null;
         rethrow;
       }
     }
-    if (worker.pending) await worker.upload();
+    if (worker.pending) await worker.upload(allowPasswords: _includePasswords);
     worker.close();
     _worker = null;
     _pendingHint = false;
@@ -323,6 +407,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
 
   @override
   void dispose() {
+    _clearPasswords();
     _worker?.close();
     for (final controller in _fields.values) {
       controller.dispose();
@@ -356,16 +441,19 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _lastAddedCount = 0;
     });
     try {
-      final preview = await pullCloudRecords(
-        source: _source(),
-        password: _fields[_SourceField.password]!.text,
-        resourceKinds: const [sshSyncResource],
-        mapRecords: mapSshImportCandidates,
+      final result = await PasswordImport.load(
+        _source(),
+        _fields[_SourceField.password]!.text,
+        _includePasswords,
       );
-      if (!mounted) return;
+      if (!mounted) {
+        result.clear();
+        return;
+      }
       // Drop transient secrets and reveal toggles once snapshot decryption finishes.
       setState(() {
-        _preview = preview;
+        _preview = result.candidates;
+        _passwordImport = result;
         _selection.clear();
         _clearCredentials();
       });
@@ -407,9 +495,13 @@ class _CloudPullBodyState extends State<CloudPullBody> {
   Future<void> _apply() async {
     final preview = _preview;
     if (preview == null) return;
+    final workspace = widget.workspace;
+    final existing = workspace.hosts.map((h) => h.id).toSet();
     final selection = [
       for (final item in preview)
-        if (_selection.contains(item.id) && item.host != null)
+        if (_selection.contains(item.id) &&
+            item.host != null &&
+            !existing.contains(item.id))
           (host: item.host!, group: item.group),
     ];
     if (selection.isEmpty) return;
@@ -418,14 +510,32 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _saveFailed = false;
     });
     try {
-      final added = await widget.workspace.addImportedHosts(selection);
+      final selected = selection.map((e) => e.host);
+      final changes = _passwordImport!.selected(selected);
+      final revision = workspace.revision;
+      var added = 0;
+      Future<void> persist() async {
+        added = await workspace.addImportedHosts(selection, revision: revision);
+      }
+
+      if (changes.isEmpty) {
+        await persist();
+      } else {
+        await widget.credentials.applyPasswords(
+          widget.credentials.passwordRevision,
+          changes,
+          persist,
+          addOnly: true,
+        );
+      }
+      _passwordImport?.forget(selected);
       if (mounted) {
         setState(() {
           _selection.clear();
           _lastAddedCount = added;
         });
       }
-    } on Exception {
+    } catch (_) {
       if (mounted) setState(() => _saveFailed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -434,6 +544,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
 
   void _switchSource() {
     setState(() {
+      _clearPasswords();
+      _includePasswords = false;
       _pendingHint = _worker?.pending ?? _pendingHint;
       _worker?.close();
       _worker = null;
@@ -468,7 +580,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
   Future<T?> _pick<T>(
     AppPalette p,
     String title,
-    T current,
+    T? current,
     List<T> options,
     String Function(T) label,
   ) {
@@ -520,6 +632,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _revealed.clear();
       _failure = null;
       _pendingHint = false;
+      _includePasswords = false;
       _provider = provider;
       _auth = provider == CloudProvider.webDav
           ? CloudAuth.basic
@@ -543,6 +656,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
       _revealed.remove(_SourceField.token);
       _failure = null;
       _pendingHint = false;
+      _includePasswords = false;
       _auth = auth;
     });
   }
@@ -616,6 +730,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
                 _provider == CloudProvider.dropbox)
               s.cloudSameAppNote,
             s.cloudReadOnlyNote,
+            if (_includePasswords) s.syncPasswordNote,
           ].join('\n'),
           style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
         ),
@@ -675,6 +790,21 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     child: Text(
       text,
       style: TextStyle(fontSize: 12, height: 1.4, color: p.secondary),
+    ),
+  );
+
+  Widget _passwordSwitch(AppPalette p, AppLocalizations s) => SettingsRow(
+    title: s.syncLoginPasswords,
+    trailing: CompactSwitch(
+      label: s.syncLoginPasswords,
+      value: _includePasswords,
+      palette: p,
+      onChanged: _busy
+          ? null
+          : (value) => setState(() {
+              _touched = true;
+              _includePasswords = value;
+            }),
     ),
   );
 
@@ -796,6 +926,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           optional: _provider == CloudProvider.git,
         ),
       secret(_SourceField.password, s.cloudPassword),
+      _passwordSwitch(p, s),
     ];
   }
 
@@ -903,7 +1034,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
           child: Text(
-            s.cloudLocalCredentials,
+            _includePasswords ? s.syncPasswordNote : s.cloudLocalCredentials,
             style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
           ),
         ),
@@ -1024,6 +1155,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     final p = widget.settings.palette;
     final s = AppLocalizations.of(context);
     final host = item.host;
+    final hasPassword =
+        host != null && !exists && _passwordImport!.hasPassword(host);
     final checked = _selection.contains(item.id);
     final selectable = !_busy && !exists && host != null;
     final dimmed = _busy && !exists;
@@ -1126,12 +1259,20 @@ class _CloudPullBodyState extends State<CloudPullBody> {
                           ),
                         ),
                       ],
-                      if (item.group != null || badgeData != null) ...[
+                      if (item.group != null ||
+                          badgeData != null ||
+                          hasPassword) ...[
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
                           runSpacing: 4,
                           children: [
+                            if (hasPassword)
+                              _pillTag(
+                                label: s.password,
+                                fg: p.accent,
+                                bg: p.colors['accent-soft']!,
+                              ),
                             if (item.group case final group?)
                               _pillTag(
                                 label: group,

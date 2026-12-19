@@ -37,7 +37,7 @@ O OxideTerm Mobile é o companheiro para iOS, iPadOS e Android da família [Oxid
 - **Conecte uma vez, use tudo.** Terminais SSH, diretórios SFTP, transferências de arquivos e encaminhamentos de porta compartilham uma única conexão SSH por ID de execução. Fechar um terminal mantém transferências e túneis em andamento, e voltar para a lista de hosts não desconecta você.
 - **Feito para redes móveis.** Use SSH padrão com verificação heartbeat ou abra uma sessão UDP **Mosh** que sobrevive a trocas entre Wi-Fi e dados móveis exibindo um status claro enquanto aguarda a rede.
 - **Projetado para telas sensíveis ao toque, tablets e teclados físicos.** Arraste o dial vernier para mover o cursor caractere por caractere sem cobrir a linha, expanda a barra de teclas em duas linhas para modificadores e símbolos, ou deixe telas largas (`>= 840dp`) alternarem automaticamente para barra lateral esquerda, diálogos centralizados e abas de sessão em linha.
-- **Sincronização bidirecional com o OxideTerm Desktop.** Sincronize hosts, grupos, rotas de salto, encaminhamentos de porta, comandos rápidos e perfis Mosh e Telnet em oito provedores de nuvem usando o mesmo formato criptografado v3 — sem enviar senhas locais nem chaves privadas.
+- **Sincronização bidirecional com o OxideTerm Desktop.** Sincronize hosts, grupos, rotas de salto, encaminhamentos de porta, comandos rápidos e perfis Mosh e Telnet em oito provedores de nuvem usando o mesmo formato criptografado v3.
 - **Mesmo visual e fontes do OxideTerm.** Traz offline todos os 33 temas de cores do OxideTerm e quatro fontes Nerd Fonts.
 
 ---
@@ -69,7 +69,7 @@ O OxideTerm Mobile é o companheiro para iOS, iPadOS e Android da família [Oxid
 2. Para importar apenas alguns hosts SSH, selecione-os na prévia e adicione-os. Os hosts existentes e a nuvem não mudam.
 3. Para sincronizar nos dois sentidos, permita leitura e gravação. Confira as alterações e exclusões nos dois lados, resolva os conflitos e confirme. Sincronize novamente no computador.
 
-Escolha as chaves dos hosts e saltos em cada dispositivo. Senhas de acesso salvas e chaves privadas ficam no dispositivo. Os comandos rápidos são sincronizados: não inclua segredos.
+A sincronização de senhas com criptografia de ponta a ponta vem desativada. Ative as credenciais sensíveis no computador e sincronize. Depois, ative **Sincronizar senhas de acesso** no celular para esta operação. As chaves privadas ficam no dispositivo. Não inclua segredos nos comandos rápidos sincronizados.
 
 Em **Chaves** você pode vincular uma chave local a vários hosts SSH, saltos e perfis Mosh.
 
@@ -84,7 +84,7 @@ Em **Chaves** você pode vincular uma chave local a vários hosts SSH, saltos e 
 - **Jump hosts**: configure um caminho ordenado de saltos antes de conectar, com autenticação separada em cada salto e teste de caminho que aponta exatamente onde ocorre a falha
 - **Mosh**: conecte usando perfis Mosh dedicados ou **Abrir com Mosh** a partir de qualquer host SSH direto; inicializa o `mosh-server` por um canal SSH curto, mantém a chave de sessão apenas em memória, reassocia sockets UDP locais ao retomar a rede e oferece um fallback explícito **Mudar para SSH** caso a inicialização ou o UDP falhem
 - **Telnet**: cliente RFC 854 em Dart puro (`NAWS`, `TTYPE`, `ECHO`, `SGA`) com quebras de linha de entrada e saída configuráveis (`LF`, `CRLF`, `CR` ou inalterado)
-- **Sincronização na nuvem** (**Ajustes → Sincronização na nuvem**): a importação somente leitura adiciona hosts SSH, grupos e caminhos de salto. A sincronização manual bidirecional também inclui encaminhamentos de porta, comandos rápidos e perfis Mosh e Telnet. Prepare cada escolha de conflito antes de confirmar e retome envios interrompidos no mesmo espaço. Suporta HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API compatível com GitHub), GitHub Gist, Dropbox, OneDrive e Google Drive. Senhas, tokens e chaves privadas locais nunca são publicados.
+- **Sincronização na nuvem** (**Ajustes → Sincronização na nuvem**): a importação somente leitura adiciona hosts SSH, grupos e caminhos de salto. A sincronização manual bidirecional também inclui encaminhamentos de porta, comandos rápidos e perfis Mosh e Telnet. Prepare cada escolha de conflito antes de confirmar e retome envios interrompidos no mesmo espaço. Suporta HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API compatível com GitHub), GitHub Gist, Dropbox, OneDrive e Google Drive.
 
   Dropbox, OneDrive e Google Drive usam um token de acesso informado manualmente. Para pasta de aplicativo, use um token emitido para o mesmo aplicativo na nuvem e a mesma conta usados no desktop.
 - Mantenha várias conexões independentes ao mesmo tempo — incluindo várias para o mesmo servidor — e revise cada terminal, diretório SFTP, transferência e túnel afetado antes de desconectar

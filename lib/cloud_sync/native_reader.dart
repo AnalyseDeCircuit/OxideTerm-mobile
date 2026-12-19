@@ -75,18 +75,22 @@ class SnapshotReader {
     }
   }
 
-  List<Map<String, dynamic>> records(List<String> kinds) {
+  List<Map<String, dynamic>> records(List<String> kinds) =>
+      (_read(kinds) as List).cast<Map<String, dynamic>>();
+
+  Map<String, String?> passwords(Iterable<String> keys) =>
+      (_read({'passwords': keys.toList()}) as Map).cast<String, String?>();
+
+  Object? _read(Object request) {
     final length = calloc<Size>();
     try {
       final raw = _withBytes(
-        utf8.encode(jsonEncode(kinds)),
+        utf8.encode(jsonEncode(request)),
         (bytes, size) => _records(_reader, bytes, size, length),
       );
       if (raw == nullptr) throw CloudPullFailure.invalid;
       try {
-        final data =
-            jsonDecode(utf8.decode(raw.asTypedList(length.value))) as List;
-        return data.cast<Map<String, dynamic>>();
+        return jsonDecode(utf8.decode(raw.asTypedList(length.value)));
       } finally {
         _free(raw, length.value);
       }

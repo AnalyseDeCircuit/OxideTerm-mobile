@@ -8,10 +8,16 @@ import 'storage.dart';
 import 'sync_profile.dart';
 
 class CloudSyncWorker {
-  CloudSyncWorker._(this._port, this.preview, this.pending);
+  CloudSyncWorker._(
+    this._port,
+    this.preview,
+    this.pending,
+    this.pendingPasswords,
+  );
   final SendPort _port;
   Map<String, dynamic>? preview;
   bool pending;
+  bool pendingPasswords;
   bool _closed = false;
   static Future<CloudSyncWorker> start(
     SyncProfile profile,
@@ -41,9 +47,9 @@ class CloudSyncWorker {
       ));
       final result = await reply.first;
       if (result is CloudPullFailure) throw result;
-      final (port, data, pending) =
-          result as (SendPort, Map<String, dynamic>?, bool);
-      return CloudSyncWorker._(port, data, pending);
+      final (port, data, pending, pendingPasswords) =
+          result as (SendPort, Map<String, dynamic>?, bool, bool);
+      return CloudSyncWorker._(port, data, pending, pendingPasswords);
     } finally {
       profile.key.fillRange(0, profile.key.length, 0);
       reply.close();
@@ -67,6 +73,9 @@ class CloudSyncWorker {
     preview = await _ask('resolve', (token, operation)) as Map<String, dynamic>;
   }
 
+  Future<Map<String, String?>> passwords(Iterable<String> keys) async =>
+      (await _ask('passwords', keys.toList()) as Map).cast<String, String?>();
+
   Future<void> prepare(
     Iterable<String> ids,
     String transaction, {
@@ -74,6 +83,7 @@ class CloudSyncWorker {
     Iterable<String> commandIds = const [],
     Iterable<String> telnetIds = const [],
     Iterable<String> moshIds = const [],
+    Map<String, String> passwords = const {},
   }) async {
     await _ask('prepare', (
       ids.toList(),
@@ -81,17 +91,24 @@ class CloudSyncWorker {
       commandIds.toList(),
       telnetIds.toList(),
       moshIds.toList(),
+      passwords,
       transaction,
     ));
   }
 
   Future<void> finish(String receipt) async {
-    pending = await _ask('finish', receipt) as bool;
+    final result = await _ask('finish', receipt) as (bool, bool);
+    pending = result.$1;
+    pendingPasswords = result.$2;
   }
 
-  Future<void> upload() async {
+  Future<void> upload({bool allowPasswords = false}) async {
+    if (pendingPasswords && !allowPasswords) {
+      throw CloudPullFailure.configuration;
+    }
     await _ask('upload');
     pending = false;
+    pendingPasswords = false;
   }
 
   Future<void> close() async {
@@ -153,7 +170,12 @@ Future<void> _serve(_Start start) async {
         moshes: moshes,
       );
     }
-    reply.send((inbox.sendPort, pending ? null : replica.preview(), pending));
+    reply.send((
+      inbox.sendPort,
+      pending ? null : replica.preview(),
+      pending,
+      pending && replica.pendingPasswords,
+    ));
     await for (final message in inbox) {
       final (op, args, answer) = message as (String, Object?, SendPort?);
       if (op == 'close') {
@@ -169,17 +191,27 @@ Future<void> _serve(_Start start) async {
             final (token, operation) = args as (String, String);
             replica.resolve(token, operation);
             result = replica.preview();
+          case 'passwords':
+            result = replica.passwords(args as List<String>);
           case 'prepare':
-            final (ids, forwardIds, commandIds, telnetIds, moshIds, txn) =
-                args
-                    as (
-                      List<String>,
-                      List<String>,
-                      List<String>,
-                      List<String>,
-                      List<String>,
-                      String,
-                    );
+            final (
+              ids,
+              forwardIds,
+              commandIds,
+              telnetIds,
+              moshIds,
+              passwords,
+              txn,
+            ) = args
+                as (
+                  List<String>,
+                  List<String>,
+                  List<String>,
+                  List<String>,
+                  List<String>,
+                  Map<String, String>,
+                  String,
+                );
             replica.checkpoint(
               ids,
               DateTime.now(),
@@ -188,13 +220,14 @@ Future<void> _serve(_Start start) async {
               appliedCommands: commandIds,
               appliedTelnets: telnetIds,
               appliedMoshes: moshIds,
+              passwords: passwords,
             );
           case 'finish':
             replica.close();
             handle = null;
             replica = open(args as String);
             handle = replica;
-            result = replica.pendingPath != null;
+            result = (replica.pendingPath != null, replica.pendingPasswords);
           case 'upload':
             final path = replica.pendingPath;
             if (path == null) throw CloudPullFailure.invalid;

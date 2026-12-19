@@ -5,7 +5,7 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
     ptr,
@@ -79,12 +79,18 @@ enum Command {
         created_ms: u64,
     },
     Preview,
+    Passwords {
+        keys: Vec<String>,
+    },
+    PendingPasswords,
     VerifySpace,
     Resolve {
         token: String,
         operation: String,
     },
     Commit {
+        #[serde(default)]
+        passwords: BTreeMap<String, String>,
         applied: BTreeSet<String>,
         #[serde(default)]
         applied_forwards: BTreeSet<String>,
@@ -115,7 +121,7 @@ extern "C" fn oxide_replica_command(
 ) -> *mut u8 {
     let result = catch_unwind(AssertUnwindSafe(|| -> anyhow::Result<Vec<u8>> {
         let s = unsafe { &mut *s };
-        let value = match serde_json::from_slice(input(request, n))? {
+        let mut value = match serde_json::from_slice(input(request, n))? {
             Command::Capture {
                 hosts,
                 forwards,
@@ -132,11 +138,18 @@ extern "C" fn oxide_replica_command(
                 Value::Null
             }
             Command::Preview => s.preview()?,
+            Command::Passwords { keys } => {
+                crate::passwords::read(s.store.edit()?.replica_mut(), &keys)
+            }
+            Command::PendingPasswords => {
+                json!(s.store.pending().is_some() && s.store.has_password_changes())
+            }
             Command::Resolve { token, operation } => {
                 s.resolve(&token, &operation)?;
                 Value::Null
             }
             Command::Commit {
+                passwords,
                 applied,
                 applied_forwards,
                 applied_commands,
@@ -145,6 +158,9 @@ extern "C" fn oxide_replica_command(
                 now,
                 transaction,
             } => {
+                if !passwords.is_empty() {
+                    s.stage_passwords(passwords)?;
+                }
                 s.commit(
                     applied,
                     applied_forwards,
@@ -167,7 +183,9 @@ extern "C" fn oxide_replica_command(
                 Value::Null
             }
         };
-        Ok(serde_json::to_vec(&value)?)
+        let result = serde_json::to_vec(&value);
+        oxideterm_sync_core::clear_json(&mut value);
+        Ok(result?)
     }));
     let Ok(Ok(bytes)) = result else {
         return ptr::null_mut();

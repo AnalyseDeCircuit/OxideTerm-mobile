@@ -2,12 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oxideterm_mobile/cloud_sync/native_reader.dart';
+import 'package:oxideterm_mobile/cloud_sync/password_sync.dart';
 import 'package:oxideterm_mobile/cloud_sync/pull.dart';
 import 'package:oxideterm_mobile/cloud_sync/sync_profile.dart';
 import 'package:oxideterm_mobile/cloud_sync/sync_worker.dart';
 import 'package:oxideterm_mobile/cloud_sync/workspace_sync.dart';
+import 'package:oxideterm_mobile/ssh/credentials.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:oxideterm_mobile/workspace/host_profile.dart';
 import 'package:oxideterm_mobile/workspace/quick_command.dart';
@@ -16,6 +20,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('concurrent phone deletion and remote rename keep both choices, without deleting untracked hosts', () async {
     final root = await Directory.systemTemp.createTemp('oxide-conflict');
     addTearDown(() => root.delete(recursive: true));
@@ -102,6 +107,9 @@ void main() {
   });
 
   test('confirming the preview records the baseline, resumes the exact write, and preserves desktop configuration', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final vault = Credentials();
+    addTearDown(vault.dispose);
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     final ws = await Workspace.load();
@@ -147,14 +155,15 @@ void main() {
       await req.response.close();
     });
     const password = 'synthetic sync fixture password';
+    final source = CloudSource(
+      provider: CloudProvider.httpJson,
+      namespace: 'team',
+      endpoint: 'http://127.0.0.1:${server.port}',
+      auth: CloudAuth.none,
+    );
     Future<CloudSyncWorker> open() => CloudSyncWorker.start(
       SyncProfile('test', dir.path, Uint8List.fromList(key)),
-      CloudSource(
-        provider: CloudProvider.httpJson,
-        namespace: 'team',
-        endpoint: 'http://127.0.0.1:${server.port}',
-        auth: CloudAuth.none,
-      ),
+      source,
       password,
       ws.syncReceipt('test'),
       localSyncHosts(ws),
@@ -220,6 +229,9 @@ void main() {
             .toList(),
       }),
     );
+    final edited = ws.hosts.singleWhere((h) => h.id == 'ssh-test');
+    await vault.savePassword(edited, 'fixture-primary');
+    await vault.savePassword(edited.proxyChain.last.profile, 'fixture-jump');
     final second = await open();
     try {
       expect(second.preview!['outgoing'], ['ssh-test']);
@@ -244,8 +256,123 @@ void main() {
         'desktop-only',
       );
       expect(reader.records(['mosh']).single['id'], 'mosh-test');
+      expect(reader.records(['credential']), isEmpty);
     } finally {
       reader.close();
+    }
+
+    // Only passwords changed: the encrypted write must survive an interruption
+    // without granting the next session permission to upload it automatically.
+    const tx3 = '00000000-0000-4000-8000-000000000003';
+    final third = await open();
+    try {
+      final plan = await PasswordPlan.preview(third, ws, vault);
+      expect(plan.changes.map((c) => (c.target.hop, c.action)), [
+        (null, PasswordAction.upload),
+        (1, PasswordAction.upload),
+      ]);
+      final rows = third.preview!['merged'] as Map<String, dynamic>;
+      await third.prepare(rows.keys, tx3, passwords: plan.uploads());
+      await plan.apply(
+        vault,
+        PasswordTarget.forHost(edited),
+        () => ws.applyCloudChanges(
+          revision: ws.revision,
+          space: 'test',
+          transaction: tx3,
+          updates: [],
+          deleted: {},
+        ),
+      );
+      plan.clear();
+    } finally {
+      await third.close();
+    }
+    final retry = await open();
+    try {
+      expect(retry.pendingPasswords, isTrue);
+      await expectLater(
+        retry.upload(),
+        throwsA(CloudPullFailure.configuration),
+      );
+      expect(pushed, hasLength(2));
+      await retry.upload(allowPasswords: true);
+    } finally {
+      await retry.close();
+    }
+    final wire = objects[pushed.last]!;
+    expect(latin1.decode(wire), isNot(contains('fixture-primary')));
+    final check = SnapshotReader(password);
+    try {
+      check.add(pushed.last, wire);
+      // Desktop CredentialTarget serializes its owner, slot and endpoint digest in this order.
+      String credentialId(String slot, String principal) {
+        final identity = sha256.convert(utf8.encode(principal));
+        return '{"owner":{"type":"connection","id":"ssh-test"},"slot":$slot,"identity":"$identity"}';
+      }
+
+      final records = check.records(['credential']);
+      expect(
+        {
+          for (final r in records)
+            r['id']: r['fields']['configuration']['secret'],
+        },
+        {
+          credentialId(
+            '"primary"',
+            '["192.0.2.20",2225,"fixture",{"type":"password"}]',
+          ): 'fixture-primary',
+          credentialId(
+            '{"hop":1}',
+            '["192.0.2.10",2222,"jump1",{"type":"password"}]',
+          ): 'fixture-jump',
+        },
+      );
+      const wrong = '["connection","ssh-test",null,"192.0.2.20",22,"fixture"]';
+      expect(check.passwords([wrong]), {wrong: null});
+    } finally {
+      check.close();
+    }
+    for (final enabled in [false, true]) {
+      final imported = await PasswordImport.load(source, password, enabled);
+      final host = imported.candidates
+          .singleWhere((i) => i.id == 'ssh-test')
+          .host!;
+      expect(
+        imported.selected([host]).map((h, value) => MapEntry(h.id, value)),
+        enabled
+            ? {
+                host.id: 'fixture-primary',
+                host.proxyChain.last.id: 'fixture-jump',
+              }
+            : isEmpty,
+      );
+      imported.clear();
+      expect(imported.selected([host]), isEmpty);
+    }
+    await vault.savePassword(edited, 'changed-on-phone');
+    await vault.savePassword(edited.proxyChain.last.profile, null);
+    final next = await open();
+    try {
+      expect(jsonEncode(next.preview), isNot(contains('fixture-primary')));
+      final plan = await PasswordPlan.preview(next, ws, vault);
+      expect(plan.ready, isFalse);
+      expect(plan.changes.first.options, [
+        PasswordAction.upload,
+        PasswordAction.download,
+        PasswordAction.skip,
+      ]);
+      plan.changes.first.action = PasswordAction.skip;
+      expect(plan.uploads(), isEmpty);
+      await plan.apply(vault, PasswordTarget.forHost(edited), () async {});
+      expect(await vault.password(edited), 'changed-on-phone');
+      expect(
+        await vault.password(edited.proxyChain.last.profile),
+        'fixture-jump',
+      );
+      plan.clear();
+    } finally {
+      await next.close();
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
 

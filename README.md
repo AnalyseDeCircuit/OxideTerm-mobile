@@ -37,7 +37,7 @@ OxideTerm Mobile is the iOS, iPadOS and Android companion in the [OxideTerm](htt
 - **Connect once, use everything.** SSH terminals, SFTP directories, file transfers and port forwards share one SSH connection by runtime ID. Closing a terminal leaves transfers and forwards running, and returning to the host list doesn't disconnect you.
 - **Built for mobile networks.** Use standard SSH with heartbeat probing, or open a **Mosh** UDP session that survives Wi-Fi/cellular switches and shows a clear status while waiting for the network.
 - **Designed for touchscreens, tablets and hardware keyboards.** Drag the vernier dial to move the cursor character by character without covering the line, expand the two-row keybar for modifiers and symbols, or let wide screens (`>= 840dp`) switch automatically to a left sidebar, centered dialogs and inline session tabs.
-- **Two-way sync with OxideTerm Desktop.** Sync hosts, groups, jump paths, port forwards, quick commands, Mosh profiles and Telnet profiles across eight cloud backends using the same encrypted v3 format — without uploading local passwords or private keys.
+- **Two-way sync with OxideTerm Desktop.** Sync hosts, groups, jump paths, port forwards, quick commands, Mosh profiles and Telnet profiles across eight cloud backends using the same encrypted v3 format.
 - **Shares OxideTerm's look and fonts.** Ships offline with all 33 OxideTerm color themes and four bundled Nerd Fonts.
 
 ---
@@ -69,7 +69,7 @@ OxideTerm Mobile is the iOS, iPadOS and Android companion in the [OxideTerm](htt
 2. To copy selected SSH hosts, preview the hosts and add the ones you want. This keeps existing hosts intact and writes nothing to the cloud.
 3. For manual two-way sync, grant read and write access. Review changes and deletions on both sides, resolve conflicts and confirm. Sync again on desktop to receive mobile changes.
 
-Choose a local key for each host or jump that needs one. Saved login passwords and private keys stay on the device. Quick command text does sync, so keep secrets out of it.
+To include saved SSH, jump host and Mosh login passwords, enable **Sync sensitive credentials** on desktop, sync there, then turn on **Sync login passwords** on mobile for this run. This uses the same end-to-end encrypted v3 snapshot. The switch defaults to off and does not erase existing snapshots. Private keys stay local. Keep secrets out of quick commands, which sync as text.
 
 After import, **Keys → Bind local key** lets you select multiple SSH hosts, individual jumps and Mosh profiles.
 
@@ -84,7 +84,7 @@ After import, **Keys → Bind local key** lets you select multiple SSH hosts, in
 - **Jump hosts**: configure an ordered jump-host path before connecting, with separate sign-in for each hop and a path test that pinpoints failures
 - **Mosh**: connect using dedicated Mosh profiles or **Open with Mosh** from any direct SSH host; bootstraps `mosh-server` over a short-lived SSH channel, keeps the session key in memory only, rebinds local UDP sockets on network resume, and offers an explicit **Switch to SSH** fallback if launch or UDP fails
 - **Telnet**: pure-Dart RFC 854 client (`NAWS`, `TTYPE`, `ECHO`, `SGA`) with configurable input/output line endings (`LF`, `CRLF`, `CR`, or unchanged)
-- **Cloud sync** (**Settings → Cloud sync**): Read-only import adds SSH hosts with groups and jump paths. Manual two-way sync also includes port forwards, quick commands, Mosh and Telnet profiles. Stage every conflict choice before confirming, and resume interrupted uploads in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive. Local passwords, tokens and private keys are never published.
+- **Cloud sync** (**Settings → Cloud sync**): Read-only import adds SSH hosts with groups and jump paths. Manual two-way sync also includes port forwards, quick commands, Mosh and Telnet profiles. Stage every conflict choice before confirming, and resume interrupted uploads in the same space. Supports HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-compatible API), GitHub Gist, Dropbox, OneDrive and Google Drive.
 
   Dropbox, OneDrive, and Google Drive use an access token entered manually. For an app folder, use a token issued for the same cloud app and account as on desktop.
 - Open multiple independent connections at once — including several connections to the same server — and review every affected terminal, SFTP directory, transfer and tunnel before disconnecting

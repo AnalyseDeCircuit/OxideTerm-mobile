@@ -326,10 +326,14 @@ class Workspace extends ChangeNotifier {
 
   /// Adds selected cloud hosts without modifying existing hosts or groups.
   Future<int> addImportedHosts(
-    List<({HostProfile host, String? group})> selection,
-  ) async {
+    List<({HostProfile host, String? group})> selection, {
+    int? revision,
+  }) async {
     var added = 0;
     await _write(() async {
+      if (revision != null && revision != _revision) {
+        throw StateError('Workspace changed since preview');
+      }
       final hosts = [..._hosts];
       final groups = [..._groups];
       final knownIds = {for (final host in hosts) host.id};

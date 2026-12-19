@@ -37,7 +37,7 @@ OxideTerm Mobile là ứng dụng đồng hành trên iOS, iPadOS và Android th
 - **Kết nối một lần, dùng cho mọi công cụ.** Terminal SSH, thư mục SFTP, hàng đợi truyền tệp và chuyển tiếp cổng dùng chung một kết nối SSH theo ID phiên chạy. Đóng terminal không làm gián đoạn truyền tệp hay tunnel, và quay lại danh sách máy chủ cũng không ngắt kết nối.
 - **Thiết kế cho mạng di động.** Dùng SSH tiêu chuẩn với kiểm tra heartbeat, hoặc mở phiên UDP **Mosh** chịu được chuyển đổi Wi-Fi / mạng di động và hiển thị rõ trạng thái chờ mạng.
 - **Tối ưu cho màn hình cảm ứng, máy tính bảng và bàn phím rời.** Kéo vòng xoay vernier để dịch con trỏ từng ký tự mà không che dòng lệnh, mở rộng thanh phím hai hàng cho phím bổ trợ và ký hiệu, hoặc để màn hình rộng (`>= 840dp`) tự chuyển sang thanh bên trái, hộp thoại căn giữa và thanh thẻ phiên trực tiếp.
-- **Đồng bộ hai chiều với OxideTerm Desktop.** Đồng bộ máy chủ, nhóm, đường dẫn nhảy (jump path), chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet qua tám dịch vụ đám mây bằng cùng định dạng mã hóa v3 — không bao giờ tải lên mật khẩu cục bộ hay khóa riêng tư.
+- **Đồng bộ hai chiều với OxideTerm Desktop.** Đồng bộ máy chủ, nhóm, đường dẫn nhảy (jump path), chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet qua tám dịch vụ đám mây bằng cùng định dạng mã hóa v3.
 - **Giữ nguyên giao diện và phông chữ của OxideTerm.** Tích hợp sẵn ngoại tuyến toàn bộ 33 giao diện màu OxideTerm và bốn phông chữ Nerd Fonts.
 
 ---
@@ -69,7 +69,7 @@ OxideTerm Mobile là ứng dụng đồng hành trên iOS, iPadOS và Android th
 2. Để chỉ nhập một số máy chủ SSH, chọn và thêm chúng trong bản xem trước. Máy chủ hiện có và dữ liệu đám mây không thay đổi.
 3. Đồng bộ hai chiều cần quyền đọc và ghi. Xem các thay đổi và mục bị xóa ở cả hai bên, giải quyết xung đột rồi xác nhận. Đồng bộ lại trên máy tính để nhận thay đổi.
 
-Chọn khóa cho từng máy chủ và máy trung chuyển trên thiết bị. Mật khẩu đăng nhập đã lưu và khóa riêng không được đồng bộ. Nội dung lệnh nhanh được đồng bộ nên đừng nhập bí mật vào lệnh.
+Đồng bộ mật khẩu có mã hóa đầu cuối mặc định tắt. Bật đồng bộ thông tin xác thực nhạy cảm trên máy tính và đồng bộ, rồi chọn **Đồng bộ mật khẩu đăng nhập** trên điện thoại cho lần này. Khóa riêng ở lại thiết bị. Đừng đưa bí mật vào lệnh nhanh được đồng bộ.
 
 Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ SSH, máy trung chuyển và cấu hình Mosh.
 
@@ -84,7 +84,7 @@ Trong mục khóa, bạn có thể gán cùng một khóa cho nhiều máy chủ
 - **Máy chủ nhảy (Jump hosts)**: cấu hình đường dẫn nhảy có thứ tự trước khi kết nối, xác thực riêng từng chặng và kiểm tra đường dẫn để chỉ rõ chặng gặp lỗi
 - **Mosh**: kết nối bằng cấu hình Mosh riêng hoặc chọn **Mở bằng Mosh** từ bất kỳ máy chủ SSH trực tiếp nào; khởi chạy `mosh-server` qua kênh SSH ngắn hạn, chỉ giữ khóa phiên trong bộ nhớ, tự gắn lại socket UDP cục bộ khi có mạng trở lại và cung cấp tùy chọn **Chuyển sang SSH** rõ ràng nếu khởi chạy hoặc UDP thất bại
 - **Telnet**: trình khách RFC 854 thuần Dart (`NAWS`, `TTYPE`, `ECHO`, `SGA`) hỗ trợ cấu hình ký tự xuống dòng đầu vào/đầu ra (`LF`, `CRLF`, `CR` hoặc giữ nguyên)
-- **Đồng bộ đám mây** (**Cài đặt → Đồng bộ đám mây**): chế độ chỉ đọc nhập máy chủ SSH, nhóm và đường dẫn nhảy. Đồng bộ thủ công hai chiều còn bao gồm chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet. Chọn trước phương án xử lý mọi xung đột rồi xác nhận một lần, và tiếp tục các lần tải lên bị gián đoạn trong cùng không gian. Hỗ trợ HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API tương thích GitHub), GitHub Gist, Dropbox, OneDrive và Google Drive. Mật khẩu, token và khóa riêng tư cục bộ không bao giờ được tải lên.
+- **Đồng bộ đám mây** (**Cài đặt → Đồng bộ đám mây**): chế độ chỉ đọc nhập máy chủ SSH, nhóm và đường dẫn nhảy. Đồng bộ thủ công hai chiều còn bao gồm chuyển tiếp cổng, lệnh nhanh, cấu hình Mosh và Telnet. Chọn trước phương án xử lý mọi xung đột rồi xác nhận một lần, và tiếp tục các lần tải lên bị gián đoạn trong cùng không gian. Hỗ trợ HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API tương thích GitHub), GitHub Gist, Dropbox, OneDrive và Google Drive.
 
   Dropbox, OneDrive và Google Drive sử dụng access token nhập thủ công. Nếu dùng thư mục ứng dụng, hãy dùng token cấp cho cùng ứng dụng đám mây và cùng tài khoản như trên bản desktop.
 - Giữ nhiều kết nối độc lập cùng lúc — bao gồm nhiều kết nối tới cùng một máy chủ — và xem trước toàn bộ terminal, thư mục SFTP, tác vụ truyền và tunnel bị ảnh hưởng trước khi ngắt kết nối

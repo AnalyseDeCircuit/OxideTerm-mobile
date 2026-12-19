@@ -526,7 +526,19 @@
   "@cloudImportScope": {
     "description": "Sync preview scope: cloudImportScope."
   },
-  "cloudSyncScope": "SSH, Mosh, Telnet, groups, jumps, forwards and quick commands. Only confirmation writes changes or deletions. Login passwords and private keys stay local.",
+  "cloudSyncScope": "SSH, Mosh, Telnet, groups, jumps, forwards and quick commands. Only confirmation writes changes or deletions.",
+  "syncLoginPasswords": "Sync login passwords",
+  "@syncLoginPasswords": {"description": "Opt-in to sync saved login passwords for one preview."},
+  "syncPasswordNote": "End-to-end encrypted for this sync only. Enable sensitive credentials on desktop too. Private keys stay local.",
+  "@syncPasswordNote": {"description": "Scope of encrypted password sync."},
+  "syncPreviewPasswords": "Preview passwords",
+  "@syncPreviewPasswords": {"description": "Review password changes after resolving host conflicts."},
+  "syncSkipPassword": "Skip",
+  "@syncSkipPassword": {"description": "Exclude this password from this sync."},
+  "syncClearPassword": "Remove from phone",
+  "@syncClearPassword": {"description": "Apply a remote password clear to local storage."},
+  "syncPendingPasswords": "This pending upload includes encrypted passwords. Enable password sync to resume.",
+  "@syncPendingPasswords": {"description": "Password consent required to resume an interrupted upload."},
   "@cloudSyncScope": {
     "description": "Sync preview scope: cloudSyncScope."
   },
@@ -590,7 +602,7 @@
   "cloudUnsupported": "Skipped",
   "cloudBindKey": "Choose a local key before connecting",
   "cloudSourceTitle": "Sync source",
-  "cloudReadOnlyNote": "Credentials and the sync password are never saved.",
+  "cloudReadOnlyNote": "Storage credentials and the sync password are never saved.",
   "cloudProvider": "Storage",
   "cloudApiUrl": "API URL",
   "cloudBasic": "Username and password",

@@ -108,6 +108,10 @@ class NativeReplica {
   void forget(String path) => _call({'op': 'forget', 'path': path});
   void verifySpace() => _call({'op': 'verify_space'});
   String? get pendingPath => _call({'op': 'pending'}) as String?;
+  bool get pendingPasswords => _call({'op': 'pending_passwords'}) as bool;
+  Map<String, String?> passwords(Iterable<String> keys) =>
+      (_call({'op': 'passwords', 'keys': keys.toList()}) as Map)
+          .cast<String, String?>();
   Uint8List pendingBytes() =>
       _result((len) => _pending(_store, len), Uint8List.fromList);
   void acknowledge(String path) => _call({'op': 'ack', 'path': path});
@@ -160,8 +164,10 @@ class NativeReplica {
     Iterable<String> appliedCommands = const [],
     Iterable<String> appliedTelnets = const [],
     Iterable<String> appliedMoshes = const [],
+    Map<String, String> passwords = const {},
   }) => _call({
     'op': 'commit',
+    if (passwords.isNotEmpty) 'passwords': passwords,
     'applied': applied.toList(),
     'applied_forwards': appliedForwards.toList(),
     'applied_commands': appliedCommands.toList(),

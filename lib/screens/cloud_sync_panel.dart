@@ -1,6 +1,72 @@
 part of 'cloud_pull_page.dart';
 
 extension _SyncPanel on _CloudPullBodyState {
+  Widget _passwordRow(PasswordChange change, AppPalette p, AppLocalizations s) {
+    String label(PasswordAction action) => switch (action) {
+      PasswordAction.upload => '${s.syncPhone} → ${s.syncCloud}',
+      PasswordAction.download => '${s.syncCloud} → ${s.syncPhone}',
+      PasswordAction.clear => s.syncClearPassword,
+      PasswordAction.skip => s.syncSkipPassword,
+    };
+    final t = change.target;
+    final title = [
+      if (t.mosh) 'Mosh',
+      t.owner.name,
+      if (t.hop != null) '${s.jumpHost} ${t.hop! + 1}',
+    ].join(' · ');
+    final enabled = change.options.isNotEmpty;
+    return InkWell(
+      onTap: !enabled || _busy
+          ? null
+          : () async {
+              final choice = await _pick(
+                p,
+                title,
+                change.action,
+                change.options,
+                label,
+              );
+              if (mounted && choice != null) _selectPassword(change, choice);
+            },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(fontSize: 14, color: p.ink)),
+            Text(
+              t.host.endpoint,
+              style: TextStyle(
+                fontSize: 12,
+                color: p.muted,
+                fontFamily: monoFont(context),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    !enabled
+                        ? s.cloudConflict
+                        : change.action == null
+                        ? s.syncConflicts
+                        : label(change.action!),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: enabled ? p.accent : p.secondary,
+                    ),
+                  ),
+                ),
+                if (enabled) DesignIcon('chevron', size: 14, color: p.muted),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _forwardConfigText(
     Map value,
     Map<String, dynamic> hosts,
@@ -282,7 +348,12 @@ extension _SyncPanel on _CloudPullBodyState {
     final excludedItems = (preview?['skipped'] as List? ?? const [])
         .cast<Map>();
     final resolved = preview?['resolved'] as bool? ?? false;
-    final stale = !w.pending && widget.workspace.revision != _revision;
+    final plan = _passwordPlan;
+    final stale =
+        !w.pending &&
+        (widget.workspace.revision != _revision ||
+            (plan != null &&
+                plan.revision != widget.credentials.passwordRevision));
 
     List<({String kind, String id, Map? before, Map? after, bool deletedItem})>
     collectSectionChanges(
@@ -413,6 +484,31 @@ extension _SyncPanel on _CloudPullBodyState {
       if (!w.pending) ...[
         ...changes(s.syncToPhone, false),
         ...changes(s.syncToCloud, true),
+        if (plan != null) ...[
+          SectionLabel(
+            s.syncLoginPasswords,
+            palette: p,
+            trailing: '${plan.changes.length}',
+          ),
+          const SizedBox(height: 6),
+          SurfaceGroup(
+            palette: p,
+            child: Column(
+              children: [
+                if (plan.changes.isEmpty)
+                  SettingsRow(
+                    title: s.syncNoChanges,
+                    trailing: const SizedBox.shrink(),
+                  ),
+                for (final (i, change) in plan.changes.indexed) ...[
+                  if (i != 0) Hairline(palette: p),
+                  _passwordRow(change, p, s),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (excludedItems.isNotEmpty) ...[
           SectionLabel(
             s.cloudUnsupported,
@@ -498,6 +594,11 @@ extension _SyncPanel on _CloudPullBodyState {
           const SizedBox(height: 2),
         ],
       ],
+      if (w.pendingPasswords) ...[
+        SurfaceGroup(palette: p, child: _passwordSwitch(p, s)),
+        _scopeNote(p, s.syncPendingPasswords),
+        const SizedBox(height: 12),
+      ],
       if (errorMessage != null) ...[
         _banner(
           p: p,
@@ -510,10 +611,19 @@ extension _SyncPanel on _CloudPullBodyState {
         const SizedBox(height: 12),
       ],
       ActionButton(
-        label: w.pending ? s.syncResume : s.syncConfirm,
+        label: w.pending
+            ? s.syncResume
+            : _includePasswords && plan == null
+            ? s.syncPreviewPasswords
+            : s.syncConfirm,
         palette: p,
         primary: true,
-        onPressed: _busy || stale || (!w.pending && !allConflictsStaged)
+        onPressed:
+            _busy ||
+                stale ||
+                (!w.pending && !allConflictsStaged) ||
+                (w.pendingPasswords && !_includePasswords) ||
+                plan?.ready == false
             ? null
             : () => _syncAction(_confirmSync),
       ),

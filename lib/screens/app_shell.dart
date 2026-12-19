@@ -2215,6 +2215,7 @@ class _AppShellState extends State<AppShell>
                                 builder: (_, _) => CloudPullBody(
                                   settings: settings,
                                   workspace: widget.workspace,
+                                  credentials: _vault,
                                   onBindKeys: _bindKeys,
                                   onOpenHosts: () {
                                     Navigator.pop(pageContext);

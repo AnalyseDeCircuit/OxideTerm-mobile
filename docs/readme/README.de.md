@@ -37,7 +37,7 @@ OxideTerm Mobile ist der mobile Begleiter für iOS, iPadOS und Android aus der [
 - **Einmal verbinden, alles nutzen.** SSH-Terminals, SFTP-Verzeichnisse, Dateiübertragungen und Portweiterleitungen teilen sich eine SSH-Verbindung anhand ihrer Laufzeit-ID. Das Schließen eines Terminals unterbricht weder Übertragungen noch Tunnel, und der Wechsel zurück zur Host-Liste trennt die Verbindung nicht.
 - **Für Mobilfunknetze gemacht.** Nutze Standard-SSH mit Heartbeat-Überwachung oder öffne eine **Mosh**-UDP-Sitzung, die WLAN-/Mobilfunkwechsel übersteht und beim Warten auf das Netz einen klaren Status zeigt.
 - **Für Touchscreens, Tablets und Hardware-Tastaturen.** Ziehe am Vernier-Rad, um den Cursor zeichenweise zu bewegen, ohne die Zeile zu verdecken; klappe die zweireihige Tastenleiste für Modifikatoren und Symbole aus; oder lass breite Bildschirme (`>= 840dp`) automatisch auf linke Seitenleiste, zentrierte Dialoge und Inline-Sitzungstabs umschalten.
-- **Bidirektionale Synchronisierung mit OxideTerm Desktop.** Synchronisiere Hosts, Gruppen, Jump-Pfade, Portweiterleitungen, Schnellbefehle sowie Mosh- und Telnet-Profile über acht Cloud-Backends im selben verschlüsselten v3-Format — ohne lokale Passwörter oder private Schlüssel hochzuladen.
+- **Bidirektionale Synchronisierung mit OxideTerm Desktop.** Synchronisiere Hosts, Gruppen, Jump-Pfade, Portweiterleitungen, Schnellbefehle sowie Mosh- und Telnet-Profile über acht Cloud-Backends im selben verschlüsselten v3-Format.
 - **Design und Schriften wie am Desktop.** Alle 33 OxideTerm-Farbthemes und vier Nerd-Fonts sind offline enthalten.
 
 ---
@@ -69,7 +69,7 @@ OxideTerm Mobile ist der mobile Begleiter für iOS, iPadOS und Android aus der [
 2. Für den reinen Import wählst du in der Vorschau einzelne SSH-Hosts aus. Vorhandene Hosts und Cloud-Daten bleiben unverändert.
 3. Für den Abgleich in beide Richtungen brauchst du Lese- und Schreibrechte. Prüfe Änderungen und Löschungen auf beiden Seiten, löse Konflikte und bestätige. Synchronisiere erneut am Desktop.
 
-Wähle die Schlüssel für Hosts und Sprungserver lokal. Gespeicherte Anmeldepasswörter und private Schlüssel bleiben auf dem Gerät. Schnellbefehle werden synchronisiert – trage dort keine Geheimnisse ein.
+Die Ende-zu-Ende-verschlüsselte Passwortsynchronisierung ist standardmäßig aus. Aktiviere am Desktop die Synchronisierung sensibler Zugangsdaten und synchronisiere. Wähle dann auf dem Handy für diesen Vorgang **Anmeldepasswörter synchronisieren**. Private Schlüssel bleiben lokal. Schreibe keine Geheimnisse in synchronisierte Schnellbefehle.
 
 Unter **Schlüssel** kannst du mehreren SSH-Hosts, Sprungservern oder Mosh-Profilen einen lokalen Schlüssel zuweisen.
 
@@ -84,7 +84,7 @@ Unter **Schlüssel** kannst du mehreren SSH-Hosts, Sprungservern oder Mosh-Profi
 - **Jump-Hosts**: Geordneten Jump-Host-Pfad vor dem Verbinden festlegen, mit eigener Authentifizierung je Hop und Pfadtest zur genauen Fehlerlokalisierung
 - **Mosh**: Verbindung über eigene Mosh-Profile oder **Mit Mosh öffnen** bei jedem direkten SSH-Host; startet `mosh-server` über einen kurzlebigen SSH-Kanal, hält den Sitzungsschlüssel nur im Arbeitsspeicher, bindet lokale UDP-Sockets bei Netzrückkehr neu und bietet bei Start- oder UDP-Fehlern einen expliziten **Zu SSH wechseln**-Fallback
 - **Telnet**: Reiner Dart-Client nach RFC 854 (`NAWS`, `TTYPE`, `ECHO`, `SGA`) mit konfigurierbaren Zeilenenden für Ein- und Ausgabe (`LF`, `CRLF`, `CR` oder unverändert)
-- **Cloud-Synchronisierung** (**Einstellungen → Cloud-Synchronisierung**): Der schreibgeschützte Import übernimmt SSH-Hosts mit Gruppen und Sprungpfaden. Der manuelle Abgleich in beide Richtungen umfasst auch Portweiterleitungen, Schnellbefehle sowie Mosh- und Telnet-Profile. Alle Konfliktentscheidungen vor dem Bestätigen vormerken und unterbrochene Uploads im selben Bereich fortsetzen. Unterstützt HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-kompatible API), GitHub Gist, Dropbox, OneDrive und Google Drive. Lokale Passwörter, Tokens und private Schlüssel werden niemals veröffentlicht.
+- **Cloud-Synchronisierung** (**Einstellungen → Cloud-Synchronisierung**): Der schreibgeschützte Import übernimmt SSH-Hosts mit Gruppen und Sprungpfaden. Der manuelle Abgleich in beide Richtungen umfasst auch Portweiterleitungen, Schnellbefehle sowie Mosh- und Telnet-Profile. Alle Konfliktentscheidungen vor dem Bestätigen vormerken und unterbrochene Uploads im selben Bereich fortsetzen. Unterstützt HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (GitHub-kompatible API), GitHub Gist, Dropbox, OneDrive und Google Drive.
 
   Dropbox, OneDrive und Google Drive verwenden ein manuell eingegebenes Zugriffstoken. Für einen App-Ordner muss das Token für dieselbe Cloud-App und dasselbe Konto wie am Desktop ausgestellt sein.
 - Mehrere unabhängige Verbindungen gleichzeitig halten — auch mehrere zum selben Server — und vor dem Trennen alle betroffenen Terminals, SFTP-Ansichten, Übertragungen und Tunnel prüfen

@@ -37,7 +37,7 @@ OxideTerm Mobile est le compagnon iOS, iPadOS et Android de la famille [OxideTer
 - **Une seule connexion pour tout faire.** Les terminaux SSH, les répertoires SFTP, les transferts de fichiers et les redirections de ports partagent une même connexion SSH identifiée par son ID d'exécution. Fermer un terminal n'interrompt ni les transferts ni les tunnels, et revenir à la liste des hôtes ne vous déconnecte pas.
 - **Pensé pour les réseaux mobiles.** Utilisez SSH standard avec sondes heartbeat, ou ouvrez une session UDP **Mosh** qui résiste aux bascules Wi-Fi / cellulaire et affiche clairement l'état d'attente réseau.
 - **Conçu pour le tactile, les tablettes et les claviers physiques.** Faites glisser la molette vernier pour déplacer le curseur caractère par caractère sans masquer la ligne, déployez la barre de touches à deux rangées pour les modificateurs et symboles, ou laissez les grands écrans (`>= 840dp`) passer automatiquement en barre latérale gauche, dialogues centrés et onglets de session en ligne.
-- **Synchronisation bidirectionnelle avec OxideTerm Desktop.** Synchronisez hôtes, groupes, chemins de rebond, redirections de ports, commandes rapides et profils Mosh / Telnet sur huit services cloud avec le même format chiffré v3 — sans jamais envoyer vos mots de passe locaux ni vos clés privées.
+- **Synchronisation bidirectionnelle avec OxideTerm Desktop.** Synchronisez hôtes, groupes, chemins de rebond, redirections de ports, commandes rapides et profils Mosh / Telnet sur huit services cloud avec le même format chiffré v3.
 - **L'apparence et les polices d'OxideTerm.** Intègre hors ligne les 33 thèmes de couleurs d'OxideTerm et quatre polices Nerd Fonts.
 
 ---
@@ -69,7 +69,7 @@ OxideTerm Mobile est le compagnon iOS, iPadOS et Android de la famille [OxideTer
 2. Pour importer certains hôtes SSH, sélectionnez-les dans l’aperçu et ajoutez-les. Les hôtes existants et le cloud restent inchangés.
 3. Pour synchroniser dans les deux sens, autorisez la lecture et l’écriture. Vérifiez les changements et suppressions des deux côtés, résolvez les conflits et confirmez. Relancez la synchronisation sur ordinateur.
 
-Choisissez les clés des hôtes et des rebonds sur chaque appareil. Les mots de passe de connexion enregistrés et clés privées restent locaux. Les commandes rapides sont synchronisées : n’y mettez aucun secret.
+La synchronisation des mots de passe chiffrée de bout en bout est désactivée par défaut. Activez les identifiants sensibles sur ordinateur et synchronisez, puis choisissez **Synchroniser les mots de passe** sur mobile pour cette opération. Les clés privées restent locales. Ne mettez aucun secret dans les commandes rapides synchronisées.
 
 Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou profils Mosh.
 
@@ -84,7 +84,7 @@ Dans **Clés**, associez une clé locale à plusieurs hôtes SSH, rebonds ou pro
 - **Hôtes de rebond (Jump hosts)** : configurez un chemin ordonné de rebonds avant la connexion, avec authentification distincte par saut et test de chemin identifiant précisément le saut en échec
 - **Mosh** : connectez-vous via un profil Mosh dédié ou via **Ouvrir avec Mosh** depuis n'importe quel hôte SSH direct ; lance `mosh-server` sur un canal SSH éphémère, garde la clé de session uniquement en mémoire, réassocie les sockets UDP locaux à la reprise du réseau et propose un basculement explicite **Passer en SSH** si le lancement ou l'UDP échoue
 - **Telnet** : client RFC 854 pur Dart (`NAWS`, `TTYPE`, `ECHO`, `SGA`) avec fins de ligne d'entrée/sortie configurables (`LF`, `CRLF`, `CR` ou inchangé)
-- **Synchronisation cloud** (**Réglages → Synchronisation cloud**) : l’import en lecture seule ajoute les hôtes SSH, leurs groupes et chemins de rebond. La synchronisation manuelle bidirectionnelle inclut aussi les redirections de ports, commandes rapides et profils Mosh et Telnet. Préparez chaque résolution de conflit avant de confirmer, et reprenez les envois interrompus dans le même espace. Prend en charge HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API compatible GitHub), GitHub Gist, Dropbox, OneDrive et Google Drive. Les mots de passe, jetons et clés privées locaux ne sont jamais publiés.
+- **Synchronisation cloud** (**Réglages → Synchronisation cloud**) : l’import en lecture seule ajoute les hôtes SSH, leurs groupes et chemins de rebond. La synchronisation manuelle bidirectionnelle inclut aussi les redirections de ports, commandes rapides et profils Mosh et Telnet. Préparez chaque résolution de conflit avant de confirmer, et reprenez les envois interrompus dans le même espace. Prend en charge HTTP JSON, WebDAV, S3 / Alibaba Cloud OSS, Git (API compatible GitHub), GitHub Gist, Dropbox, OneDrive et Google Drive.
 
   Dropbox, OneDrive et Google Drive utilisent un jeton d'accès saisi manuellement. Pour un dossier d'application, utilisez un jeton émis pour la même application cloud et le même compte que sur la version bureau.
 - Maintenez plusieurs connexions indépendantes en parallèle — y compris plusieurs connexions vers le même serveur — et vérifiez chaque terminal, vue SFTP, transfert et tunnel impacté avant de déconnecter

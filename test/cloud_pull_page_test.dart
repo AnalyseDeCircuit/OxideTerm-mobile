@@ -14,6 +14,8 @@ import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/app_shell.dart';
 import 'package:oxideterm_mobile/screens/cloud_pull_page.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
+import 'package:oxideterm_mobile/settings/settings_controls.dart';
+import 'package:oxideterm_mobile/ssh/credentials.dart';
 import 'package:oxideterm_mobile/cloud_sync/workspace_sync.dart';
 import 'package:oxideterm_mobile/workspace/host_profile.dart';
 import 'package:oxideterm_mobile/workspace/mosh_profile.dart';
@@ -77,6 +79,11 @@ class _SupportDirectory extends PathProviderPlatform {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Credentials vault;
+  setUp(() {
+    vault = Credentials();
+    addTearDown(vault.dispose);
+  });
   if (Platform.environment.containsKey('SYNC_PREVIEW_PNG')) {
     setUpAll(() async {
       await (FontLoader(
@@ -114,6 +121,17 @@ void main() {
           ws = (await tester.runAsync(Workspace.load))!;
       addTearDown(settings.dispose);
       addTearDown(ws.dispose);
+      const mosh = MoshProfile(
+        id: 'device-mosh',
+        name: 'Lab Mosh',
+        address: '192.0.2.80',
+        username: 'ops',
+        authentication: Authentication.password,
+      );
+      await tester.runAsync(() async {
+        await ws.saveMoshProfile(mosh);
+        await vault.savePassword(mosh.toBootstrapHost(), 'fixture-mosh-only');
+      });
       final capture = GlobalKey();
       final font = Platform.environment['UI_LATIN_FONT'];
       if (font != null) {
@@ -139,7 +157,11 @@ void main() {
             ),
           ),
           home: Scaffold(
-            body: CloudPullBody(settings: settings, workspace: ws),
+            body: CloudPullBody(
+              settings: settings,
+              workspace: ws,
+              credentials: vault,
+            ),
           ),
         ),
       );
@@ -159,6 +181,7 @@ void main() {
           await tester.scrollUntilVisible(find.text(button), 150);
         }
         await tester.ensureVisible(find.text(button));
+        await tester.pumpAndSettle();
         await tester.runAsync(() async {
           await tester.tap(find.text(button));
           await tester.pump();
@@ -175,17 +198,19 @@ void main() {
         expect(find.text(target), findsOneWidget);
       }
 
+      await tester.tap(find.byType(CompactSwitch));
+      await tester.pumpAndSettle();
       await tapUntil('Preview two-way sync', 'Choose a version');
       expect(find.text(_proxyReason), findsOneWidget);
       expect(find.text('Choose a local key before connecting'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.widgetWithText(ActionButton, 'Confirm sync'),
+        find.widgetWithText(ActionButton, 'Preview passwords'),
         150,
       );
       expect(
         tester
             .widget<ActionButton>(
-              find.widgetWithText(ActionButton, 'Confirm sync'),
+              find.widgetWithText(ActionButton, 'Preview passwords'),
             )
             .onPressed,
         isNull,
@@ -210,7 +235,7 @@ void main() {
       expect(
         tester
             .widget<ActionButton>(
-              find.widgetWithText(ActionButton, 'Confirm sync'),
+              find.widgetWithText(ActionButton, 'Preview passwords'),
             )
             .onPressed,
         isNotNull,
@@ -239,6 +264,27 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tapUntil('Preview passwords', 'Phone → Cloud');
+      expect(find.textContaining('fixture-mosh-only'), findsNothing);
+      expect(ws.hosts, isEmpty);
+      await tester.ensureVisible(find.text('Phone → Cloud'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Phone → Cloud'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Skip'), findsOneWidget);
+      if (output != null) {
+        await tester.runAsync(() async {
+          final img =
+              await (capture.currentContext!.findRenderObject()
+                      as RenderRepaintBoundary)
+                  .toImage();
+          final b = await img.toByteData(format: ui.ImageByteFormat.png);
+          await File('$output-plan.png').writeAsBytes(b!.buffer.asUint8List());
+          img.dispose();
+        });
+      }
       await tapUntil(
         'Confirm sync',
         'Check that your cloud account or token can both read and write in this sync space.',
@@ -300,7 +346,11 @@ void main() {
             ],
             theme: settings.palette.theme,
             home: Scaffold(
-              body: CloudPullBody(settings: settings, workspace: workspace),
+              body: CloudPullBody(
+                settings: settings,
+                workspace: workspace,
+                credentials: vault,
+              ),
             ),
           ),
         );
@@ -309,6 +359,12 @@ void main() {
         expect(find.text('Sync source'), findsOneWidget);
         expect(find.text('HTTP JSON'), findsOneWidget);
         expect(find.textContaining('never saved'), findsOneWidget);
+        final passwords = find.byType(CompactSwitch);
+        expect(tester.widget<CompactSwitch>(passwords).value, isFalse);
+        await tester.tap(passwords);
+        await tester.pumpAndSettle();
+        expect(tester.widget<CompactSwitch>(passwords).value, isTrue);
+        expect(find.textContaining('End-to-end encrypted'), findsOneWidget);
 
         // Both secret fields start obscured and toggle independently.
         final tokenField = find.byWidgetPredicate(
@@ -326,6 +382,7 @@ void main() {
         expect(tester.widget<TextField>(tokenField.at(1)).obscureText, isTrue);
 
         await tester.ensureVisible(find.text('Preview SSH import'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Preview SSH import'));
         await tester.pumpAndSettle();
         expect(find.text(_inputError), findsOneWidget);
@@ -366,6 +423,8 @@ void main() {
         expect(find.text('Bucket'), findsOneWidget);
         expect(find.text('Session token'), findsOneWidget);
         expect(find.text('Authentication'), findsNothing);
+        await tester.ensureVisible(passwords);
+        expect(tester.widget<CompactSwitch>(passwords).value, isFalse);
         final secretKey = find.descendant(
           of: find.widgetWithText(FieldRow, 'Secret access key'),
           matching: find.byType(TextField),
@@ -407,6 +466,7 @@ void main() {
           home: Scaffold(
             body: CloudPullBody(
               settings: settings,
+              credentials: vault,
               workspace: workspace,
               onOpenHosts: () => openedHosts++,
             ),
@@ -588,6 +648,9 @@ void main() {
       await tester.tap(find.text('从桌面同步'));
       await tester.pumpAndSettle();
       await capture('sync');
+      await tester.tap(find.byType(CompactSwitch));
+      await tester.pumpAndSettle();
+      await capture('passwords');
       expect(find.text('同步源'), findsOneWidget);
       expect(find.text('服务器地址'), findsOneWidget);
       expect(find.text('命名空间'), findsOneWidget);

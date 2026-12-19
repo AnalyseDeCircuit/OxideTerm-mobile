@@ -25,6 +25,8 @@ struct State {
     effective: SyncValues,
     pending: Option<(String, Vec<u8>)>,
     #[serde(default)]
+    pending_passwords: bool,
+    #[serde(default)]
     acknowledged: Vec<(String, u64)>,
     #[serde(default)]
     cloud_anchor: Option<String>,
@@ -118,6 +120,7 @@ impl ReplicaStore {
                     replica: reader.replica_mut().snapshot(),
                     effective: SyncValues::new(),
                     pending: None,
+                    pending_passwords: false,
                     acknowledged: vec![],
                     cloud_anchor: None,
                 };
@@ -163,6 +166,19 @@ impl ReplicaStore {
             .pending
             .as_ref()
             .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
+    }
+
+    pub(crate) fn has_password_changes(&self) -> bool {
+        self.state.pending_passwords
+    }
+
+    pub(crate) fn stage_passwords(
+        &mut self,
+        passwords: std::collections::BTreeMap<String, String>,
+    ) -> Result<()> {
+        let changed = crate::passwords::write(self.edit()?.replica_mut(), passwords)?;
+        self.state.pending_passwords = changed;
+        Ok(())
     }
 
     pub(crate) fn verify_space(
@@ -238,6 +254,7 @@ impl ReplicaStore {
             self.state.cloud_anchor = self.reader.replica_mut().history_anchor();
         }
         self.state.pending = None;
+        self.state.pending_passwords = false;
         self.persist()
     }
 
