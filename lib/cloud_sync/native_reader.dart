@@ -41,6 +41,8 @@ enum CloudPullFailure implements Exception {
   endpoint,
   shortPassword,
   network,
+  server,
+  unsupportedOperation,
   authorization,
   protocol,
   unlock,

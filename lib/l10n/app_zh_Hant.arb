@@ -109,6 +109,8 @@
   "cloudPreview": "唯讀預覽 SSH 主機",
   "cloudInputError": "請檢查儲存服務的必填欄位及存取憑證。",
   "cloudNetworkError": "無法連線至同步伺服器，請再試一次。",
+  "cloudServerError": "同步伺服器無法處理請求，請檢查儲存設定或稍後再試。",
+  "cloudUnsupportedOperation": "儲存服務不支援此操作，請檢查服務類型和伺服器位址。",
   "cloudAuthError": "存取遭拒，請檢查憑證及讀取權限。",
   "cloudProtocolError": "伺服器或快照不支援目前的同步版本。",
   "cloudUnlockError": "無法解鎖快照，請檢查同步密碼。",

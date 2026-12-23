@@ -62,10 +62,15 @@ extension CloudPublicationWriter on CloudStorage {
     try {
       await _createPublication(path, bytes);
     } on CloudPullFailure catch (failure) {
-      if (failure != CloudPullFailure.network || !await verified()) rethrow;
+      // A server error can also arrive after a successful write.
+      if (failure != CloudPullFailure.network &&
+          failure != CloudPullFailure.server) {
+        rethrow;
+      }
+      if (!await verified()) rethrow;
       return;
     }
-    if (!await verified()) throw CloudPullFailure.network;
+    if (!await verified()) throw CloudPullFailure.server;
   }
 
   /// The replica supplies only acknowledged objects outside its retention window.
@@ -242,7 +247,7 @@ extension CloudPublicationWriter on CloudStorage {
           ..._prefix,
           ...parts,
         ]);
-        await http.request(
+        final response = await http.request(
           url,
           method: 'PUT',
           headers: {
@@ -257,8 +262,10 @@ extension CloudPublicationWriter on CloudStorage {
             'content-type': _oxideType,
           },
           body: bytes,
-          accept: created,
+          accept: const {...created, 400},
+          limit: 64 * 1024,
         );
+        if (response.status == 400) throw _s3PutFailure(response);
       case CloudProvider.git:
         final url = _append(_endpoint(fallback: _gitHub), [
           'repos',
@@ -403,6 +410,23 @@ extension CloudPublicationWriter on CloudStorage {
         );
     }
   }
+}
+
+// OSS may use HTTP 400 rather than 501. Never surface a raw provider message:
+// it can contain request identifiers, object paths or signing details.
+CloudPullFailure _s3PutFailure(CloudResponse response) {
+  try {
+    final root = XmlDocument.parse(utf8.decode(response.bytes)).rootElement;
+    if (root.name.local == 'Error' &&
+        root.getElement('Code')?.innerText.trim() == 'NotImplemented') {
+      return CloudPullFailure.unsupportedOperation;
+    }
+  } on XmlException {
+    return CloudPullFailure.server;
+  } on FormatException {
+    return CloudPullFailure.server;
+  }
+  return CloudPullFailure.server;
 }
 
 String _folderId(Map<String, dynamic> entry) {

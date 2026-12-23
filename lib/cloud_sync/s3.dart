@@ -4,19 +4,23 @@ import 'package:crypto/crypto.dart';
 
 import 'source.dart';
 
-Uri s3BucketUrl(Uri endpoint, String bucket) {
-  final ossHost = RegExp(r'^(?:s3\.)?(oss-[^.]+)\.aliyuncs\.com$');
+final _ossHost = RegExp(r'^(?:s3\.)?(oss-[^.]+)\.aliyuncs\.com$');
+
+String? _ossService(String host, String bucket) {
   final prefix = '$bucket.';
-  final service =
-      ossHost.firstMatch(endpoint.host) ??
-      (endpoint.host.startsWith(prefix)
-          ? ossHost.firstMatch(endpoint.host.substring(prefix.length))
+  return _ossHost.firstMatch(host)?.group(1) ??
+      (host.startsWith(prefix)
+          ? _ossHost.firstMatch(host.substring(prefix.length))?.group(1)
           : null);
+}
+
+Uri s3BucketUrl(Uri endpoint, String bucket) {
+  final service = _ossService(endpoint.host, bucket);
   final base = endpoint.pathSegments.where((part) => part.isNotEmpty);
   return service == null
       ? endpoint.replace(pathSegments: [...base, bucket])
       : endpoint.replace(
-          host: '$bucket.s3.${service.group(1)}.aliyuncs.com',
+          host: '$bucket.s3.$service.aliyuncs.com',
           pathSegments: base.isEmpty ? [''] : base,
         );
 }
@@ -64,7 +68,10 @@ Map<String, String> s3Headers(
   final payloadHash = sha256.convert(payload).toString();
   final headers = {
     'host': url.authority,
-    if (createOnly) 'if-none-match': '*',
+    // OSS rejects conditional PutObject (0017-00000245). Decide before signing
+    // so the wire headers and SignedHeaders agree, including on retries.
+    if (createOnly && _ossService(url.host, source.bucket) == null)
+      'if-none-match': '*',
     'x-amz-content-sha256': payloadHash,
     'x-amz-date': stamp,
     if (source.sessionToken.isNotEmpty)

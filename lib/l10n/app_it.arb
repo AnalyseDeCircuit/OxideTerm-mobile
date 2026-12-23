@@ -109,6 +109,8 @@
   "cloudPreview": "Anteprima importazione SSH",
   "cloudInputError": "Verifica i campi obbligatori e le credenziali del servizio.",
   "cloudNetworkError": "Server di sincronizzazione non raggiungibile. Riprova.",
+  "cloudServerError": "Il server di sincronizzazione non ha potuto elaborare la richiesta. Controlla le impostazioni di archiviazione o riprova più tardi.",
+  "cloudUnsupportedOperation": "Questo servizio di archiviazione non supporta l’operazione. Controlla il tipo di servizio e l’indirizzo del server.",
   "cloudAuthError": "Accesso negato. Controlla le credenziali e le autorizzazioni di lettura.",
   "cloudProtocolError": "Il server o l’istantanea non supporta questa versione.",
   "cloudUnlockError": "Impossibile decifrare l’istantanea. Controlla la password.",

@@ -109,6 +109,8 @@
   "cloudPreview": "SSH-Import prüfen",
   "cloudInputError": "Prüfe die Pflichtfelder und Zugangsdaten des Speichers.",
   "cloudNetworkError": "Der Synchronisierungsserver ist nicht erreichbar. Erneut versuchen.",
+  "cloudServerError": "Der Sync-Server konnte die Anfrage nicht verarbeiten. Prüfe die Speichereinstellungen oder versuche es später erneut.",
+  "cloudUnsupportedOperation": "Der Speicherdienst unterstützt diese Aktion nicht. Prüfe den Diensttyp und die Serveradresse.",
   "cloudAuthError": "Zugriff verweigert. Prüfe deine Zugangsdaten und Leseberechtigungen.",
   "cloudProtocolError": "Server oder Snapshot unterstützt diese Version nicht.",
   "cloudUnlockError": "Snapshot nicht entschlüsselbar. Passwort prüfen.",

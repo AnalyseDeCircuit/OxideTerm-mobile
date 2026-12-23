@@ -109,6 +109,8 @@
   "cloudPreview": "Prévia da importação SSH",
   "cloudInputError": "Confira os campos obrigatórios e as credenciais do serviço.",
   "cloudNetworkError": "Não foi possível acessar o servidor. Tente novamente.",
+  "cloudServerError": "O servidor de sincronização não conseguiu processar a solicitação. Confira as configurações de armazenamento ou tente novamente mais tarde.",
+  "cloudUnsupportedOperation": "O serviço de armazenamento não oferece suporte a esta operação. Confira o tipo de serviço e o endereço do servidor.",
   "cloudAuthError": "Acesso negado. Confira as credenciais e as permissões de leitura.",
   "cloudProtocolError": "O servidor ou o snapshot não é compatível com esta versão.",
   "cloudUnlockError": "Não foi possível descriptografar o snapshot. Confira a senha.",

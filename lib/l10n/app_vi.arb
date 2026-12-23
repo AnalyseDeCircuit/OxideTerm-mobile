@@ -109,6 +109,8 @@
   "cloudPreview": "Xem trước nhập SSH",
   "cloudInputError": "Kiểm tra các trường bắt buộc và thông tin xác thực của dịch vụ.",
   "cloudNetworkError": "Không kết nối được với máy chủ đồng bộ. Hãy thử lại.",
+  "cloudServerError": "Máy chủ đồng bộ không xử lý được yêu cầu. Hãy kiểm tra cấu hình lưu trữ hoặc thử lại sau.",
+  "cloudUnsupportedOperation": "Dịch vụ lưu trữ không hỗ trợ thao tác này. Hãy kiểm tra loại dịch vụ và địa chỉ máy chủ.",
   "cloudAuthError": "Truy cập bị từ chối. Kiểm tra thông tin xác thực và quyền đọc.",
   "cloudProtocolError": "Máy chủ hoặc bản chụp không hỗ trợ phiên bản này.",
   "cloudUnlockError": "Không giải mã được bản chụp. Hãy kiểm tra mật khẩu.",

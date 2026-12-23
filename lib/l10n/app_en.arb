@@ -586,6 +586,14 @@
   "cloudPreview": "Preview SSH import",
   "cloudInputError": "Check the required storage fields and credentials.",
   "cloudNetworkError": "Couldn’t reach the sync server. Try again.",
+  "cloudServerError": "The sync server couldn’t process the request. Check your storage settings or try again later.",
+  "cloudUnsupportedOperation": "This storage service doesn’t support the requested operation. Check the service type and endpoint.",
+  "@cloudServerError": {
+    "description": "The storage server responded but could not complete the request."
+  },
+  "@cloudUnsupportedOperation": {
+    "description": "The storage API does not support this operation."
+  },
   "cloudAuthError": "Access denied. Check your credentials and read permissions.",
   "cloudProtocolError": "The server or snapshot doesn’t support this sync version.",
   "cloudUnlockError": "Couldn’t unlock the snapshot. Check your sync password.",

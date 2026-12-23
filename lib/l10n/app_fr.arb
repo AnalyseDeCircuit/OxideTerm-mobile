@@ -109,6 +109,8 @@
   "cloudPreview": "Aperçu de l’import SSH",
   "cloudInputError": "Vérifiez les champs requis et les identifiants du stockage.",
   "cloudNetworkError": "Le serveur de synchronisation est inaccessible. Réessayez.",
+  "cloudServerError": "Le serveur de synchronisation n’a pas pu traiter la demande. Vérifiez les réglages du stockage ou réessayez plus tard.",
+  "cloudUnsupportedOperation": "Ce service de stockage ne prend pas en charge cette opération. Vérifiez le type de service et l’adresse du serveur.",
   "cloudAuthError": "Accès refusé. Vérifiez vos identifiants et vos autorisations de lecture.",
   "cloudProtocolError": "Le serveur ou l’instantané ne prend pas en charge cette version.",
   "cloudUnlockError": "Impossible de déchiffrer l’instantané. Vérifiez le mot de passe.",

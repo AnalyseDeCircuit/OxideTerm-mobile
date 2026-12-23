@@ -109,6 +109,8 @@
   "cloudPreview": "Vista previa de importación SSH",
   "cloudInputError": "Revisa los campos obligatorios y las credenciales del servicio.",
   "cloudNetworkError": "No se pudo contactar con el servidor. Inténtalo de nuevo.",
+  "cloudServerError": "El servidor de sincronización no pudo procesar la solicitud. Revisa los ajustes de almacenamiento o inténtalo más tarde.",
+  "cloudUnsupportedOperation": "El servicio de almacenamiento no admite esta operación. Revisa el tipo de servicio y la dirección del servidor.",
   "cloudAuthError": "Acceso denegado. Revisa las credenciales y los permisos de lectura.",
   "cloudProtocolError": "El servidor o la instantánea no admite esta versión.",
   "cloudUnlockError": "No se pudo descifrar la instantánea. Comprueba la contraseña.",

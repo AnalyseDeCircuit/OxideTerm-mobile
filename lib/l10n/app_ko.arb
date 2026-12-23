@@ -109,6 +109,8 @@
   "cloudPreview": "SSH 가져오기 미리 보기",
   "cloudInputError": "저장소의 필수 항목과 인증 정보를 확인하세요.",
   "cloudNetworkError": "동기화 서버에 연결할 수 없습니다. 다시 시도하세요.",
+  "cloudServerError": "동기화 서버가 요청을 처리하지 못했습니다. 저장소 설정을 확인하거나 나중에 다시 시도하세요.",
+  "cloudUnsupportedOperation": "저장소 서비스가 이 작업을 지원하지 않습니다. 서비스 유형과 서버 주소를 확인하세요.",
   "cloudAuthError": "접근이 거부되었습니다. 인증 정보와 읽기 권한을 확인하세요.",
   "cloudProtocolError": "서버 또는 스냅샷이 이 동기화 버전을 지원하지 않습니다.",
   "cloudUnlockError": "스냅샷을 복호화할 수 없습니다. 비밀번호를 확인하세요.",

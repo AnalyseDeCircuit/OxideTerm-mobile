@@ -85,9 +85,17 @@ class CloudHttp implements CloudTransport {
     }
     final response = await request.close();
     final status = response.statusCode;
-    if (status == 401 || status == 403) throw CloudPullFailure.authorization;
-    if (unsupported.contains(status)) throw CloudPullFailure.protocol;
-    if (!accept.contains(status)) throw CloudPullFailure.network;
+    final failure = switch (status) {
+      401 || 403 => CloudPullFailure.authorization,
+      _ when accept.contains(status) => null,
+      405 || 501 => CloudPullFailure.unsupportedOperation,
+      _ when unsupported.contains(status) => CloudPullFailure.protocol,
+      _ => CloudPullFailure.server,
+    };
+    if (failure != null) {
+      await response.listen(null).cancel();
+      throw failure;
+    }
     // No need to consume or retain an untrusted redirect or not-found body.
     if ((status >= 300 && status < 400) || status == 404) {
       final subscription = response.listen(null);

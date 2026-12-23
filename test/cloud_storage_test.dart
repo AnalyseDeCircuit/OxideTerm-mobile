@@ -133,6 +133,8 @@ void main() {
             expect(body, json ?? _bytes);
           }
           if (provider == CloudProvider.s3) {
+            expect(headers['if-none-match'], '*');
+            expect(headers['authorization'], contains(';if-none-match;'));
             expect(
               headers['x-amz-content-sha256'],
               sha256.convert(_bytes).toString(),
@@ -488,6 +490,114 @@ void main() {
     ]);
     await _checkSnapshot(CloudStorage(example, transport));
     transport.verifyComplete();
+  });
+
+  test(
+    'OSS signs an unconditional PUT and reads back the stored snapshot',
+    () async {
+      const bucket = 'examplebucket';
+      const service = 'oss-cn-hangzhou.aliyuncs.com';
+      const host = '$bucket.s3.$service';
+      for (final endpoint in [
+        service,
+        's3.$service',
+        '$bucket.$service',
+        host,
+      ]) {
+        final transport = _Transport([
+          (_, _, _, _) => _response(
+            '<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+          ),
+          (method, url, headers, body) {
+            expect((method, url.host, url.path), ('PUT', host, '/team/$_path'));
+            expect(body, _bytes);
+            expect(headers.containsKey('if-none-match'), isFalse);
+            expect(
+              headers['authorization'],
+              contains(
+                'SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token,',
+              ),
+            );
+            return _response('');
+          },
+          (_, _, _, _) => _response(
+            '<ListBucketResult><Contents><Key>team/$_path</Key></Contents>'
+            '<IsTruncated>false</IsTruncated></ListBucketResult>',
+          ),
+          (method, url, _, _) {
+            expect((method, url.host, url.path), ('GET', host, '/team/$_path'));
+            return _response(_bytes);
+          },
+        ]);
+        final source = CloudSource(
+          provider: CloudProvider.s3,
+          namespace: 'team',
+          endpoint: 'https://$endpoint',
+          bucket: bucket,
+          region: 'cn-hangzhou',
+          accessKey: 'EXAMPLE',
+          token: _token,
+          sessionToken: 'fixture-session',
+        );
+        await CloudStorage(source, transport).publish(_path, _bytes);
+        transport.verifyComplete();
+      }
+    },
+  );
+
+  test('S3 distinguishes unsupported uploads from access and server errors without retrying PUT', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final http = CloudHttp();
+    addTearDown(http.close);
+    addTearDown(() => server.close(force: true));
+    const cases = [
+      (
+        400,
+        '<Error><Code>NotImplemented</Code><Header>If-None-Match</Header></Error>',
+        CloudPullFailure.unsupportedOperation,
+      ),
+      (
+        400,
+        '<Error><Code>InvalidArgument</Code><Message>NotImplemented</Message></Error>',
+        CloudPullFailure.server,
+      ),
+      (400, 'not XML', CloudPullFailure.server),
+      (405, '', CloudPullFailure.unsupportedOperation),
+      (501, '', CloudPullFailure.unsupportedOperation),
+      (403, '', CloudPullFailure.authorization),
+      (503, '', CloudPullFailure.server),
+    ];
+    var writes = 0;
+    server.listen((request) async {
+      final response = request.response;
+      if (request.method == 'PUT') {
+        expect(request.headers.value('if-none-match'), '*');
+        await request.drain<void>();
+        final (status, body, _) = cases[writes++];
+        response.statusCode = status;
+        response.write(body);
+      } else {
+        response.write(
+          '<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+        );
+      }
+      await response.close();
+    });
+    final store = CloudStorage(
+      CloudSource(
+        provider: CloudProvider.s3,
+        namespace: 'team',
+        endpoint: 'http://127.0.0.1:${server.port}',
+        bucket: 'bucket',
+        accessKey: 'EXAMPLE',
+        token: _token,
+      ),
+      http,
+    );
+    for (final (index, (_, _, failure)) in cases.indexed) {
+      await expectLater(store.publish(_path, _bytes), throwsA(failure));
+      expect(writes, index + 1);
+    }
   });
 
   test(

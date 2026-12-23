@@ -109,6 +109,8 @@
   "cloudPreview": "只读预览 SSH 主机",
   "cloudInputError": "请检查存储服务的必填项和访问凭据。",
   "cloudNetworkError": "无法访问同步服务器，请重试。",
+  "cloudServerError": "同步服务器未能处理请求，请检查存储配置或稍后重试。",
+  "cloudUnsupportedOperation": "存储服务不支持此操作，请检查服务类型和服务器地址。",
   "cloudAuthError": "访问被拒绝，请检查凭据和读取权限。",
   "cloudProtocolError": "服务器或快照不支持当前同步版本。",
   "cloudUnlockError": "快照无法解锁，请检查同步密码。",

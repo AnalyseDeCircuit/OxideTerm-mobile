@@ -695,6 +695,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
     CloudPullFailure.shortPassword => s.cloudPasswordLength,
     CloudPullFailure.configuration => s.cloudInputError,
     CloudPullFailure.network => s.cloudNetworkError,
+    CloudPullFailure.server => s.cloudServerError,
+    CloudPullFailure.unsupportedOperation => s.cloudUnsupportedOperation,
     CloudPullFailure.authorization =>
       _worker?.pending == true ? _writeAccessMessage(s) : s.cloudAuthError,
     CloudPullFailure.protocol => s.cloudProtocolError,
