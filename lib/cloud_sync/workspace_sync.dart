@@ -382,6 +382,15 @@ String _syncedBleDeviceId(Map cfg) {
   return looksLikeBleMac(raw) ? raw.toLowerCase() : raw;
 }
 
+/// IDs of merged BLE profiles that can actually be stored on the phone.
+///
+/// Entries whose only desktop identity is a device name produce an invalid
+/// mobile profile and must never be acknowledged as applied.
+List<String> appliedBleIds(Workspace workspace, Map<String, dynamic> rows) => [
+  for (final entry in syncBleUpdates(workspace, rows, rows.keys))
+    if (entry.profile.valid) entry.profile.id,
+];
+
 List<({BleProfile profile, String? group})> syncBleUpdates(
   Workspace workspace,
   Map<String, dynamic> rows,
@@ -405,11 +414,15 @@ List<({BleProfile profile, String? group})> syncBleUpdates(
             terminal?['encoding'] as String? ?? cfg['encoding'] as String?,
           ),
           backspaceSequence: BleBackspaceSequence.fromWire(
-            terminal?['backspace_sequence'] as String? ??
+            terminal?['backspaceSequence'] as String? ??
+                terminal?['backspace_sequence'] as String? ??
+                cfg['backspaceSequence'] as String? ??
                 cfg['backspace_sequence'] as String?,
           ),
           deleteSequence: BleDeleteSequence.fromWire(
-            terminal?['delete_sequence'] as String? ??
+            terminal?['deleteSequence'] as String? ??
+                terminal?['delete_sequence'] as String? ??
+                cfg['deleteSequence'] as String? ??
                 cfg['delete_sequence'] as String?,
           ),
           inputLineEnding: BleLineEnding.fromWire(

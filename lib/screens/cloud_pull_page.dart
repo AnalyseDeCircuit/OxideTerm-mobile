@@ -342,7 +342,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         mergedBles.keys.where(
           (id) => jsonEncode(mergedBles[id]) != jsonEncode(localBles[id]),
         ),
-      );
+      ).where((update) => update.profile.valid).toList();
+      final appliedBles = appliedBleIds(workspace, mergedBles);
       final deletedBle = ((bles['deleted'] as List?) ?? const [])
           .cast<String>()
           .where(localBles.containsKey)
@@ -379,7 +380,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           commandIds: mergedCommands.keys,
           telnetIds: mergedTelnets.keys,
           moshIds: mergedMoshes.keys,
-          bleIds: mergedBles.keys,
+          bleIds: appliedBles,
           passwords: plan?.uploads() ?? const {},
         );
         if (!mounted) return;

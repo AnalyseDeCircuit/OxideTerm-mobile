@@ -163,6 +163,8 @@ enum Skip {
     Socks,
     Command,
     PreConnect,
+    BleDevice,
+    UnsupportedMode,
     Invalid,
 }
 impl std::fmt::Display for Skip {
@@ -833,22 +835,25 @@ fn normalize_ble_line_ending(value: Option<&str>) -> Result<String> {
     Ok(ending.into())
 }
 fn normalize_ble_encoding(value: Option<&str>) -> Result<String> {
-    let encoding = value.unwrap_or("utf-8");
-    ensure!(
-        matches!(
-            encoding,
-            "utf-8"
-                | "gbk"
-                | "gb18030"
-                | "big5"
-                | "shift-jis"
-                | "euc-jp"
-                | "euc-kr"
-                | "windows-1252"
-        ),
-        "Invalid BLE encoding"
-    );
-    Ok(encoding.into())
+    let canonical = match value
+        .unwrap_or("utf-8")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "utf-8" | "utf8" => "utf-8",
+        "gbk" => "gbk",
+        "gb18030" => "gb18030",
+        "big5" | "big-5" => "big5",
+        // encoding_rs accepts several Shift_JIS labels, but desktop snapshots
+        // serialize the enum variant as shift_jis.
+        "shift-jis" | "shift_jis" | "shiftjis" | "sjis" => "shift_jis",
+        "euc-jp" => "euc-jp",
+        "euc-kr" => "euc-kr",
+        "windows-1252" | "cp1252" => "windows-1252",
+        _ => bail!("Invalid BLE encoding"),
+    };
+    Ok(canonical.into())
 }
 fn normalize_ble_backspace(value: Option<&str>) -> Result<String> {
     let sequence = value.unwrap_or("delete");
@@ -866,6 +871,25 @@ fn normalize_ble_delete(value: Option<&str>) -> Result<String> {
     );
     Ok(sequence.into())
 }
+fn write_ble_terminal(config: &mut Value, view: &BleView) -> Result<()> {
+    let object = config
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!("Invalid BLE configuration"))?;
+    let terminal = object.entry("terminal").or_insert_with(|| json!({}));
+    if !terminal.is_object() {
+        *terminal = json!({});
+    }
+    if let Some(terminal) = terminal.as_object_mut() {
+        // Desktop snapshots use camelCase fields; drop the old mobile-only
+        // snake_case names when rewriting a checkpoint.
+        terminal.remove("backspace_sequence");
+        terminal.remove("delete_sequence");
+        terminal.insert("encoding".into(), json!(view.encoding));
+        terminal.insert("backspaceSequence".into(), json!(view.backspace_sequence));
+        terminal.insert("deleteSequence".into(), json!(view.delete_sequence));
+    }
+    Ok(())
+}
 fn ble_view(config: &Value) -> Result<BleView> {
     ensure!(
         config["pre_connect_command"]
@@ -873,15 +897,24 @@ fn ble_view(config: &Value) -> Result<BleView> {
             .is_none_or(|s| s.trim().is_empty()),
         Skip::PreConnect
     );
+    let mode = |key: &str| match config.get(key) {
+        None | Some(Value::Null) => true,
+        Some(value) => value.as_str() == Some("text"),
+    };
+    ensure!(
+        mode("send_mode") && mode("display_mode"),
+        Skip::UnsupportedMode
+    );
     let service_uuid = canonical_ble_uuid(config["service_uuid"].as_str().unwrap_or_default())
         .ok_or_else(|| anyhow::anyhow!("Invalid BLE service UUID"))?;
     let device_mac =
         normalize_optional_text(config["device_mac"].as_str()).map(|s| s.to_ascii_lowercase());
     let device_name = normalize_optional_text(config["device_name"].as_str());
     let platform_identifier = normalize_optional_text(config["platform_identifier"].as_str());
+    // The mobile transport cannot resolve a peripheral from its name alone.
     ensure!(
-        device_mac.is_some() || device_name.is_some() || platform_identifier.is_some(),
-        "Missing BLE device"
+        device_mac.is_some() || platform_identifier.is_some(),
+        Skip::BleDevice
     );
     let terminal = &config["terminal"];
     let mtu = match config.get("mtu") {
@@ -899,8 +932,8 @@ fn ble_view(config: &Value) -> Result<BleView> {
         platform_identifier,
         service_uuid,
         encoding: normalize_ble_encoding(terminal["encoding"].as_str())?,
-        backspace_sequence: normalize_ble_backspace(terminal["backspace_sequence"].as_str())?,
-        delete_sequence: normalize_ble_delete(terminal["delete_sequence"].as_str())?,
+        backspace_sequence: normalize_ble_backspace(terminal["backspaceSequence"].as_str())?,
+        delete_sequence: normalize_ble_delete(terminal["deleteSequence"].as_str())?,
         input_line_ending: normalize_ble_line_ending(config["input_line_ending"].as_str())?,
         output_line_ending: normalize_ble_line_ending(config["output_line_ending"].as_str())?,
         local_echo: config["local_echo"].as_bool().unwrap_or(false),
@@ -966,14 +999,14 @@ fn ble_config(base: Option<&Value>, b: &LocalBle, created: &str) -> Result<Value
         write_without_response: b.write_without_response,
     };
     ensure!(
-        view.device_mac.is_some()
-            || view.device_name.is_some()
-            || view.platform_identifier.is_some(),
-        "Missing BLE device"
+        view.device_mac.is_some() || view.platform_identifier.is_some(),
+        Skip::BleDevice
     );
     if let Some(prev) = base {
         if prev_view.as_ref() == Some(&view) {
-            return Ok(prev.clone());
+            let mut normalized = prev.clone();
+            write_ble_terminal(&mut normalized, &view)?;
+            return Ok(normalized);
         }
     }
     let mut out = base.cloned().unwrap_or_else(|| {
@@ -997,15 +1030,10 @@ fn ble_config(base: Option<&Value>, b: &LocalBle, created: &str) -> Result<Value
         }
     }
     object.insert("service_uuid".into(), json!(view.service_uuid));
-    let terminal = object.entry("terminal").or_insert_with(|| json!({}));
-    if !terminal.is_object() {
-        *terminal = json!({});
-    }
-    if let Some(terminal) = terminal.as_object_mut() {
-        terminal.insert("encoding".into(), json!(view.encoding));
-        terminal.insert("backspace_sequence".into(), json!(view.backspace_sequence));
-        terminal.insert("delete_sequence".into(), json!(view.delete_sequence));
-    }
+    write_ble_terminal(&mut out, &view)?;
+    let object = out
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!("Invalid BLE configuration"))?;
     object.insert("input_line_ending".into(), json!(view.input_line_ending));
     object.insert("output_line_ending".into(), json!(view.output_line_ending));
     object.insert("local_echo".into(), json!(view.local_echo));
@@ -2077,8 +2105,8 @@ mod tests {
             "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
             "terminal": {
                 "encoding": "utf-8",
-                "backspace_sequence": "delete",
-                "delete_sequence": "csi3Tilde"
+                "backspaceSequence": "delete",
+                "deleteSequence": "csi3Tilde"
             },
             "input_line_ending": "none",
             "output_line_ending": "none",
@@ -2819,15 +2847,15 @@ mod tests {
                 "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
                 "terminal": {
                     "encoding": "gb18030",
-                    "backspace_sequence": "controlH",
-                    "delete_sequence": "delete",
-                    "semantic_scheme": "ansi",
-                    "session_log_policy": "disabled"
+                    "backspaceSequence": "controlH",
+                    "deleteSequence": "delete",
+                    "semanticScheme": "ansi",
+                    "sessionLogPolicy": "disabled"
                 },
                 "input_line_ending": "crlf",
                 "output_line_ending": "lf",
-                "send_mode": "hex",
-                "display_mode": "mixed",
+                "send_mode": "text",
+                "display_mode": "text",
                 "local_echo": true,
                 "mtu": 185,
                 "write_without_response": false,
@@ -3085,14 +3113,16 @@ mod tests {
             "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
         );
         assert_eq!(b1_cfg["terminal"]["encoding"], "gbk");
-        assert_eq!(b1_cfg["terminal"]["backspace_sequence"], "delete");
-        assert_eq!(b1_cfg["terminal"]["delete_sequence"], "csi3Tilde");
-        assert_eq!(b1_cfg["terminal"]["semantic_scheme"], "ansi");
-        assert_eq!(b1_cfg["terminal"]["session_log_policy"], "disabled");
+        assert_eq!(b1_cfg["terminal"]["backspaceSequence"], "delete");
+        assert_eq!(b1_cfg["terminal"]["deleteSequence"], "csi3Tilde");
+        assert!(b1_cfg["terminal"].get("backspace_sequence").is_none());
+        assert!(b1_cfg["terminal"].get("delete_sequence").is_none());
+        assert_eq!(b1_cfg["terminal"]["semanticScheme"], "ansi");
+        assert_eq!(b1_cfg["terminal"]["sessionLogPolicy"], "disabled");
         assert_eq!(b1_cfg["input_line_ending"], "lf");
         assert_eq!(b1_cfg["output_line_ending"], "crlf");
-        assert_eq!(b1_cfg["send_mode"], "hex");
-        assert_eq!(b1_cfg["display_mode"], "mixed");
+        assert_eq!(b1_cfg["send_mode"], "text");
+        assert_eq!(b1_cfg["display_mode"], "text");
         assert_eq!(b1_cfg["connect_on_open"], true);
         assert_eq!(b1_cfg["local_echo"], false);
         assert!(b1_cfg.get("mtu").is_none());
@@ -3114,13 +3144,218 @@ mod tests {
         );
         assert_eq!(bm_cfg["device_name"], "Mobile Sensor");
         assert_eq!(bm_cfg["terminal"]["encoding"], "big5");
-        assert_eq!(bm_cfg["terminal"]["backspace_sequence"], "controlH");
-        assert_eq!(bm_cfg["terminal"]["delete_sequence"], "controlH");
+        assert_eq!(bm_cfg["terminal"]["backspaceSequence"], "controlH");
+        assert_eq!(bm_cfg["terminal"]["deleteSequence"], "controlH");
         assert_eq!(bm_cfg["local_echo"], true);
         assert_eq!(bm_cfg["mtu"], 247);
         assert_eq!(bm_cfg["write_without_response"], false);
 
         drop(store3);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ble_snapshot_serialization_matches_desktop_v3_fields() {
+        let mut desktop = ble_config_fixture();
+        desktop["terminal"] = json!({
+            "encoding": "shift_jis",
+            "backspaceSequence": "controlH",
+            "deleteSequence": "delete",
+            "semanticScheme": "ansi",
+            "highlightRuleSet": "network-devices",
+            "sessionLogPolicy": "automatic"
+        });
+        let view = ble_view(&desktop).unwrap();
+        assert_eq!(view.encoding, "shift_jis");
+        assert_eq!(view.backspace_sequence, "controlH");
+        assert_eq!(view.delete_sequence, "delete");
+
+        let mut local = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        local.encoding = "sjis".into();
+        local.backspace_sequence = "controlH".into();
+        local.delete_sequence = "delete".into();
+        let out = ble_config(Some(&desktop), &local, "").unwrap();
+        assert_eq!(out["terminal"]["encoding"], "shift_jis");
+        assert_eq!(out["terminal"]["backspaceSequence"], "controlH");
+        assert_eq!(out["terminal"]["deleteSequence"], "delete");
+        assert_eq!(out["terminal"]["semanticScheme"], "ansi");
+        assert_eq!(out["terminal"]["highlightRuleSet"], "network-devices");
+        assert_eq!(out["terminal"]["sessionLogPolicy"], "automatic");
+        assert!(out["terminal"].get("backspace_sequence").is_none());
+        assert!(out["terminal"].get("delete_sequence").is_none());
+
+        local.encoding = "shift-jis".into();
+        let fresh = ble_config(None, &local, "2026-01-01T00:00:00Z").unwrap();
+        assert_eq!(fresh["terminal"]["encoding"], "shift_jis");
+        assert_eq!(fresh["terminal"]["backspaceSequence"], "controlH");
+        assert_eq!(fresh["terminal"]["deleteSequence"], "delete");
+    }
+
+    #[test]
+    fn unsupported_ble_configs_are_skipped_without_deleting_cloud_records() {
+        let dir = std::env::temp_dir().join(format!("oxide-ble-skip-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [13u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(30);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let scope = BTreeSet::from([
+            SyncResource {
+                kind: "ble".into(),
+                id: "b_name".into(),
+            },
+            SyncResource {
+                kind: "ble".into(),
+                id: "b_mode".into(),
+            },
+        ]);
+        let mut initial = SyncValues::new();
+        test_set(&mut initial, "ble", "b_name", "$present", json!(true));
+        test_set(&mut initial, "ble", "b_name", "name", json!("Name only"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b_name",
+            "configuration",
+            json!({
+                "id": "b_name",
+                "device_name": "Desk Sensor",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "input_line_ending": "none",
+                "output_line_ending": "none",
+                "local_echo": false,
+                "write_without_response": true
+            }),
+        );
+        test_set(&mut initial, "ble", "b_mode", "$present", json!(true));
+        test_set(&mut initial, "ble", "b_mode", "name", json!("Hex sensor"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b_mode",
+            "configuration",
+            json!({
+                "id": "b_mode",
+                "device_mac": "d0:aa:bb:cc:dd:ee",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "send_mode": "hex",
+                "display_mode": "mixed"
+            }),
+        );
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub_path, pub_bytes) = pub_reader.publication(1, 1000).unwrap();
+        session.merge(&pub_path, &pub_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:00:00Z",
+                1000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["excluded"], json!(["b_mode", "b_name"]));
+        assert!(preview["bles"]["merged"].as_object().unwrap().is_empty());
+        assert_eq!(preview["bles"]["deleted"], json!([]));
+        let skipped = preview["skipped"].as_array().unwrap();
+        assert!(skipped.iter().any(|item| {
+            item["kind"] == "ble" && item["id"] == "b_name" && item["reason"] == "ble_device"
+        }));
+        assert!(skipped.iter().any(|item| {
+            item["kind"] == "ble" && item["id"] == "b_mode" && item["reason"] == "unsupported_mode"
+        }));
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub_path, &pub_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:05:00Z",
+                2000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["deleted"], json!([]));
+        assert_eq!(preview["bles"]["excluded"], json!(["b_mode", "b_name"]));
+        let txn2 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let check = SyncReplica::load(desktop.snapshot(), Uuid::from_u128(99)).unwrap();
+        let values = check
+            .materialize(&SyncValues::new(), &check.resources().unwrap())
+            .unwrap();
+        assert_eq!(
+            values[&test_field("ble", "b_name", "configuration")]
+                .decode::<Value>()
+                .unwrap()["device_name"],
+            "Desk Sensor"
+        );
+        assert_eq!(
+            values[&test_field("ble", "b_mode", "configuration")]
+                .decode::<Value>()
+                .unwrap()["send_mode"],
+            "hex"
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 }

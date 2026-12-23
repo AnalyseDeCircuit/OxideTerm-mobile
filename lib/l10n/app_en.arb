@@ -578,6 +578,14 @@
   "@cloudSkipInvalid": {
     "description": "Reason a configuration is skipped: cloudSkipInvalid."
   },
+  "cloudSkipBleDevice": "Device-name-only profiles need a device MAC or platform ID on the phone",
+  "@cloudSkipBleDevice": {
+    "description": "Reason a BLE configuration is skipped: the phone cannot resolve a peripheral without a MAC or platform ID."
+  },
+  "cloudSkipBleMode": "Hex and Mixed send/display modes are not supported yet",
+  "@cloudSkipBleMode": {
+    "description": "Reason a BLE configuration is skipped: Hex or Mixed mode is not implemented on mobile."
+  },
   "cloudPull": "Cloud sync",
   "cloudServerUrl": "Server URL",
   "cloudNamespace": "Namespace",
@@ -2632,6 +2640,14 @@
   "bleMtu": "MTU",
   "@bleMtu": {
     "description": "BLE connection: MTU"
+  },
+  "bleDeviceMac": "MAC address",
+  "@bleDeviceMac": {
+    "description": "BLE configuration conflict label: MAC address"
+  },
+  "blePlatformIdentifier": "Platform ID",
+  "@blePlatformIdentifier": {
+    "description": "BLE configuration conflict label: Platform ID"
   },
   "bleMtuInvalid": "MTU must be 23–517",
   "@bleMtuInvalid": {

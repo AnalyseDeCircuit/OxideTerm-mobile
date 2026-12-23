@@ -478,6 +478,40 @@ void main() {
     },
   );
 
+  test('syncBleUpdates reads desktop terminal fields and appliedBleIds excludes name-only profiles', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final workspace = await Workspace.load();
+    addTearDown(workspace.dispose);
+    final rows = {
+      'b2': {
+        'name': 'Sensor',
+        'configuration': {
+          'device_mac': 'd0:aa:bb:cc:dd:ee',
+          'service_uuid': _uartService,
+          'terminal': {
+            'encoding': 'shift_jis',
+            'backspaceSequence': 'controlH',
+            'deleteSequence': 'delete',
+          },
+        },
+      },
+      'b3': {
+        'name': 'Name only',
+        'configuration': {
+          'device_name': 'Sensor',
+          'service_uuid': _uartService,
+        },
+      },
+    };
+    final profile = syncBleUpdates(workspace, rows, ['b2']).single.profile;
+    expect(profile.valid, isTrue);
+    expect(profile.encoding, BleEncoding.shiftJis);
+    expect(profile.backspaceSequence, BleBackspaceSequence.controlH);
+    expect(profile.deleteSequence, BleDeleteSequence.delete);
+    expect(appliedBleIds(workspace, rows), ['b2']);
+  });
+
   test('syncBleUpdates drops out-of-range MTU like the native view', () async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();

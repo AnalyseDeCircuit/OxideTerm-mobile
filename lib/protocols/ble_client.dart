@@ -453,6 +453,7 @@ class BleConnection {
   int _queuedBytes = 0;
   bool _established = false;
   bool _closed = false;
+  bool _linkLost = false;
 
   static Future<BleConnection> connect(
     BleProfile profile, {
@@ -533,7 +534,11 @@ class BleConnection {
         );
         connection = link;
         void handleLinkLost() {
-          if (!link._established || link._closed) return;
+          if (link._closed || link._linkLost) return;
+          link._linkLost = true;
+          // A disconnect during service discovery or subscription must abort
+          // the in-flight attempt instead of registering a dead link.
+          if (!link._established) return;
           link._closed = true;
           _dropActiveBleConnection(link);
           unawaited(link._teardown());
@@ -569,6 +574,9 @@ class BleConnection {
             ).listen((bytes) {
               if (!link._closed) onData(bytes);
             }, onError: (Object _) => handleLinkLost());
+        if (link._linkLost) {
+          throw const BleException(BleFailure.connectFailed);
+        }
         if (selection.useIndicate) {
           await UniversalBle.subscribeIndications(
             deviceId,
@@ -583,6 +591,9 @@ class BleConnection {
             selection.notifyUuid,
             timeout: timeout,
           );
+        }
+        if (link._linkLost) {
+          throw const BleException(BleFailure.connectFailed);
         }
         link._established = true;
         _activeBleConnections[key] = link;

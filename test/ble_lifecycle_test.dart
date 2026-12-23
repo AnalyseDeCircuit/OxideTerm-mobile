@@ -45,6 +45,7 @@ class _FakeBlePlatform extends UniversalBlePlatform {
   int startScanCalls = 0;
   int stopScanCalls = 0;
   bool failSubscribe = false;
+  Completer<void>? subscribeGate;
   Object? discoverError;
   Object? availabilityError;
   List<BleService>? discoveredServices;
@@ -141,6 +142,8 @@ class _FakeBlePlatform extends UniversalBlePlatform {
     BleInputProperty bleInputProperty,
   ) async {
     if (failSubscribe) throw StateError('subscribe failed');
+    final gate = subscribeGate;
+    if (gate != null) await gate.future;
   }
 
   @override
@@ -213,6 +216,70 @@ void main() {
       await link.close();
     },
   );
+
+  test('a disconnect during notification or indication subscription aborts the attempt and allows retry', () async {
+    var closed = 0;
+    for (final indicate in [false, true]) {
+      final gate = Completer<void>();
+      platform
+        ..subscribeGate = gate
+        ..discoveredServices = [
+          BleService(_serviceId, [
+            BleCharacteristic(nordicUartNotifyUuid, [
+              indicate
+                  ? CharacteristicProperty.indicate
+                  : CharacteristicProperty.notify,
+            ], []),
+            BleCharacteristic(nordicUartWriteUuid, [
+              CharacteristicProperty.write,
+            ], []),
+          ]),
+        ];
+      final connects = platform.connectCalls;
+      final disconnects = platform.disconnectCalls;
+      final attempt = BleConnection.connect(
+        _profile(),
+        onData: (_) {},
+        onClosed: () => closed++,
+      );
+      await pumpEventQueue();
+      expect(platform.connectCalls, connects + 1);
+      platform.emitConnectionChange(_deviceId, false);
+      await pumpEventQueue();
+      gate.complete();
+      await expectLater(
+        attempt,
+        throwsA(
+          isA<BleException>().having(
+            (error) => error.failure,
+            'failure',
+            BleFailure.connectFailed,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(closed, 0);
+      expect(platform.disconnectCalls, disconnects + 1);
+      platform.emitConnectionChange(_deviceId, false);
+      await pumpEventQueue();
+      expect(platform.disconnectCalls, disconnects + 1);
+    }
+
+    platform
+      ..subscribeGate = null
+      ..discoveredServices = null;
+    final disconnects = platform.disconnectCalls;
+    final link = await BleConnection.connect(
+      _profile(),
+      onData: (_) {},
+      onClosed: () => closed++,
+    );
+    expect(platform.disconnectCalls, disconnects);
+    await link.send(Uint8List.fromList([0x61]));
+    expect(platform.writes.single, [0x61]);
+    await link.close();
+    expect(closed, 0);
+  });
 
   test('a lost link releases the stale platform connection', () async {
     var closed = 0;
