@@ -8,12 +8,14 @@ import '../design/motion.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../settings/settings_controls.dart';
 import '../ssh/credentials.dart';
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
 import '../workspace/telnet_profile.dart';
 import '../workspace/workspace.dart';
 import 'authentication_row.dart';
+import 'ble_editor.dart';
 import 'groups_page.dart';
 import 'jump_path_page.dart';
 import 'protocol_editors.dart';
@@ -29,6 +31,7 @@ class HostEditor extends StatefulWidget {
     this.onConnect,
     this.onConnectTelnet,
     this.onConnectMosh,
+    this.onConnectBle,
     this.groupDock,
     this.onSaveCredentials,
     this.passwordSaved = false,
@@ -65,6 +68,7 @@ class HostEditor extends StatefulWidget {
   onConnect;
   final void Function(TelnetProfile profile)? onConnectTelnet;
   final void Function(MoshProfile profile)? onConnectMosh;
+  final void Function(BleProfile profile)? onConnectBle;
   @override
   State<HostEditor> createState() => _HostEditorState();
 }
@@ -486,7 +490,9 @@ class _HostEditorState extends State<HostEditor> {
   bool get _canSwitchProtocol =>
       widget.host == null &&
       widget.hop == null &&
-      (widget.onConnectTelnet != null || widget.onConnectMosh != null);
+      (widget.onConnectTelnet != null ||
+          widget.onConnectMosh != null ||
+          widget.onConnectBle != null);
 
   Widget _protocolSwitcher() => Wrap(
     spacing: 6,
@@ -512,6 +518,13 @@ class _HostEditorState extends State<HostEditor> {
           selected: _protocol == SessionProtocol.telnet,
           onPressed: () => setState(() => _protocol = SessionProtocol.telnet),
         ),
+      if (widget.onConnectBle != null)
+        GroupChip(
+          'BLE',
+          palette: p,
+          selected: _protocol == SessionProtocol.ble,
+          onPressed: () => setState(() => _protocol = SessionProtocol.ble),
+        ),
     ],
   );
 
@@ -534,6 +547,14 @@ class _HostEditorState extends State<HostEditor> {
         onConnect: widget.onConnectMosh,
         protocolSwitcher: _protocolSwitcher(),
         transparency: widget.transparency,
+      );
+    }
+    if (_canSwitchProtocol && _protocol == SessionProtocol.ble) {
+      return BleEditor(
+        workspace: widget.workspace,
+        palette: p,
+        onConnect: widget.onConnectBle,
+        protocolSwitcher: _protocolSwitcher(),
       );
     }
     return Scaffold(

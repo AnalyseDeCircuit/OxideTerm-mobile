@@ -1,0 +1,14 @@
+[package]
+name = "oxide_terminal_encoding"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+encoding_rs = "0.8"
+
+[profile.release]
+strip = "debuginfo"

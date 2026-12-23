@@ -29,6 +29,7 @@ class CloudSyncWorker {
     List<Map<String, Object?>> commands = const [],
     List<Map<String, Object?>> telnets = const [],
     List<Map<String, Object?>> moshes = const [],
+    List<Map<String, Object?>> bles = const [],
   }) async {
     final reply = ReceivePort();
     try {
@@ -44,6 +45,7 @@ class CloudSyncWorker {
         commands,
         telnets,
         moshes,
+        bles,
       ));
       final result = await reply.first;
       if (result is CloudPullFailure) throw result;
@@ -83,6 +85,7 @@ class CloudSyncWorker {
     Iterable<String> commandIds = const [],
     Iterable<String> telnetIds = const [],
     Iterable<String> moshIds = const [],
+    Iterable<String> bleIds = const [],
     Map<String, String> passwords = const {},
   }) async {
     await _ask('prepare', (
@@ -91,6 +94,7 @@ class CloudSyncWorker {
       commandIds.toList(),
       telnetIds.toList(),
       moshIds.toList(),
+      bleIds.toList(),
       passwords,
       transaction,
     ));
@@ -131,6 +135,7 @@ typedef _Start = (
   List<Map<String, Object?>>,
   List<Map<String, Object?>>,
   List<Map<String, Object?>>,
+  List<Map<String, Object?>>,
 );
 Future<void> _serve(_Start start) async {
   final (
@@ -145,6 +150,7 @@ Future<void> _serve(_Start start) async {
     commands,
     telnets,
     moshes,
+    bles,
   ) = start;
   final inbox = ReceivePort();
   NativeReplica? handle;
@@ -168,6 +174,7 @@ Future<void> _serve(_Start start) async {
         commands: commands,
         telnets: telnets,
         moshes: moshes,
+        bles: bles,
       );
     }
     reply.send((
@@ -200,10 +207,12 @@ Future<void> _serve(_Start start) async {
               commandIds,
               telnetIds,
               moshIds,
+              bleIds,
               passwords,
               txn,
             ) = args
                 as (
+                  List<String>,
                   List<String>,
                   List<String>,
                   List<String>,
@@ -220,6 +229,7 @@ Future<void> _serve(_Start start) async {
               appliedCommands: commandIds,
               appliedTelnets: telnetIds,
               appliedMoshes: moshIds,
+              appliedBles: bleIds,
               passwords: passwords,
             );
           case 'finish':

@@ -24,6 +24,7 @@ import 'about_page.dart';
 import 'cloud_pull_page.dart';
 import 'bind_keys_page.dart';
 import '../workspace/workspace.dart';
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/sftp_bookmark.dart';
@@ -32,6 +33,7 @@ import 'groups_page.dart';
 import 'host_editor.dart';
 import 'host_menu.dart';
 import 'protocol_editors.dart';
+import 'ble_editor.dart';
 import 'resource_lists.dart';
 import 'connection_sheets.dart';
 import 'key_sheets.dart';
@@ -662,6 +664,7 @@ class _AppShellState extends State<AppShell>
             onImportKey: _openKeyEditor,
             onConnectTelnet: _connectTelnet,
             onConnectMosh: _connectMosh,
+            onConnectBle: _connectBle,
             onConnectWithPath: (host, password, hopPasswords) => _openTerminal(
               _createConnection(
                 host,
@@ -725,6 +728,16 @@ class _AppShellState extends State<AppShell>
 
   void _connectMosh(MoshProfile profile) =>
       _openTerminal(_connections.openMosh(profile, this));
+
+  void _connectBle(BleProfile profile) {
+    final session = _connections.openBle(profile);
+    if (session == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.bleDeviceAlreadyOpen)));
+      return;
+    }
+    _openTerminal(session);
+  }
 
   void _connectHostWithMosh(HostProfile host) {
     if (host.jumpHostId != null || host.proxyChain.isNotEmpty) {
@@ -803,6 +816,42 @@ class _AppShellState extends State<AppShell>
           transparency: settings.transparency,
         ),
       ),
+    ),
+  );
+
+  Future<void> _openBleEditor(BleProfile profile) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => BleEditor(
+        workspace: widget.workspace,
+        palette: palette,
+        profile: profile,
+        onConnect: _connectBle,
+      ),
+    ),
+  );
+
+  void _manageBle(BleProfile profile) => showDesignSheet<void>(
+    context,
+    palette: palette,
+    builder: (sheetContext) => ProtocolProfileMenuSheet(
+      title: profile.name,
+      badge: 'BLE',
+      groupId: profile.groupId,
+      workspace: widget.workspace,
+      palette: palette,
+      transparency: settings.transparency,
+      onAssignGroup: (groupId) =>
+          widget.workspace.saveBleProfile(profile.withGroup(groupId)),
+      onTerminal: () {
+        Navigator.pop(sheetContext);
+        _connectBle(profile);
+      },
+      onEdit: () {
+        Navigator.pop(sheetContext);
+        _openBleEditor(profile);
+      },
+      onRemove: () => widget.workspace.removeBleProfile(profile.id),
     ),
   );
 
@@ -1402,6 +1451,7 @@ class _AppShellState extends State<AppShell>
         hosts: widget.workspace.hosts,
         telnetProfiles: widget.workspace.telnetProfiles,
         moshProfiles: widget.workspace.moshProfiles,
+        bleProfiles: widget.workspace.bleProfiles,
         groups: widget.workspace.groups,
         palette: palette,
         query: _query,
@@ -1413,6 +1463,8 @@ class _AppShellState extends State<AppShell>
         onManageTelnet: _manageTelnet,
         onConnectMosh: _connectMosh,
         onManageMosh: _manageMosh,
+        onConnectBle: _connectBle,
+        onManageBle: _manageBle,
         sessions: _connections.sessions.map((s) => s.info).toList(),
         tunnels: [
           for (final connection in _connections.connections)

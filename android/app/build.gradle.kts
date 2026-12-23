@@ -31,7 +31,7 @@ android {
         versionName = flutter.versionName
     }
 
-    // Release APKs are signed separately with the protected distribution key.
+    // Release APKs are signed by tool/build_apk.sh after the Flutter build.
 }
 
 kotlin {

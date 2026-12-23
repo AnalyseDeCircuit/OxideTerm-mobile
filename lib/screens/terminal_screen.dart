@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../protocols/ble_client.dart';
 import '../protocols/mosh_client.dart';
 import '../settings/app_settings.dart';
 import '../ssh/connections.dart';
@@ -255,7 +256,22 @@ class _TerminalScreenState extends State<TerminalScreen> {
         MoshLaunchFailure.cancelled => s.connectionCancelled,
         MoshLaunchFailure.sshFailed || null => null,
       };
+      final bleReason = switch (_active.bleFailure) {
+        BleFailure.permissionDenied => s.blePermissionDenied,
+        BleFailure.bluetoothOff => s.bleBluetoothOff,
+        BleFailure.unsupported => s.bleBluetoothUnsupported,
+        BleFailure.scanFailed => s.bleScanFailed,
+        BleFailure.deviceNotFound => s.bleNotFound,
+        BleFailure.connectFailed =>
+          connection.everConnected ? s.bleDisconnected : s.bleConnectFailed,
+        BleFailure.serviceInvalid => s.bleServiceInvalid,
+        BleFailure.inspectFailed => s.bleServiceInspectFailed,
+        BleFailure.writeFailed || BleFailure.disconnected => s.bleDisconnected,
+        BleFailure.deviceIdMismatch => s.bleDeviceMismatch,
+        null => null,
+      };
       final reason =
+          bleReason ??
           moshReason ??
           switch (_active.failure ?? connection.failure) {
             ConnectionFailure.network =>
@@ -349,6 +365,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
               unawaited(
                 widget.connections.reconnectMosh(_active, widget.prompts),
               );
+            case SessionProtocol.ble:
+              unawaited(widget.connections.reconnectBle(_active));
             case SessionProtocol.ssh:
               if (connection.status == ConnectionStatus.connected) {
                 unawaited(widget.connections.openShell(_active));
@@ -387,6 +405,15 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   widget.prompts,
                 ),
               );
+            case SessionProtocol.ble when _active.bleProfile != null:
+              final next = widget.connections.openBle(_active.bleProfile!);
+              if (next == null) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(s.bleDeviceAlreadyOpen)));
+              } else {
+                setState(() => _active = next);
+              }
             default:
               setState(() => _active = widget.onNewConnection(connection.host));
           }

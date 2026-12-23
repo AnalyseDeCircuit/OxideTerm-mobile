@@ -1,6 +1,8 @@
 use crate::{
     ReplicaStore, input,
-    session::{LocalForward, LocalHost, LocalMosh, LocalQuickCommand, LocalTelnet, Session},
+    session::{
+        LocalBle, LocalForward, LocalHost, LocalMosh, LocalQuickCommand, LocalTelnet, Session,
+    },
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -74,6 +76,8 @@ enum Command {
         telnets: Vec<LocalTelnet>,
         #[serde(default)]
         moshes: Vec<LocalMosh>,
+        #[serde(default)]
+        bles: Vec<LocalBle>,
         created: String,
         #[serde(default)]
         created_ms: u64,
@@ -100,6 +104,8 @@ enum Command {
         applied_telnets: BTreeSet<String>,
         #[serde(default)]
         applied_moshes: BTreeSet<String>,
+        #[serde(default)]
+        applied_bles: BTreeSet<String>,
         now: i64,
         transaction: uuid::Uuid,
     },
@@ -128,10 +134,11 @@ extern "C" fn oxide_replica_command(
                 commands,
                 telnets,
                 moshes,
+                bles,
                 created,
                 created_ms,
             } => s.capture(
-                hosts, forwards, commands, telnets, moshes, &created, created_ms,
+                hosts, forwards, commands, telnets, moshes, bles, &created, created_ms,
             )?,
             Command::VerifySpace => {
                 s.verify_space()?;
@@ -155,6 +162,7 @@ extern "C" fn oxide_replica_command(
                 applied_commands,
                 applied_telnets,
                 applied_moshes,
+                applied_bles,
                 now,
                 transaction,
             } => {
@@ -167,6 +175,7 @@ extern "C" fn oxide_replica_command(
                     applied_commands,
                     applied_telnets,
                     applied_moshes,
+                    applied_bles,
                     now,
                     transaction,
                 )?;

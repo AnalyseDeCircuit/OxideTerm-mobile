@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/quick_command.dart';
@@ -348,3 +349,83 @@ List<({MoshProfile profile, String? group})> syncMoshUpdates(
       }(),
   ];
 }
+
+List<Map<String, Object?>> localSyncBles(Workspace workspace) {
+  final groups = {for (final g in workspace.groups) g.id: g.name};
+  return [
+    for (final b in workspace.bleProfiles)
+      {
+        'id': b.id,
+        'name': b.name,
+        'group': groups[b.groupId],
+        'device_id': b.deviceId,
+        'device_name': b.deviceName,
+        'service_uuid': b.normalizedServiceUuid,
+        'encoding': b.encoding.wireName,
+        'backspace_sequence': b.backspaceSequence.wireName,
+        'delete_sequence': b.deleteSequence.wireName,
+        'input_line_ending': b.inputLineEnding.wireName,
+        'output_line_ending': b.outputLineEnding.wireName,
+        'local_echo': b.localEcho,
+        'mtu': b.mtu,
+        'write_without_response': b.writeWithoutResponse,
+      },
+  ];
+}
+
+String _syncedBleDeviceId(Map cfg) {
+  final mac = (cfg['device_mac'] as String?)?.trim() ?? '';
+  final identifier = (cfg['platform_identifier'] as String?)?.trim() ?? '';
+  final preferred = bleUsesPlatformIdentifier ? identifier : mac;
+  final fallback = bleUsesPlatformIdentifier ? mac : identifier;
+  final raw = preferred.isNotEmpty ? preferred : fallback;
+  return looksLikeBleMac(raw) ? raw.toLowerCase() : raw;
+}
+
+List<({BleProfile profile, String? group})> syncBleUpdates(
+  Workspace workspace,
+  Map<String, dynamic> rows,
+  Iterable<String> ids,
+) => [
+  for (final id in ids)
+    () {
+      final fields = rows[id] as Map;
+      final cfg = fields['configuration'] as Map;
+      final deviceName = cfg['device_name'] as String? ?? '';
+      final deviceId = _syncedBleDeviceId(cfg);
+      final terminal = cfg['terminal'] as Map?;
+      return (
+        profile: BleProfile(
+          id: id,
+          name: fields['name'] as String? ?? id,
+          deviceId: deviceId,
+          deviceName: deviceName,
+          serviceUuid: cfg['service_uuid'] as String? ?? '',
+          encoding: BleEncoding.fromWire(
+            terminal?['encoding'] as String? ?? cfg['encoding'] as String?,
+          ),
+          backspaceSequence: BleBackspaceSequence.fromWire(
+            terminal?['backspace_sequence'] as String? ??
+                cfg['backspace_sequence'] as String?,
+          ),
+          deleteSequence: BleDeleteSequence.fromWire(
+            terminal?['delete_sequence'] as String? ??
+                cfg['delete_sequence'] as String?,
+          ),
+          inputLineEnding: BleLineEnding.fromWire(
+            cfg['input_line_ending'] as String?,
+          ),
+          outputLineEnding: BleLineEnding.fromWire(
+            cfg['output_line_ending'] as String?,
+          ),
+          localEcho: cfg['local_echo'] == true,
+          mtu: switch (cfg['mtu']) {
+            final int mtu when mtu >= 23 && mtu <= 517 => mtu,
+            _ => null,
+          },
+          writeWithoutResponse: cfg['write_without_response'] as bool? ?? true,
+        ),
+        group: fields['group'] as String?,
+      );
+    }(),
+];

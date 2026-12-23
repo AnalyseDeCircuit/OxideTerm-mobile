@@ -7,11 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../files/local_files.dart';
+import '../protocols/ble_client.dart';
+import '../protocols/ble_stream_codec.dart';
 import '../protocols/mosh_client.dart';
 import '../protocols/telnet_client.dart';
 import '../terminal/highlight.dart';
 import '../terminal/mobile_terminal.dart';
 import '../terminal/terminal_file_channel.dart';
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
@@ -92,7 +95,8 @@ abstract interface class ConnectionPrompts {
 class SshConnection {
   SshConnection(this.host, {this.protocol = SessionProtocol.ssh});
   final id = const Uuid().v4();
-  final HostProfile host;
+  // Mutable so a reused BLE session picks up an edited profile's identity.
+  HostProfile host;
   final SessionProtocol protocol;
   ConnectionStatus status = ConnectionStatus.connecting;
   ConnectionFailure? failure;
@@ -135,11 +139,17 @@ class SshConnection {
 }
 
 class TerminalSession {
-  TerminalSession(this.connection, {this.telnetProfile, this.moshProfile});
+  TerminalSession(
+    this.connection, {
+    this.telnetProfile,
+    this.moshProfile,
+    this.bleProfile,
+  });
   final id = const Uuid().v4();
   final SshConnection connection;
   final TelnetProfile? telnetProfile;
   final MoshProfile? moshProfile;
+  BleProfile? bleProfile;
   SessionProtocol get protocol => connection.protocol;
   final terminal = MobileTerminal();
   ({bool custom, bool semantic, SemanticMode mode})? highlightOverride;
@@ -151,6 +161,9 @@ class TerminalSession {
   MoshClientSession? _mosh;
   StreamSubscription<Uint8List>? _moshOut;
   StreamSubscription<MoshLinkState>? _moshStateSub;
+  BleConnection? _ble;
+  BleStreamCodec? _bleCodec;
+  Object? _bleAttempt;
   TerminalFileTransfer? _interruptedTransfer;
   TerminalFileTransfer? get fileTransfer =>
       _fileChannel?.transfer ?? _interruptedTransfer;
@@ -167,6 +180,7 @@ class TerminalSession {
   TelnetFailure? telnetFailure;
   MoshLaunchFailure? moshFailure;
   MoshLinkState? moshLinkState;
+  BleFailure? bleFailure;
   TerminalSessionInfo get info => TerminalSessionInfo(
     id: id,
     connectionId: connection.id,
@@ -1252,6 +1266,171 @@ class SshConnections extends ChangeNotifier {
     }
   }
 
+  TerminalSession? openBle(BleProfile profile) {
+    final deviceKey = profile.deviceId.trim().toLowerCase();
+    final existing = _sessions
+        .where(
+          (session) =>
+              session.protocol == SessionProtocol.ble &&
+              session.bleProfile?.deviceId.trim().toLowerCase() == deviceKey,
+        )
+        .firstOrNull;
+    if (existing != null) {
+      if (!existing.exited) return null;
+      // A dead link for the same device is reused so tapping the host
+      // reconnects the existing terminal instead of being blocked as
+      // "already open". The freshest saved profile wins, including its
+      // display identity in session titles.
+      existing.bleProfile = profile;
+      existing.connection.host = _bleHost(profile);
+      unawaited(reconnectBle(existing));
+      return existing;
+    }
+    final carrier = SshConnection(
+      _bleHost(profile),
+      protocol: SessionProtocol.ble,
+    );
+    _connections.add(carrier);
+    final session = TerminalSession(carrier, bleProfile: profile);
+    _sessions.add(session);
+    _notify();
+    unawaited(reconnectBle(session));
+    return session;
+  }
+
+  HostProfile _bleHost(BleProfile profile) => HostProfile(
+    id: profile.id,
+    name: profile.name,
+    address: profile.deviceName.trim().isEmpty
+        ? profile.deviceId
+        : profile.deviceName,
+    port: 0,
+    username: '',
+    authentication: Authentication.password,
+    groupId: profile.groupId,
+  );
+
+  Future<void> reconnectBle(TerminalSession session) async {
+    final profile = session.bleProfile;
+    if (profile == null || !_sessions.contains(session)) return;
+    final connection = session.connection;
+    final generation = ++connection._generation;
+    bool current() =>
+        !_disposed &&
+        _sessions.contains(session) &&
+        connection._generation == generation;
+    _closeChannel(session);
+    connection.status = ConnectionStatus.connecting;
+    connection.failure = null;
+    connection.socketErrorCode = null;
+    session.opening = true;
+    session.exited = false;
+    session.exitCode = null;
+    session.failure = null;
+    session.bleFailure = null;
+    _notify();
+    final attempt = Object();
+    session._bleAttempt = attempt;
+    BleConnection? link;
+    try {
+      if (!isBleDeviceIdForCurrentPlatform(profile.deviceId)) {
+        throw const BleException(BleFailure.deviceIdMismatch);
+      }
+      final codec = BleStreamCodec(profile);
+      session._bleCodec = codec;
+      link = await BleConnection.connect(
+        profile,
+        onData: (bytes) {
+          if (current() && identical(session._bleAttempt, attempt)) {
+            final text = codec.decodeOutput(bytes);
+            if (text.isNotEmpty) session.terminal.write(text);
+          }
+        },
+        onClosed: () {
+          if (!current() || !identical(session._bleAttempt, attempt)) return;
+          _markBleFailed(session, BleFailure.disconnected);
+          _notify();
+        },
+      );
+      if (!current() || !identical(session._bleAttempt, attempt)) {
+        unawaited(link.close());
+        link = null;
+        return;
+      }
+      session._ble = link;
+      connection.status = ConnectionStatus.connected;
+      connection.everConnected = true;
+      session.terminal.inputEnabled = true;
+      session.terminal.onOutput = (text) {
+        if (!current() ||
+            !identical(session._bleAttempt, attempt) ||
+            !session.terminal.inputEnabled) {
+          return;
+        }
+        final bytes = codec.encodeInput(text);
+        if (profile.localEcho && bytes.isNotEmpty) {
+          final echo = codec.decodeLocalEcho(bytes);
+          if (echo.isNotEmpty) session.terminal.write(echo);
+        }
+        if (bytes.isEmpty) return;
+        final active = link;
+        if (active == null) return;
+        unawaited(
+          active.send(bytes).catchError((Object error) {
+            if (!current() || !identical(session._bleAttempt, attempt)) {
+              return;
+            }
+            final failure = error is BleException
+                ? error.failure
+                : BleFailure.writeFailed;
+            unawaited(_failBle(session, active, attempt, failure));
+          }),
+        );
+      };
+      session.terminal.onResize = null;
+    } on BleException catch (e) {
+      if (current()) {
+        _markBleFailed(session, e.failure);
+      }
+    } catch (_) {
+      if (current()) {
+        _markBleFailed(session, BleFailure.connectFailed);
+      }
+    } finally {
+      if (link != null && !identical(session._ble, link)) {
+        unawaited(link.close());
+      }
+      if (current()) {
+        session.opening = false;
+        _notify();
+      }
+    }
+  }
+
+  void _markBleFailed(TerminalSession session, BleFailure failure) {
+    session._bleAttempt = null;
+    session._bleCodec?.dispose();
+    session._bleCodec = null;
+    session._ble = null;
+    session.terminal.inputEnabled = false;
+    session.terminal.clearModifiers();
+    session.exited = true;
+    session.bleFailure = failure;
+    session.connection.status = ConnectionStatus.disconnected;
+  }
+
+  Future<void> _failBle(
+    TerminalSession session,
+    BleConnection link,
+    Object attempt,
+    BleFailure failure,
+  ) async {
+    if (!identical(session._bleAttempt, attempt)) return;
+    _markBleFailed(session, failure);
+    _notify();
+    await link.close();
+  }
+
   TerminalSession openMosh(MoshProfile profile, ConnectionPrompts prompts) {
     final carrier = SshConnection(
       profile.toBootstrapHost(),
@@ -1493,6 +1672,12 @@ class SshConnections extends ChangeNotifier {
     unawaited(session._moshStateSub?.cancel());
     session._moshStateSub = null;
     if (mosh != null) unawaited(mosh.close());
+    session._bleAttempt = null;
+    session._bleCodec?.dispose();
+    session._bleCodec = null;
+    final ble = session._ble;
+    session._ble = null;
+    if (ble != null) unawaited(ble.close());
   }
 
   void _release(SshConnection connection) {

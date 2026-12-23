@@ -19,6 +19,7 @@ import '../l10n/generated/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_controls.dart';
 import '../ssh/credentials.dart';
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/workspace.dart';
@@ -159,6 +160,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         commands: localSyncQuickCommands(workspace),
         telnets: localSyncTelnets(workspace),
         moshes: localSyncMoshes(workspace),
+        bles: localSyncBles(workspace),
       );
       if (!mounted) {
         worker.close();
@@ -265,7 +267,12 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           mergedMoshes =
               (moshes['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
           localMoshes =
-              (moshes['local'] as Map?)?.cast<String, dynamic>() ?? const {};
+              (moshes['local'] as Map?)?.cast<String, dynamic>() ?? const {},
+          bles = (p['bles'] as Map?)?.cast<String, dynamic>() ?? const {},
+          mergedBles =
+              (bles['merged'] as Map?)?.cast<String, dynamic>() ?? const {},
+          localBles =
+              (bles['local'] as Map?)?.cast<String, dynamic>() ?? const {};
       final updates = syncUpdates(
         workspace,
         merged,
@@ -329,6 +336,17 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           .cast<String>()
           .where(localMoshes.containsKey)
           .toSet();
+      final bleUpdates = syncBleUpdates(
+        workspace,
+        mergedBles,
+        mergedBles.keys.where(
+          (id) => jsonEncode(mergedBles[id]) != jsonEncode(localBles[id]),
+        ),
+      );
+      final deletedBle = ((bles['deleted'] as List?) ?? const [])
+          .cast<String>()
+          .where(localBles.containsKey)
+          .toSet();
       final receipt = const Uuid().v4();
       final plan = _passwordPlan;
       if (plan != null &&
@@ -350,6 +368,8 @@ class _CloudPullBodyState extends State<CloudPullBody> {
         deletedTelnet: deletedTelnet,
         moshUpdates: moshUpdates,
         deletedMosh: deletedMosh,
+        bleUpdates: bleUpdates,
+        deletedBle: deletedBle,
       );
       try {
         await worker.prepare(
@@ -359,6 +379,7 @@ class _CloudPullBodyState extends State<CloudPullBody> {
           commandIds: mergedCommands.keys,
           telnetIds: mergedTelnets.keys,
           moshIds: mergedMoshes.keys,
+          bleIds: mergedBles.keys,
           passwords: plan?.uploads() ?? const {},
         );
         if (!mounted) return;

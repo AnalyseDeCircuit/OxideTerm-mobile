@@ -2520,5 +2520,133 @@
   "editorRedo": "Redo",
   "@editorRedo": {
     "description": "Redo edit action"
+  },
+  "blePermissionDenied": "Bluetooth permission denied",
+  "@blePermissionDenied": {
+    "description": "BLE connection: Bluetooth permission denied"
+  },
+  "bleBluetoothOff": "Turn on Bluetooth",
+  "@bleBluetoothOff": {
+    "description": "BLE connection: Turn on Bluetooth"
+  },
+  "bleBluetoothUnsupported": "Bluetooth LE unavailable",
+  "@bleBluetoothUnsupported": {
+    "description": "BLE connection: Bluetooth LE unavailable"
+  },
+  "bleScanFailed": "Bluetooth scan failed",
+  "@bleScanFailed": {
+    "description": "BLE connection: Bluetooth scan failed"
+  },
+  "bleNotFound": "Bluetooth device not found",
+  "@bleNotFound": {
+    "description": "BLE connection: Bluetooth device not found"
+  },
+  "bleConnectFailed": "BLE connection failed",
+  "@bleConnectFailed": {
+    "description": "BLE connection: BLE connection failed"
+  },
+  "bleServiceInvalid": "Service has no notify and write characteristics",
+  "@bleServiceInvalid": {
+    "description": "BLE connection: Service has no notify and write characteristics"
+  },
+  "bleServiceInspectFailed": "Cannot read device services",
+  "@bleServiceInspectFailed": {
+    "description": "BLE connection: Cannot read device services"
+  },
+  "bleDisconnected": "BLE connection closed",
+  "@bleDisconnected": {
+    "description": "BLE connection: BLE connection closed"
+  },
+  "bleDeviceLabel": "BLE device",
+  "@bleDeviceLabel": {
+    "description": "BLE connection: BLE device"
+  },
+  "bleDevice": "Device",
+  "@bleDevice": {
+    "description": "BLE connection: Device"
+  },
+  "bleDeviceRequired": "Scan and select a BLE device",
+  "@bleDeviceRequired": {
+    "description": "BLE connection: Scan and select a BLE device"
+  },
+  "bleDeviceMismatch": "This device ID belongs to another platform. Scan and select the device again.",
+  "@bleDeviceMismatch": {
+    "description": "BLE connection: Device ID belongs to another platform"
+  },
+  "bleStopScan": "Stop",
+  "@bleStopScan": {
+    "description": "BLE connection: Stop"
+  },
+  "bleScan": "Scan",
+  "@bleScan": {
+    "description": "BLE connection: Scan"
+  },
+  "bleScanning": "Scanning…",
+  "@bleScanning": {
+    "description": "BLE connection: Scanning…"
+  },
+  "bleScanEmpty": "No Bluetooth devices found",
+  "@bleScanEmpty": {
+    "description": "BLE connection: No Bluetooth devices found"
+  },
+  "bleInspecting": "Reading services…",
+  "@bleInspecting": {
+    "description": "BLE connection: Reading services…"
+  },
+  "bleServiceLabel": "Service",
+  "@bleServiceLabel": {
+    "description": "BLE connection: Service"
+  },
+  "bleEncoding": "Encoding",
+  "@bleEncoding": {
+    "description": "BLE connection: Encoding"
+  },
+  "bleBackspaceKey": "Backspace key",
+  "@bleBackspaceKey": {
+    "description": "BLE connection: Backspace key"
+  },
+  "bleDeleteKey": "Delete key",
+  "@bleDeleteKey": {
+    "description": "BLE connection: Delete key"
+  },
+  "bleLocalEcho": "Local echo",
+  "@bleLocalEcho": {
+    "description": "BLE connection: Local echo"
+  },
+  "bleOn": "On",
+  "@bleOn": {
+    "description": "BLE connection: On"
+  },
+  "bleOff": "Off",
+  "@bleOff": {
+    "description": "BLE connection: Off"
+  },
+  "bleWriteWithoutResponse": "Write without response",
+  "@bleWriteWithoutResponse": {
+    "description": "BLE connection: Write without response"
+  },
+  "bleServiceRequired": "Select a GATT service",
+  "@bleServiceRequired": {
+    "description": "BLE connection: Select a GATT service"
+  },
+  "bleMtu": "MTU",
+  "@bleMtu": {
+    "description": "BLE connection: MTU"
+  },
+  "bleMtuInvalid": "MTU must be 23–517",
+  "@bleMtuInvalid": {
+    "description": "BLE connection: MTU must be 23–517"
+  },
+  "bleTerminalBehavior": "Terminal behavior",
+  "@bleTerminalBehavior": {
+    "description": "BLE connection: Terminal behavior"
+  },
+  "bleTransportOptions": "Transport options",
+  "@bleTransportOptions": {
+    "description": "BLE connection: Transport options"
+  },
+  "bleDeviceAlreadyOpen": "This BLE device already has an open terminal",
+  "@bleDeviceAlreadyOpen": {
+    "description": "BLE device already has an open terminal"
   }
 }

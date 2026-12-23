@@ -143,6 +143,26 @@ extension _SyncPanel on _CloudPullBodyState {
         if (value['locale'] != null) "${s.moshLocale}: ${value['locale']}",
       ].join(' · ');
     }
+    if (kind == 'ble' && value is Map) {
+      final device =
+          (value['device_name'] ??
+                  value['device_mac'] ??
+                  value['platform_identifier'] ??
+                  '')
+              .toString();
+      final service = value['service_uuid']?.toString() ?? '';
+      final terminal = value['terminal'];
+      final encoding =
+          (terminal is Map ? terminal['encoding'] : null)?.toString() ??
+          value['encoding']?.toString();
+      return [
+        if (device.isNotEmpty) device,
+        if (service.isNotEmpty) '${s.bleServiceLabel}: $service',
+        if (encoding != null)
+          '${s.bleEncoding}: ${BleEncoding.fromWire(encoding).label}',
+        if (value['local_echo'] == true) s.bleLocalEcho,
+      ].join(' · ');
+    }
     if (value is Map && value.containsKey('target')) {
       String endpoint(Map e) =>
           "${e['username']}@${e['host']}:${e['port']} · ${s.authName(e['auth_type'] == 'keyboard_interactive' ? 'keyboardInteractive' : e['auth_type'] as String)}${e['empty_password'] == true ? ' · ${s.emptyPassword}' : ''}";
@@ -167,6 +187,12 @@ extension _SyncPanel on _CloudPullBodyState {
     'quick_command' => switch (key) {
       'name' => s.name,
       'configuration' => s.commandText,
+      _ => s.delete,
+    },
+    'ble' => switch (key) {
+      'name' => s.name,
+      'group' => s.hostGroups,
+      'configuration' => s.bleDevice,
       _ => s.delete,
     },
     _ => switch (key) {
@@ -206,6 +232,7 @@ extension _SyncPanel on _CloudPullBodyState {
     'quick_command' => s.quickCommands,
     'telnet' => 'Telnet',
     'mosh' => 'Mosh',
+    'ble' => 'BLE',
     _ => 'SSH',
   };
 
@@ -237,6 +264,7 @@ extension _SyncPanel on _CloudPullBodyState {
         workspace.telnetProfiles.where((r) => r.id == id).firstOrNull?.name,
       'mosh' =>
         workspace.moshProfiles.where((r) => r.id == id).firstOrNull?.name,
+      'ble' => workspace.bleProfiles.where((r) => r.id == id).firstOrNull?.name,
       _ => workspace.hosts.where((r) => r.id == id).firstOrNull?.name,
     };
     return local ?? id as String;
@@ -340,6 +368,14 @@ extension _SyncPanel on _CloudPullBodyState {
             (moshesSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
         mergedMoshes =
             (moshesSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final blesSection =
+        (preview?['bles'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final localBles =
+            (blesSection['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloudBles =
+            (blesSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        mergedBles =
+            (blesSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
     final conflicts = (preview?['conflicts'] as List?) ?? [];
     final allConflictsStaged = conflicts.every(
       (c) => _stagedChoices.containsKey((c as Map)['token'] as String),
@@ -425,6 +461,14 @@ extension _SyncPanel on _CloudPullBodyState {
           mergedMoshes,
           (moshesSection['deleted'] as List?) ?? const [],
           (moshesSection['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
+        ...collectSectionChanges(
+          'ble',
+          outbound ? cloudBles : localBles,
+          mergedBles,
+          (blesSection['deleted'] as List?) ?? const [],
+          (blesSection['outgoing'] as List?) ?? const [],
           outbound,
         ),
       ];
@@ -569,6 +613,7 @@ extension _SyncPanel on _CloudPullBodyState {
                 'quick_command' => (localCommands, cloudCommands),
                 'telnet' => (localTelnets, cloudTelnets),
                 'mosh' => (localMoshes, cloudMoshes),
+                'ble' => (localBles, cloudBles),
                 _ => (local, cloud),
               };
               return _conflictCard(
