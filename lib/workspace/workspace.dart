@@ -585,6 +585,7 @@ class Workspace extends ChangeNotifier {
             id: profile.id,
             name: profile.name,
             deviceId: profile.deviceId,
+            sourceDevice: profile.sourceDevice,
             deviceName: profile.deviceName,
             serviceUuid: normalized,
             groupId: profile.groupId,

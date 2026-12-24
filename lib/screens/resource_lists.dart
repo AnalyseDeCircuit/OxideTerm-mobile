@@ -314,11 +314,13 @@ class HostsBody extends StatelessWidget {
         ResourceRow(
           name: ble.name,
           badge: 'BLE',
-          detail: [
-            ble.deviceName.isEmpty ? ble.deviceId : ble.deviceName,
-            if (groupId == null) groupName(ble.groupId),
-            ble.encoding.label,
-          ].join(' · '),
+          detail: ble.needsBinding
+              ? s.bleDeviceRequired
+              : [
+                  ble.deviceName.isEmpty ? ble.deviceId : ble.deviceName,
+                  if (groupId == null) groupName(ble.groupId),
+                  ble.encoding.label,
+                ].join(' · '),
           icon: 'terminal',
           palette: p,
           onTap: onConnectBle == null ? null : () => onConnectBle!(ble),

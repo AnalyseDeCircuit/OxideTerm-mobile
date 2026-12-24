@@ -871,25 +871,6 @@ fn normalize_ble_delete(value: Option<&str>) -> Result<String> {
     );
     Ok(sequence.into())
 }
-fn write_ble_terminal(config: &mut Value, view: &BleView) -> Result<()> {
-    let object = config
-        .as_object_mut()
-        .ok_or_else(|| anyhow::anyhow!("Invalid BLE configuration"))?;
-    let terminal = object.entry("terminal").or_insert_with(|| json!({}));
-    if !terminal.is_object() {
-        *terminal = json!({});
-    }
-    if let Some(terminal) = terminal.as_object_mut() {
-        // Desktop snapshots use camelCase fields; drop the old mobile-only
-        // snake_case names when rewriting a checkpoint.
-        terminal.remove("backspace_sequence");
-        terminal.remove("delete_sequence");
-        terminal.insert("encoding".into(), json!(view.encoding));
-        terminal.insert("backspaceSequence".into(), json!(view.backspace_sequence));
-        terminal.insert("deleteSequence".into(), json!(view.delete_sequence));
-    }
-    Ok(())
-}
 fn ble_view(config: &Value) -> Result<BleView> {
     ensure!(
         config["pre_connect_command"]
@@ -910,7 +891,8 @@ fn ble_view(config: &Value) -> Result<BleView> {
     let device_mac =
         normalize_optional_text(config["device_mac"].as_str()).map(|s| s.to_ascii_lowercase());
     let device_name = normalize_optional_text(config["device_name"].as_str());
-    let platform_identifier = normalize_optional_text(config["platform_identifier"].as_str());
+    let platform_identifier = normalize_optional_text(config["platform_identifier"].as_str())
+        .map(|id| canonical_ble_uuid(&id).unwrap_or(id));
     // The mobile transport cannot resolve a peripheral from its name alone.
     ensure!(
         device_mac.is_some() || platform_identifier.is_some(),
@@ -1002,12 +984,10 @@ fn ble_config(base: Option<&Value>, b: &LocalBle, created: &str) -> Result<Value
         view.device_mac.is_some() || view.platform_identifier.is_some(),
         Skip::BleDevice
     );
-    if let Some(prev) = base {
-        if prev_view.as_ref() == Some(&view) {
-            let mut normalized = prev.clone();
-            write_ble_terminal(&mut normalized, &view)?;
-            return Ok(normalized);
-        }
+    if let Some(prev) = base
+        && prev_view.as_ref() == Some(&view)
+    {
+        return Ok(prev.clone());
     }
     let mut out = base.cloned().unwrap_or_else(|| {
         json!({
@@ -1030,10 +1010,31 @@ fn ble_config(base: Option<&Value>, b: &LocalBle, created: &str) -> Result<Value
         }
     }
     object.insert("service_uuid".into(), json!(view.service_uuid));
-    write_ble_terminal(&mut out, &view)?;
-    let object = out
-        .as_object_mut()
-        .ok_or_else(|| anyhow::anyhow!("Invalid BLE configuration"))?;
+    // Missing desktop options inherit application defaults. Only materialize
+    // an override when that particular option changed on the phone.
+    let previous = prev_view.as_ref();
+    for (key, value, old) in [
+        ("encoding", &view.encoding, previous.map(|v| &v.encoding)),
+        (
+            "backspaceSequence",
+            &view.backspace_sequence,
+            previous.map(|v| &v.backspace_sequence),
+        ),
+        (
+            "deleteSequence",
+            &view.delete_sequence,
+            previous.map(|v| &v.delete_sequence),
+        ),
+    ] {
+        if old != Some(value) {
+            let terminal = object.entry("terminal").or_insert_with(|| json!({}));
+            ensure!(
+                terminal.is_object() || terminal.is_null(),
+                "Invalid BLE terminal"
+            );
+            terminal[key] = json!(value);
+        }
+    }
     object.insert("input_line_ending".into(), json!(view.input_line_ending));
     object.insert("output_line_ending".into(), json!(view.output_line_ending));
     object.insert("local_echo".into(), json!(view.local_echo));
@@ -1928,7 +1929,30 @@ impl Session {
                         )?)?);
                     }
                     "ble" => {
-                        let l = ble_view(&local)?;
+                        let mut l = ble_view(&local)?;
+                        // Picking the phone's device must not turn inherited
+                        // or unchanged options into overrides on the desktop.
+                        let base = self
+                            .store
+                            .effective()
+                            .get(&c.field)
+                            .map(FieldValue::decode::<Value>)
+                            .transpose()?;
+                        let remote = ble_view(&raw)?;
+                        let unchanged = |key: &str| {
+                            let value = &local["terminal"][key];
+                            value.is_null()
+                                || base.as_ref().is_some_and(|v| &v["terminal"][key] == value)
+                        };
+                        if unchanged("encoding") {
+                            l.encoding = remote.encoding;
+                        }
+                        if unchanged("backspaceSequence") {
+                            l.backspace_sequence = remote.backspace_sequence;
+                        }
+                        if unchanged("deleteSequence") {
+                            l.delete_sequence = remote.delete_sequence;
+                        }
                         let device_mac = l.device_mac.clone();
                         let platform_identifier = l.platform_identifier.clone();
                         let device_id = device_mac
@@ -3182,6 +3206,21 @@ mod tests {
     #[test]
     fn ble_snapshot_serialization_matches_desktop_v3_fields() {
         let mut desktop = ble_config_fixture();
+        desktop.as_object_mut().unwrap().remove("terminal");
+        let mut inherited = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        assert_eq!(ble_config(Some(&desktop), &inherited, "").unwrap(), desktop);
+        inherited.mtu = Some(185);
+        let edited = ble_config(Some(&desktop), &inherited, "").unwrap();
+        assert_eq!(edited["mtu"], 185);
+        assert!(edited.get("terminal").is_none());
+        desktop["terminal"] = json!({"semanticScheme": "ansi", "encoding": "utf-8"});
+        inherited.delete_sequence = "controlH".into();
+        let edited = ble_config(Some(&desktop), &inherited, "").unwrap();
+        assert_eq!(
+            edited["terminal"],
+            json!({"semanticScheme": "ansi", "encoding": "utf-8", "deleteSequence": "controlH"})
+        );
+
         desktop["terminal"] = json!({
             "encoding": "shift_jis",
             "backspaceSequence": "controlH",
@@ -3640,8 +3679,7 @@ mod tests {
                 "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
                 "terminal": {
                     "encoding": "utf-8",
-                    "backspaceSequence": "delete",
-                    "deleteSequence": "csi3Tilde"
+                    "backspaceSequence": "controlH"
                 },
                 "input_line_ending": "none",
                 "output_line_ending": "none",
@@ -3733,6 +3771,8 @@ mod tests {
             "11111111-2222-3333-4444-555555555555"
         );
         assert_eq!(config["terminal"]["encoding"], "gbk");
+        assert_eq!(config["terminal"]["backspaceSequence"], "controlH");
+        assert!(config["terminal"].get("deleteSequence").is_none());
         fs::remove_dir_all(dir).unwrap();
     }
 }

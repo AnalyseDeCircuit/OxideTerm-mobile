@@ -238,22 +238,25 @@ class _BleEditorState extends State<BleEditor> {
       final compatible = services
           .where((service) => service.hasNotify && service.hasWrite)
           .toList();
-      final kept = sameDevice
-          ? compatible
-                .where((service) => service.uuid == previousService)
-                .firstOrNull
-          : null;
+      final binding = widget.profile?.sourceDevice != null;
+      final wanted = sameDevice && previousService.isNotEmpty
+          ? previousService
+          : widget.profile?.normalizedServiceUuid;
+      final kept = compatible
+          .where((service) => service.uuid == wanted)
+          .firstOrNull;
       final preferred = compatible
           .where((service) => service.uuid == nordicUartServiceUuid)
           .firstOrNull;
-      // Re-reading a saved device keeps the stored service when the device
-      // no longer offers a match, so saving preserves the original
-      // configuration; fresh selections auto-pick NUS or the first hit.
-      final selected =
-          kept ?? (sameDevice ? null : preferred ?? compatible.firstOrNull);
+      // A local binding must not silently switch the shared service to NUS.
+      // Require an explicit choice if the peripheral lacks the synced service.
+      final selected = sameDevice || binding
+          ? kept
+          : preferred ?? compatible.firstOrNull;
       setState(() {
         _services = compatible;
-        _serviceUuid = selected?.uuid ?? (sameDevice ? previousService : '');
+        _serviceUuid =
+            selected?.uuid ?? (sameDevice && !binding ? previousService : '');
       });
       if (compatible.isEmpty || _serviceUuid.isEmpty) {
         _showError(s.bleServiceInvalid);
@@ -314,6 +317,7 @@ class _BleEditorState extends State<BleEditor> {
       id: _id,
       name: name,
       deviceId: deviceId,
+      sourceDevice: widget.profile?.sourceDevice,
       deviceName: _deviceName.trim(),
       serviceUuid: service,
       groupId: _group,

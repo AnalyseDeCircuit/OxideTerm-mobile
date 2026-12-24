@@ -730,6 +730,10 @@ class _AppShellState extends State<AppShell>
       _openTerminal(_connections.openMosh(profile, this));
 
   void _connectBle(BleProfile profile) {
+    if (profile.needsBinding) {
+      _openBleEditor(profile);
+      return;
+    }
     final session = _connections.openBle(profile);
     if (session == null) {
       ScaffoldMessenger.of(context)

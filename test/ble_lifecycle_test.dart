@@ -4,11 +4,15 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show MethodCall, SystemChannels;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/app.dart';
+import 'package:oxideterm_mobile/cloud_sync/workspace_sync.dart';
 import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/protocols/ble_client.dart';
+import 'package:oxideterm_mobile/screens/app_shell.dart';
 import 'package:oxideterm_mobile/screens/ble_editor.dart';
 import 'package:oxideterm_mobile/screens/host_editor.dart';
 import 'package:oxideterm_mobile/screens/protocol_editors.dart';
@@ -665,6 +669,21 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  Future<void> inspectDevice(WidgetTester tester, String scannedId) async {
+    await tester.tap(find.text(scannedId));
+    // The platform stream controller was created outside this fake-async zone;
+    // let its cancellation complete on the real loop, then drain the widgets.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+
   testWidgets('editor matches scanned device ids case-insensitively', (
     tester,
   ) async {
@@ -729,18 +748,7 @@ void main() {
     expect(find.text(savedId), findsNothing);
     expect(find.text(scannedId), findsOneWidget);
 
-    await tester.tap(find.text(scannedId));
-    // The platform stream controller was created outside this fake-async zone;
-    // let its cancellation complete on the real loop, then drain the widgets.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump();
+    await inspectDevice(tester, scannedId);
     // The saved service stays selected even though the device now offers a
     // different one: this is the same device, matched case-insensitively.
     expect(find.text('0xFFF1'), findsOneWidget);
@@ -756,6 +764,101 @@ void main() {
     expect(saved.serviceUuid, savedService);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets(
+    'iOS binds a synced BLE device locally without exporting its UUID',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      FlutterSecureStorage.setMockInitialValues({});
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      const sourceId = '11111111-2222-3333-4444-555555555555';
+      const scannedId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+      const service = '0000fff0-0000-1000-8000-00805f9b34fb';
+      final config = {
+        'platform_identifier': sourceId,
+        'device_name': 'Desktop adapter',
+        'service_uuid': service,
+      };
+      final rows = {
+        'b1': {'name': 'Desk bridge', 'configuration': config},
+      };
+      await workspace.applyCloudChanges(
+        revision: workspace.revision,
+        space: 'test',
+        transaction: 'import',
+        updates: const [],
+        deleted: const {},
+        bleUpdates: syncBleUpdates(workspace, rows, rows.keys),
+      );
+      expect(localSyncBles(workspace).single['device_id'], sourceId);
+      platform.discoveredServices = [
+        _uartService(),
+        BleService(service, [
+          BleCharacteristic('0000fff2-0000-1000-8000-00805f9b34fb', [
+            CharacteristicProperty.notify,
+            CharacteristicProperty.write,
+          ], []),
+        ]),
+      ];
+      await tester.pumpWidget(
+        OxideTermApp(settings: settings, workspace: workspace),
+      );
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(AppShell)),
+      );
+      expect(find.textContaining(strings.bleDeviceRequired), findsOneWidget);
+      await tester.tap(find.text('Desk bridge'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BleEditor), findsOneWidget);
+      expect(find.text(sourceId), findsNothing);
+      expect(platform.connectCalls, 0);
+      await tester.tap(find.text(strings.bleScan));
+      await tester.pump();
+      platform.emitScanDevice(
+        BleDevice(deviceId: scannedId, name: 'Local adapter', rssi: -40),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      await inspectDevice(tester, scannedId);
+      await tester.tap(find.text(strings.save).first);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BleEditor), findsNothing);
+      expect(find.textContaining('Local adapter'), findsOneWidget);
+      expect(find.textContaining(strings.bleDeviceRequired), findsNothing);
+      final restored = await Workspace.load();
+      addTearDown(restored.dispose);
+      final saved = restored.bleProfiles.single;
+      expect(saved.deviceId, scannedId);
+      expect(saved.serviceUuid, service);
+      final exported = localSyncBles(restored).single;
+      expect(exported['device_id'], sourceId);
+      expect(exported['device_name'], 'Desktop adapter');
+      BleProfile refresh() =>
+          syncBleUpdates(restored, rows, rows.keys).single.profile;
+      rows['b1']!['name'] = 'Renamed';
+      expect(refresh().deviceId, scannedId);
+      expect(refresh().deviceName, 'Local adapter');
+      config['service_uuid'] = _serviceId;
+      expect(refresh().needsBinding, isTrue);
+      config['service_uuid'] = service;
+      config['platform_identifier'] = '22222222-3333-4444-5555-666666666666';
+      expect(refresh().needsBinding, isTrue);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
 
   test('readiness plugin errors keep the caller context', () async {
     platform.availabilityError = StateError('adapter query failed');

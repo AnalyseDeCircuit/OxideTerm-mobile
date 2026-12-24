@@ -669,10 +669,11 @@ void main() {
       };
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      expect(
-        syncBleUpdates(workspace, rows, ['b2']).single.profile.deviceId,
-        '11111111-2222-3333-4444-555555555555',
-      );
+      final imported = syncBleUpdates(workspace, rows, ['b2']).single.profile;
+      expect(imported.syncDevice.id, '11111111-2222-3333-4444-555555555555');
+      expect(imported.deviceId, isEmpty);
+      expect(imported.needsBinding, isTrue);
+      expect(appliedBleIds(workspace, rows), ['b2']);
       expect(
         syncBleUpdates(workspace, macOnly, ['b4']).single.profile.valid,
         isFalse,
@@ -718,6 +719,8 @@ void main() {
 
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     expect(isBleDeviceIdForCurrentPlatform('d0:aa:bb:cc:dd:ee'), isFalse);
+    expect(isBleDeviceIdForCurrentPlatform('180d'), isFalse);
+    expect(isBleDeviceIdForCurrentPlatform('0000180d'), isFalse);
     expect(
       isBleDeviceIdForCurrentPlatform('11111111-2222-3333-4444-555555555555'),
       isTrue,

@@ -202,7 +202,7 @@ bool get bleUsesPlatformIdentifier =>
     defaultTargetPlatform == TargetPlatform.macOS;
 
 bool isBleDeviceIdForCurrentPlatform(String id) => bleUsesPlatformIdentifier
-    ? canonicalBleUuid(id) != null
+    ? _canonicalUuidPattern.hasMatch(id.trim().toLowerCase())
     : looksLikeBleMac(id);
 
 /// Saved Bluetooth Low Energy connection configuration.
@@ -211,6 +211,7 @@ class BleProfile {
     required this.id,
     required this.name,
     required this.deviceId,
+    this.sourceDevice,
     this.deviceName = '',
     this.serviceUuid = '',
     this.groupId,
@@ -227,6 +228,12 @@ class BleProfile {
   final String id;
   final String name;
   final String deviceId;
+  // CoreBluetooth peripheral IDs are local to one Apple device. Preserve the
+  // originating ID for sync, but only connect to a locally selected device.
+  final ({String id, String name})? sourceDevice;
+  ({String id, String name}) get syncDevice =>
+      sourceDevice ?? (id: deviceId, name: deviceName);
+  bool get needsBinding => sourceDevice != null && deviceId.isEmpty;
   final String deviceName;
   final String serviceUuid;
   final String? groupId;
@@ -242,7 +249,7 @@ class BleProfile {
   bool get valid =>
       id.trim().isNotEmpty &&
       name.trim().isNotEmpty &&
-      deviceId.trim().isNotEmpty &&
+      syncDevice.id.trim().isNotEmpty &&
       canonicalBleUuid(serviceUuid) != null;
 
   String get normalizedServiceUuid => canonicalBleUuid(serviceUuid) ?? '';
@@ -259,6 +266,7 @@ class BleProfile {
     id: id,
     name: name,
     deviceId: deviceId,
+    sourceDevice: sourceDevice,
     deviceName: deviceName,
     serviceUuid: serviceUuid,
     groupId: groupId,
@@ -277,6 +285,10 @@ class BleProfile {
     'name': name,
     'groupId': groupId,
     'deviceId': deviceId,
+    if (sourceDevice case final source?) ...{
+      'sourceDeviceId': source.id,
+      'sourceDeviceName': source.name,
+    },
     'deviceName': deviceName,
     'serviceUuid': serviceUuid,
     'inputLineEnding': inputLineEnding.wireName,
@@ -294,6 +306,13 @@ class BleProfile {
     name: data['name'] as String? ?? '',
     groupId: data['groupId'] as String?,
     deviceId: data['deviceId'] as String? ?? '',
+    sourceDevice: switch (data['sourceDeviceId']) {
+      final String id => (
+        id: id,
+        name: data['sourceDeviceName'] as String? ?? '',
+      ),
+      _ => null,
+    },
     deviceName: data['deviceName'] as String? ?? '',
     serviceUuid: data['serviceUuid'] as String? ?? '',
     inputLineEnding: BleLineEnding.fromWire(data['inputLineEnding'] as String?),
