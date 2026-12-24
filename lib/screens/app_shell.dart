@@ -849,7 +849,14 @@ class _AppShellState extends State<AppShell>
       },
       onEdit: () {
         Navigator.pop(sheetContext);
-        _openBleEditor(profile);
+        var latest = profile;
+        for (final candidate in widget.workspace.bleProfiles) {
+          if (candidate.id == profile.id) {
+            latest = candidate;
+            break;
+          }
+        }
+        _openBleEditor(latest);
       },
       onRemove: () => widget.workspace.removeBleProfile(profile.id),
     ),

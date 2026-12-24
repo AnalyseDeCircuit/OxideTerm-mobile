@@ -1929,13 +1929,13 @@ impl Session {
                     }
                     "ble" => {
                         let l = ble_view(&local)?;
-                        let device_id = l
-                            .device_mac
+                        let device_mac = l.device_mac.clone();
+                        let platform_identifier = l.platform_identifier.clone();
+                        let device_id = device_mac
                             .clone()
-                            .or_else(|| l.platform_identifier.clone())
-                            .or_else(|| l.device_name.clone())
+                            .or_else(|| platform_identifier.clone())
                             .unwrap_or_default();
-                        choice = Some(FieldValue::encode(&ble_config(
+                        let mut config = ble_config(
                             Some(&raw),
                             &LocalBle {
                                 id: c.field.resource.id.clone(),
@@ -1954,7 +1954,23 @@ impl Session {
                                 write_without_response: l.write_without_response,
                             },
                             "",
-                        )?)?);
+                        )?;
+                        // A phone candidate is a complete snapshot; its paired
+                        // identities stay together even when the desktop base
+                        // points at another device.
+                        if let Some(object) = config.as_object_mut() {
+                            if let Some(mac) = &device_mac {
+                                object.insert("device_mac".into(), json!(mac));
+                            } else {
+                                object.remove("device_mac");
+                            }
+                            if let Some(identifier) = &platform_identifier {
+                                object.insert("platform_identifier".into(), json!(identifier));
+                            } else {
+                                object.remove("platform_identifier");
+                            }
+                        }
+                        choice = Some(FieldValue::encode(&config)?);
                     }
                     _ => {}
                 }
@@ -3356,6 +3372,191 @@ mod tests {
                 .unwrap()["send_mode"],
             "hex"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ble_conflict_resolution_keeps_the_selected_identity_pair() {
+        let dir = std::env::temp_dir().join(format!("oxide-ble-conflict-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [14u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(31);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let scope = BTreeSet::from([SyncResource {
+            kind: "ble".into(),
+            id: "b1".into(),
+        }]);
+        let mut initial = SyncValues::new();
+        test_set(&mut initial, "ble", "b1", "$present", json!(true));
+        test_set(&mut initial, "ble", "b1", "name", json!("Bridge"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b1",
+            "configuration",
+            json!({
+                "id": "b1",
+                "device_mac": "c0:aa:bb:cc:dd:ee",
+                "device_name": "Bridge",
+                "platform_identifier": "11111111-2222-3333-4444-555555555555",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "input_line_ending": "none",
+                "output_line_ending": "none",
+                "local_echo": false,
+                "write_without_response": true
+            }),
+        );
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub1_path, pub1_bytes) = pub_reader.publication(1, 1000).unwrap();
+
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub1_path, &pub1_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:00:00Z",
+                1000,
+            )
+            .unwrap();
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let mut desktop2 = SyncReplica::load(desktop.snapshot(), desktop_actor).unwrap();
+        let mut next_desktop = initial.clone();
+        test_set(
+            &mut next_desktop,
+            "ble",
+            "b1",
+            "configuration",
+            json!({
+                "id": "b1",
+                "device_mac": "d0:aa:bb:cc:dd:ee",
+                "device_name": "Bridge",
+                "platform_identifier": "22222222-3333-4444-5555-666666666666",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "input_line_ending": "none",
+                "output_line_ending": "none",
+                "local_echo": false,
+                "write_without_response": true
+            }),
+        );
+        desktop2
+            .capture_local(&initial, &next_desktop, &scope)
+            .unwrap();
+        let mut pub_reader2 =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop2.snapshot()).unwrap();
+        let (pub2_path, pub2_bytes) = pub_reader2.publication(2, 2000).unwrap();
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub2_path, &pub2_bytes).unwrap();
+        let mut edited = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        edited.encoding = "gbk".into();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![edited],
+                "2026-12-01T00:05:00Z",
+                2000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        let conflicts = preview["conflicts"].as_array().unwrap();
+        assert_eq!(conflicts.len(), 1);
+        let conflict = &conflicts[0];
+        assert_eq!(conflict["kind"], "ble");
+        assert_eq!(conflict["field"], "configuration");
+        let phone_candidate = conflict["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["phone"] == true)
+            .unwrap();
+        let token = conflict["token"].as_str().unwrap().to_string();
+        let operation = phone_candidate["operation"].as_str().unwrap().to_string();
+        session.resolve(&token, &operation).unwrap();
+        let txn2 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        drop(session);
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn2),
+        )
+        .unwrap();
+        let (upload_path, upload_bytes) = store.pending().unwrap();
+        let mut verifier = Reader::for_device(pw.into(), Uuid::from_u128(99));
+        let snap = verifier.decode_snapshot(upload_path, upload_bytes).unwrap();
+        let check = SyncReplica::load(snap, Uuid::from_u128(99)).unwrap();
+        let values = check
+            .materialize(&SyncValues::new(), &check.resources().unwrap())
+            .unwrap();
+        let config: Value = values[&test_field("ble", "b1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(config["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(
+            config["platform_identifier"],
+            "11111111-2222-3333-4444-555555555555"
+        );
+        assert_eq!(config["terminal"]["encoding"], "gbk");
         fs::remove_dir_all(dir).unwrap();
     }
 }

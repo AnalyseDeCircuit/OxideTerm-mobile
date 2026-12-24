@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -390,6 +391,7 @@ class InlineField extends StatelessWidget {
     this.fontSize,
     this.contentPadding = const EdgeInsets.symmetric(vertical: 8),
     this.lineHeight,
+    this.focusNode,
   });
   final TextEditingController controller;
   final String label;
@@ -398,6 +400,7 @@ class InlineField extends StatelessWidget {
   final bool mono, obscure, enabled;
   // Includes revealed secrets and multiline private keys.
   final bool sensitive;
+  final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
@@ -412,6 +415,7 @@ class InlineField extends StatelessWidget {
     label: label,
     child: TextField(
       controller: controller,
+      focusNode: focusNode,
       obscureText: obscure,
       enabled: enabled,
       keyboardType: keyboardType,
@@ -439,6 +443,12 @@ class InlineField extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Focuses an inline field and asks the platform to show the input method.
+void focusInlineField(FocusNode focusNode) {
+  focusNode.requestFocus();
+  SystemChannels.textInput.invokeMethod<void>('TextInput.show');
 }
 
 class FieldRow extends StatelessWidget {

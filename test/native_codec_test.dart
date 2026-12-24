@@ -22,6 +22,15 @@ void main() {
     expect(utf8.decode(codec.decode([0x61, 0xff])), 'a\uFFFD');
   });
 
+  test('a foreign BOM does not switch the configured UTF-8 decoder', () {
+    final codec = NativeCodec('utf-8');
+    addTearDown(codec.dispose);
+    expect(
+      utf8.decode(codec.decode([0xff, 0xfe, 0x41, 0x42])),
+      '\uFFFD\uFFFDAB',
+    );
+  });
+
   test('encode replaces unmappable characters with question marks', () {
     final codec = NativeCodec('gbk');
     addTearDown(codec.dispose);

@@ -616,7 +616,12 @@ class BleConnection {
   }
 
   Future<void> send(Uint8List bytes) {
-    if (_closed || bytes.isEmpty) return Future.value();
+    if (bytes.isEmpty) return Future.value();
+    if (_closed) {
+      return _linkLost
+          ? Future.error(const BleException(BleFailure.disconnected))
+          : Future.value();
+    }
     if (_queuedBytes + bytes.length > _maxQueuedBytes) {
       return Future.error(const BleException(BleFailure.writeFailed));
     }
@@ -624,7 +629,12 @@ class BleConnection {
     final chunks = chunkBlePayload(bytes, _mtu);
     final task = _writes.then((_) async {
       for (final chunk in chunks) {
-        if (_closed) return;
+        if (_closed) {
+          if (_linkLost) {
+            throw const BleException(BleFailure.disconnected);
+          }
+          return;
+        }
         try {
           await UniversalBle.write(
             _deviceId,

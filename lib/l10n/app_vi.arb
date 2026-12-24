@@ -101,7 +101,7 @@
   "cloudSkipCommand": "Chỉ hỗ trợ lệnh một dòng dùng được qua SSH",
   "cloudSkipPreConnect": "Không hỗ trợ lệnh trước khi kết nối",
   "cloudSkipInvalid": "Cấu hình thiếu hoặc không hợp lệ",
-  "cloudSkipBleDevice": "Cấu hình chỉ có tên thiết bị cần địa chỉ MAC hoặc ID nền tảng trên điện thoại",
+  "cloudSkipBleDevice": "Hồ sơ BLE này thiếu địa chỉ MAC hoặc ID nền tảng dùng được trên điện thoại này",
   "cloudSkipBleMode": "Chế độ gửi và hiển thị Hex, Mixed chưa được hỗ trợ",
   "cloudPull": "Đồng bộ đám mây",
   "cloudServerUrl": "Địa chỉ máy chủ",

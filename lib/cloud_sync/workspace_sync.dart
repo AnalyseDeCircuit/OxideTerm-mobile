@@ -379,7 +379,59 @@ String _syncedBleDeviceId(Map cfg) {
   final preferred = bleUsesPlatformIdentifier ? identifier : mac;
   final fallback = bleUsesPlatformIdentifier ? mac : identifier;
   final raw = preferred.isNotEmpty ? preferred : fallback;
-  return looksLikeBleMac(raw) ? raw.toLowerCase() : raw;
+  final id = looksLikeBleMac(raw) ? raw.toLowerCase() : raw;
+  return id.isEmpty || !isBleDeviceIdForCurrentPlatform(id) ? '' : id;
+}
+
+/// Hides BLE rows whose identifiers cannot be used on this platform and
+/// reports them in the skipped section without changing the native preview.
+Map<String, dynamic>? platformVisiblePreview(Map<String, dynamic>? preview) {
+  if (preview == null) return null;
+  final rawBles = preview['bles'];
+  if (rawBles is! Map) return preview;
+  final bles = rawBles.cast<String, dynamic>();
+  final invalid = <String, String?>{};
+  for (final section in const ['cloud', 'merged', 'local']) {
+    final rows = bles[section];
+    if (rows is! Map) continue;
+    for (final entry in rows.entries) {
+      final fields = entry.value;
+      if (fields is! Map) continue;
+      final cfg = fields['configuration'];
+      if (cfg is Map && _syncedBleDeviceId(cfg).isEmpty) {
+        final id = entry.key.toString();
+        invalid.putIfAbsent(id, () => fields['name'] as String?);
+      }
+    }
+  }
+  if (invalid.isEmpty) return preview;
+  final updated = Map<String, dynamic>.from(bles);
+  for (final section in const ['cloud', 'merged', 'local']) {
+    final rows = bles[section];
+    if (rows is! Map) continue;
+    final copy = Map<String, dynamic>.from(rows);
+    copy.removeWhere((id, _) => invalid.containsKey(id.toString()));
+    updated[section] = copy;
+  }
+  final skipped = [
+    for (final item in (preview['skipped'] as List? ?? const []))
+      if (item is Map) Map<String, dynamic>.from(item),
+  ];
+  final seen = {
+    for (final item in skipped)
+      (item['kind']?.toString(), item['id']?.toString()),
+  };
+  for (final entry in invalid.entries) {
+    if (seen.add(('ble', entry.key))) {
+      skipped.add({
+        'kind': 'ble',
+        'id': entry.key,
+        'name': entry.value,
+        'reason': 'ble_device',
+      });
+    }
+  }
+  return {...preview, 'bles': updated, 'skipped': skipped};
 }
 
 /// IDs of merged BLE profiles that can actually be stored on the phone.

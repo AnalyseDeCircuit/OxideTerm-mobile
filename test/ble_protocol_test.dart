@@ -512,6 +512,57 @@ void main() {
     expect(appliedBleIds(workspace, rows), ['b2']);
   });
 
+  test(
+    'platformVisiblePreview hides BLE rows whose identity is unusable here',
+    () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final macRow = {
+        'name': 'Desk sensor',
+        'configuration': {
+          'device_mac': 'd0:aa:bb:cc:dd:ee',
+          'service_uuid': _uartService,
+        },
+      };
+      final iosRow = {
+        'name': 'Phone sensor',
+        'configuration': {
+          'platform_identifier': '11111111-2222-3333-4444-555555555555',
+          'service_uuid': _uartService,
+        },
+      };
+      final preview = <String, dynamic>{
+        'bles': {
+          'cloud': {'b4': macRow},
+          'merged': {'b4': macRow, 'b5': iosRow},
+          'local': <String, dynamic>{},
+        },
+        'skipped': [
+          {
+            'kind': 'ble',
+            'id': 'b_native',
+            'name': 'Native skip',
+            'reason': 'unsupported_mode',
+          },
+        ],
+      };
+      final visible = platformVisiblePreview(preview)!;
+      final bles = visible['bles'] as Map;
+      expect((bles['cloud'] as Map).containsKey('b4'), isFalse);
+      expect((bles['merged'] as Map).keys, ['b5']);
+      expect(
+        ((preview['bles'] as Map)['cloud'] as Map).containsKey('b4'),
+        isTrue,
+      );
+      final skipped = (visible['skipped'] as List).cast<Map>();
+      expect(
+        skipped.where((item) => item['id'] == 'b4').single['reason'],
+        'ble_device',
+      );
+      expect(skipped.where((item) => item['id'] == 'b_native'), hasLength(1));
+    },
+  );
+
   test('syncBleUpdates drops out-of-range MTU like the native view', () async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -559,18 +610,46 @@ void main() {
           },
         },
       };
+      final macOnly = {
+        'b4': {
+          'name': 'Mac only',
+          'configuration': {
+            'device_mac': 'd0:aa:bb:cc:dd:ee',
+            'service_uuid': _uartService,
+          },
+        },
+      };
+      final identifierOnly = {
+        'b5': {
+          'name': 'Identifier only',
+          'configuration': {
+            'platform_identifier': '11111111-2222-3333-4444-555555555555',
+            'service_uuid': _uartService,
+          },
+        },
+      };
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       expect(
         syncBleUpdates(workspace, rows, ['b2']).single.profile.deviceId,
         '11111111-2222-3333-4444-555555555555',
       );
+      expect(
+        syncBleUpdates(workspace, macOnly, ['b4']).single.profile.valid,
+        isFalse,
+      );
+      expect(appliedBleIds(workspace, macOnly), isEmpty);
 
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       expect(
         syncBleUpdates(workspace, rows, ['b2']).single.profile.deviceId,
         'd0:aa:bb:cc:dd:ee',
       );
+      expect(
+        syncBleUpdates(workspace, identifierOnly, ['b5']).single.profile.valid,
+        isFalse,
+      );
+      expect(appliedBleIds(workspace, identifierOnly), isEmpty);
 
       final nameOnly = {
         'b3': {

@@ -55,7 +55,7 @@ pub unsafe extern "C" fn oxide_encoding_codec_new(
     }
     match lookup(unsafe { slice::from_raw_parts(label, label_len) }) {
         Some(encoding) => Box::into_raw(Box::new(Codec {
-            decoder: encoding.new_decoder(),
+            decoder: encoding.new_decoder_with_bom_removal(),
             encoder: encoding.new_encoder(),
         })),
         None => std::ptr::null_mut(),

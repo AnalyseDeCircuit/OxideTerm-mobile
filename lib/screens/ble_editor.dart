@@ -36,6 +36,7 @@ class _BleEditorState extends State<BleEditor> {
   late final _id = widget.profile?.id ?? const Uuid().v4();
   final _name = TextEditingController();
   final _newGroup = TextEditingController();
+  final _newGroupFocus = FocusNode();
   final _mtu = TextEditingController();
   final _scanner = BleScanner();
   StreamSubscription<BleDeviceInfo>? _scanSub;
@@ -52,6 +53,7 @@ class _BleEditorState extends State<BleEditor> {
   String? _group;
   String? _groupError;
   bool _creatingGroup = false;
+  bool _creatingGroupPending = false;
   BleLineEnding _inputEnding = BleLineEnding.none;
   BleLineEnding _outputEnding = BleLineEnding.none;
   BleEncoding _encoding = BleEncoding.utf8;
@@ -96,6 +98,7 @@ class _BleEditorState extends State<BleEditor> {
     _name.dispose();
     _newGroup.clear();
     _newGroup.dispose();
+    _newGroupFocus.dispose();
     _mtu.clear();
     _mtu.dispose();
     super.dispose();
@@ -176,11 +179,15 @@ class _BleEditorState extends State<BleEditor> {
         await _scanner.stop();
         return;
       }
-      setState(() => _scanning = true);
+      // A configured-device tap can stop the pending start before it returns.
+      final active = _scanner.scanning;
+      setState(() => _scanning = active);
       _scanTimer?.cancel();
-      _scanTimer = Timer(const Duration(seconds: 15), () {
-        if (mounted) unawaited(_stopScan());
-      });
+      _scanTimer = active
+          ? Timer(const Duration(seconds: 15), () {
+              if (mounted) unawaited(_stopScan());
+            })
+          : null;
     } on BleException catch (error) {
       if (!mounted) return;
       setState(() => _scanning = false);
@@ -360,7 +367,24 @@ class _BleEditorState extends State<BleEditor> {
     }
   }
 
+  void _toggleNewGroup() {
+    final next = !_creatingGroup;
+    setState(() {
+      _creatingGroup = next;
+      if (!next) _groupError = null;
+    });
+    if (!next) {
+      _newGroupFocus.unfocus();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_creatingGroup) return;
+      focusInlineField(_newGroupFocus);
+    });
+  }
+
   Future<void> _createGroup() async {
+    if (_creatingGroupPending) return;
     final s = AppLocalizations.of(context);
     final name = _newGroup.text.trim();
     if (name.isEmpty || widget.workspace.groups.any((g) => g.name == name)) {
@@ -369,6 +393,10 @@ class _BleEditorState extends State<BleEditor> {
       );
       return;
     }
+    setState(() {
+      _creatingGroupPending = true;
+      _groupError = null;
+    });
     try {
       await widget.workspace.addGroup(name);
       if (!mounted) return;
@@ -380,6 +408,8 @@ class _BleEditorState extends State<BleEditor> {
       });
     } catch (_) {
       if (mounted) setState(() => _groupError = s.saveFailed);
+    } finally {
+      if (mounted) setState(() => _creatingGroupPending = false);
     }
   }
 
@@ -685,9 +715,7 @@ class _BleEditorState extends State<BleEditor> {
                                       s.newGroup,
                                       palette: p,
                                       icon: 'plus',
-                                      onPressed: () => setState(
-                                        () => _creatingGroup = !_creatingGroup,
-                                      ),
+                                      onPressed: _toggleNewGroup,
                                     ),
                                   ],
                                 ),
@@ -698,6 +726,7 @@ class _BleEditorState extends State<BleEditor> {
                                       Expanded(
                                         child: InlineField(
                                           controller: _newGroup,
+                                          focusNode: _newGroupFocus,
                                           label: s.newGroup,
                                           palette: p,
                                           align: TextAlign.start,
@@ -707,7 +736,9 @@ class _BleEditorState extends State<BleEditor> {
                                         label: s.create,
                                         palette: p,
                                         height: 34,
-                                        onPressed: _createGroup,
+                                        onPressed: _creatingGroupPending
+                                            ? null
+                                            : _createGroup,
                                       ),
                                     ],
                                   ),

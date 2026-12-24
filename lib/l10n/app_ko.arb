@@ -101,7 +101,7 @@
   "cloudSkipCommand": "SSH에서 사용할 수 있는 한 줄 명령만 지원합니다",
   "cloudSkipPreConnect": "연결 전 명령은 지원하지 않습니다",
   "cloudSkipInvalid": "구성이 잘못되었거나 불완전합니다",
-  "cloudSkipBleDevice": "장치 이름만 있는 설정은 휴대폰에서 MAC 주소 또는 플랫폼 ID가 필요합니다",
+  "cloudSkipBleDevice": "이 BLE 프로필에는 이 휴대폰에서 사용할 수 있는 MAC 주소 또는 플랫폼 ID가 없습니다",
   "cloudSkipBleMode": "Hex 및 Mixed 송수신 모드는 아직 지원되지 않습니다",
   "cloudPull": "클라우드 동기화",
   "cloudServerUrl": "서버 주소",

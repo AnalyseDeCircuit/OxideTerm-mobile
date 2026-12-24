@@ -462,7 +462,7 @@ extension _SyncPanel on _CloudPullBodyState {
       ];
     }
 
-    final preview = w.preview;
+    final preview = platformVisiblePreview(w.preview);
     final local = (preview?['local'] as Map?)?.cast<String, dynamic>() ?? {},
         cloud = (preview?['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
         merged = (preview?['merged'] as Map?)?.cast<String, dynamic>() ?? {};

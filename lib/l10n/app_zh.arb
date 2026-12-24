@@ -101,7 +101,7 @@
   "cloudSkipCommand": "仅支持可在 SSH 中使用的单行命令",
   "cloudSkipPreConnect": "不支持连接前执行命令",
   "cloudSkipInvalid": "配置不完整或格式无效",
-  "cloudSkipBleDevice": "仅按设备名匹配，手机端需要设备 MAC 或平台设备标识",
+  "cloudSkipBleDevice": "缺少当前平台可用的设备标识（需要设备 MAC 或平台设备 ID）",
   "cloudSkipBleMode": "暂不支持 Hex 或 Mixed 收发模式",
   "cloudPull": "云同步",
   "cloudServerUrl": "服务器地址",

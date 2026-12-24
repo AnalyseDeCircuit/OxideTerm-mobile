@@ -578,9 +578,9 @@
   "@cloudSkipInvalid": {
     "description": "Reason a configuration is skipped: cloudSkipInvalid."
   },
-  "cloudSkipBleDevice": "Device-name-only profiles need a device MAC or platform ID on the phone",
+  "cloudSkipBleDevice": "This BLE profile lacks a device MAC or platform ID usable on this phone",
   "@cloudSkipBleDevice": {
-    "description": "Reason a BLE configuration is skipped: the phone cannot resolve a peripheral without a MAC or platform ID."
+    "description": "Reason a BLE configuration is skipped: the phone has no usable MAC or platform ID for this profile."
   },
   "cloudSkipBleMode": "Hex and Mixed send/display modes are not supported yet",
   "@cloudSkipBleMode": {

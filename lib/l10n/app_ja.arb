@@ -101,7 +101,7 @@
   "cloudSkipCommand": "SSH で使用できる単一行のコマンドのみ対応です",
   "cloudSkipPreConnect": "接続前のコマンドには対応していません",
   "cloudSkipInvalid": "設定が無効または不完全です",
-  "cloudSkipBleDevice": "デバイス名のみの設定は、スマートフォン側で MAC アドレスまたはプラットフォーム ID が必要です",
+  "cloudSkipBleDevice": "この BLE プロフィールには、この端末で使用できる MAC アドレスまたはプラットフォーム ID がありません",
   "cloudSkipBleMode": "Hex / Mixed の送受信モードはまだサポートされていません",
   "cloudPull": "クラウド同期",
   "cloudServerUrl": "サーバーの URL",

@@ -3,11 +3,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/protocols/ble_client.dart';
 import 'package:oxideterm_mobile/screens/ble_editor.dart';
+import 'package:oxideterm_mobile/screens/host_editor.dart';
+import 'package:oxideterm_mobile/screens/protocol_editors.dart';
 import 'package:oxideterm_mobile/settings/app_settings.dart';
 import 'package:oxideterm_mobile/ssh/connections.dart';
 import 'package:oxideterm_mobile/ssh/known_hosts.dart';
@@ -349,6 +353,44 @@ void main() {
     await sendFuture;
     await closeFuture;
     expect(platform.disconnectCalls, 1);
+  });
+
+  test('link loss fails queued sends instead of reporting success', () async {
+    final link = await BleConnection.connect(
+      _profile(),
+      onData: (_) {},
+      onClosed: () {},
+    );
+    final gate = Completer<void>();
+    platform.writeGate = gate;
+    final first = link.send(Uint8List.fromList([0x61]));
+    await pumpEventQueue();
+    final queued = link.send(Uint8List.fromList([0x62]));
+    platform.emitConnectionChange(_deviceId, false);
+    await pumpEventQueue();
+    gate.complete();
+    await first;
+    await expectLater(
+      queued,
+      throwsA(
+        isA<BleException>().having(
+          (error) => error.failure,
+          'failure',
+          BleFailure.disconnected,
+        ),
+      ),
+    );
+    await expectLater(
+      link.send(Uint8List.fromList([0x63])),
+      throwsA(
+        isA<BleException>().having(
+          (error) => error.failure,
+          'failure',
+          BleFailure.disconnected,
+        ),
+      ),
+    );
+    await link.close();
   });
 
   test(
@@ -853,5 +895,227 @@ void main() {
     manager.closeSession(session);
     await pumpEventQueue();
     expect(platform.disconnectCalls, greaterThanOrEqualTo(2));
+  });
+
+  testWidgets(
+    'editor does not stay in scanning state after a pending start stops',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      final workspace = await Workspace.load();
+      addTearDown(settings.dispose);
+      addTearDown(workspace.dispose);
+      final gate = Completer<void>();
+      platform.scanGate = gate;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme,
+          home: BleEditor(
+            workspace: workspace,
+            palette: settings.palette,
+            profile: _profile(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(BleEditor)),
+      );
+      await tester.ensureVisible(find.text(strings.bleScan));
+      await tester.tap(find.text(strings.bleScan));
+      await tester.pump();
+      expect(platform.startScanCalls, 1);
+      await tester.tap(find.text(_deviceId).first);
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(strings.bleScanning), findsNothing);
+      expect(find.text(strings.bleStopScan), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  testWidgets('editors focus the new-group field and open the input method', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.textInput,
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.textInput,
+        null,
+      ),
+    );
+    final bleWorkspace = await Workspace.load();
+    final hostWorkspace = await Workspace.load();
+    for (final (editor, workspace) in [
+      (
+        BleEditor(workspace: bleWorkspace, palette: settings.palette),
+        bleWorkspace,
+      ),
+      (
+        HostEditor(workspace: hostWorkspace, palette: settings.palette),
+        hostWorkspace,
+      ),
+    ]) {
+      addTearDown(workspace.dispose);
+      calls.clear();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme,
+          home: editor,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byWidget(editor)),
+      );
+      await tester.ensureVisible(find.text(strings.newGroup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.newGroup));
+      await tester.pump();
+      await tester.pump();
+      final field = tester
+          .widgetList<InlineField>(find.byType(InlineField))
+          .firstWhere((item) => item.label == strings.newGroup);
+      expect(field.focusNode?.hasFocus, isTrue);
+      expect(
+        calls.where((call) => call.method == 'TextInput.show'),
+        isNotEmpty,
+      );
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('repeated taps on create persist one group', (tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    final bleWorkspace = await Workspace.load();
+    final hostWorkspace = await Workspace.load();
+    for (final (editor, workspace) in [
+      (
+        BleEditor(workspace: bleWorkspace, palette: settings.palette),
+        bleWorkspace,
+      ),
+      (
+        HostEditor(workspace: hostWorkspace, palette: settings.palette),
+        hostWorkspace,
+      ),
+    ]) {
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          theme: settings.palette.theme,
+          home: editor,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byWidget(editor)),
+      );
+      await tester.ensureVisible(find.text(strings.newGroup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.newGroup));
+      await tester.pumpAndSettle();
+      final groupField = find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) => widget is InlineField && widget.label == strings.newGroup,
+        ),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(groupField, 'Work');
+      await tester.ensureVisible(find.text(strings.create));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.create));
+      await tester.tap(find.text(strings.create));
+      await tester.pumpAndSettle();
+      expect(
+        workspace.groups.where((group) => group.name == 'Work'),
+        hasLength(1),
+      );
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('profile menu reports persistence failures and stays open', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final settings = (await tester.runAsync(AppSettings.load))!;
+    addTearDown(settings.dispose);
+    final workspace = await Workspace.load();
+    addTearDown(workspace.dispose);
+    await workspace.addGroup('Work');
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        theme: settings.palette.theme,
+        home: Scaffold(
+          body: ProtocolProfileMenuSheet(
+            title: 'BLE',
+            badge: 'BLE',
+            groupId: null,
+            workspace: workspace,
+            palette: settings.palette,
+            transparency: 0,
+            onAssignGroup: (_) async {
+              attempts++;
+              throw StateError('persist failed');
+            },
+            onTerminal: () {},
+            onEdit: () {},
+            onRemove: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(ProtocolProfileMenuSheet)),
+    );
+    await tester.tap(find.text('Work'));
+    await tester.pumpAndSettle();
+    expect(attempts, 1);
+    expect(find.byType(ProtocolProfileMenuSheet), findsOneWidget);
+    expect(find.text(strings.saveFailed), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

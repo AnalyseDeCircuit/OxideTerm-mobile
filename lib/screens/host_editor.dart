@@ -81,6 +81,7 @@ class _HostEditorState extends State<HostEditor> {
       _user = TextEditingController(),
       _password = TextEditingController();
   final _newGroup = TextEditingController();
+  final _newGroupFocus = FocusNode();
   Authentication _auth = Authentication.key;
   String? _group, _key, _jump, _error;
   List<JumpHop> _hops = const [];
@@ -93,6 +94,7 @@ class _HostEditorState extends State<HostEditor> {
       _savePassword = false,
       _saving = false;
   bool _creatingGroup = false;
+  bool _creatingGroupPending = false;
   String? _groupError;
   SessionProtocol _protocol = SessionProtocol.ssh;
   AppLocalizations get s => AppLocalizations.of(context);
@@ -132,6 +134,7 @@ class _HostEditorState extends State<HostEditor> {
       c.clear();
       c.dispose();
     }
+    _newGroupFocus.dispose();
     super.dispose();
   }
 
@@ -465,7 +468,24 @@ class _HostEditorState extends State<HostEditor> {
     }
   }
 
+  void _toggleNewGroup() {
+    final next = !_creatingGroup;
+    setState(() {
+      _creatingGroup = next;
+      if (!next) _groupError = null;
+    });
+    if (!next) {
+      _newGroupFocus.unfocus();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_creatingGroup) return;
+      focusInlineField(_newGroupFocus);
+    });
+  }
+
   Future<void> _createGroup() async {
+    if (_creatingGroupPending) return;
     final name = _newGroup.text.trim();
     if (name.isEmpty || widget.workspace.groups.any((g) => g.name == name)) {
       setState(
@@ -473,6 +493,10 @@ class _HostEditorState extends State<HostEditor> {
       );
       return;
     }
+    setState(() {
+      _creatingGroupPending = true;
+      _groupError = null;
+    });
     try {
       await widget.workspace.addGroup(name);
       if (!mounted) return;
@@ -484,6 +508,8 @@ class _HostEditorState extends State<HostEditor> {
       });
     } catch (_) {
       if (mounted) setState(() => _groupError = s.saveFailed);
+    } finally {
+      if (mounted) setState(() => _creatingGroupPending = false);
     }
   }
 
@@ -677,10 +703,7 @@ class _HostEditorState extends State<HostEditor> {
                                         s.newGroup,
                                         palette: p,
                                         icon: 'plus',
-                                        onPressed: () => setState(
-                                          () =>
-                                              _creatingGroup = !_creatingGroup,
-                                        ),
+                                        onPressed: _toggleNewGroup,
                                       ),
                                     ],
                                   ),
@@ -691,6 +714,7 @@ class _HostEditorState extends State<HostEditor> {
                                         Expanded(
                                           child: InlineField(
                                             controller: _newGroup,
+                                            focusNode: _newGroupFocus,
                                             label: s.newGroup,
                                             palette: p,
                                             align: TextAlign.start,
@@ -700,7 +724,9 @@ class _HostEditorState extends State<HostEditor> {
                                           label: s.create,
                                           palette: p,
                                           height: 34,
-                                          onPressed: _createGroup,
+                                          onPressed: _creatingGroupPending
+                                              ? null
+                                              : _createGroup,
                                         ),
                                       ],
                                     ),

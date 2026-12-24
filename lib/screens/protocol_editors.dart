@@ -763,6 +763,12 @@ class _ProtocolProfileMenuSheetState extends State<ProtocolProfileMenuSheet> {
     setState(() => _saving = true);
     try {
       await action();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).saveFailed)),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

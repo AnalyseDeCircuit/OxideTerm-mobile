@@ -101,7 +101,7 @@
   "cloudSkipCommand": "Seules les commandes SSH sur une ligne sont acceptées",
   "cloudSkipPreConnect": "Commandes avant connexion non prises en charge",
   "cloudSkipInvalid": "Configuration invalide ou incomplète",
-  "cloudSkipBleDevice": "Les profils uniquement par nom nécessitent une adresse MAC ou un ID de plateforme sur le téléphone",
+  "cloudSkipBleDevice": "Ce profil BLE n’a pas d’adresse MAC ou d’ID de plateforme utilisable sur ce téléphone",
   "cloudSkipBleMode": "Les modes d'envoi et d'affichage Hex et Mixed ne sont pas encore pris en charge",
   "cloudPull": "Synchronisation cloud",
   "cloudServerUrl": "Adresse du serveur",
