@@ -65,6 +65,11 @@ Future<void> main(List<String> args) async {
     for (final (crate, name, asset) in [
       ('cloud_sync', 'oxide_mobile_sync', 'cloud_sync/native_reader.dart'),
       ('terminal_regex', 'oxide_terminal_regex', 'terminal/native_regex.dart'),
+      (
+        'terminal_encoding',
+        'oxide_terminal_encoding',
+        'terminal/native_codec.dart',
+      ),
     ]) {
       final source = input.packageRoot.resolve('native/$crate/');
       final library = '${os == OS.windows ? '' : 'lib'}$name.$extension';

@@ -122,6 +122,7 @@ class NativeReplica {
     List<Map<String, Object?>> commands = const [],
     List<Map<String, Object?>> telnets = const [],
     List<Map<String, Object?>> moshes = const [],
+    List<Map<String, Object?>> bles = const [],
   }) {
     final utc = now.toUtc();
     _call({
@@ -131,6 +132,7 @@ class NativeReplica {
       'commands': commands,
       'telnets': telnets,
       'moshes': moshes,
+      'bles': bles,
       'created': utc.toIso8601String(),
       'created_ms': utc.millisecondsSinceEpoch,
     });
@@ -164,6 +166,8 @@ class NativeReplica {
     Iterable<String> appliedCommands = const [],
     Iterable<String> appliedTelnets = const [],
     Iterable<String> appliedMoshes = const [],
+    Iterable<String> appliedBles = const [],
+    Iterable<String> excludedBles = const [],
     Map<String, String> passwords = const {},
   }) => _call({
     'op': 'commit',
@@ -173,6 +177,8 @@ class NativeReplica {
     'applied_commands': appliedCommands.toList(),
     'applied_telnets': appliedTelnets.toList(),
     'applied_moshes': appliedMoshes.toList(),
+    'applied_bles': appliedBles.toList(),
+    'excluded_bles': excludedBles.toList(),
     'now': now.millisecondsSinceEpoch,
     'transaction': transaction,
   });

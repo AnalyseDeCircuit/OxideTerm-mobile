@@ -13,6 +13,7 @@ Stream<LicenseEntry> bundledLicenses() async* {
     ],
     'CaskaydiaCove NF': ['assets/fonts/CaskaydiaCove/OFL.txt'],
     'OxideTerm Mobile / Third-party notices': ['assets/licenses/NOTICE.txt'],
+    'universal_ble': ['assets/licenses/ble/universal_ble.txt'],
     'Nerd Fonts': ['assets/licenses/nerd-fonts/NerdFonts.txt'],
     'Nerd Fonts / Codicons': ['assets/licenses/nerd-fonts/Codicons.txt'],
     'Nerd Fonts / Font Awesome': ['assets/licenses/nerd-fonts/FontAwesome.txt'],
@@ -72,6 +73,18 @@ Stream<LicenseEntry> bundledLicenses() async* {
       yield LicenseEntryWithLineBreaks([name], terms);
     }
   }
+  final encodingTerms = <String>[
+    for (final suffix in ['APACHE', 'MIT', 'WHATWG'])
+      await rootBundle.loadString(
+        'assets/licenses/terminal_encoding/encoding_rs-$suffix.txt',
+      ),
+  ];
+  yield LicenseEntryWithLineBreaks(
+    ['encoding_rs'],
+    'encoding_rs is copyright Mozilla Foundation, licensed under '
+    'Apache-2.0, MIT or the WHATWG License.\n\n'
+    '${encodingTerms.join('\n\n')}',
+  );
   if (defaultTargetPlatform == TargetPlatform.android) {
     final components = await rootBundle.loadString(
       'assets/licenses/android/components.txt',

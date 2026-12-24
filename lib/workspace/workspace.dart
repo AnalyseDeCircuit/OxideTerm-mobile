@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import 'ble_profile.dart';
 import 'host_profile.dart';
 import 'mosh_profile.dart';
 import 'quick_command.dart';
@@ -28,6 +29,7 @@ class Workspace extends ChangeNotifier {
     this._quickCommands,
     this._telnetProfiles,
     this._moshProfiles,
+    this._bleProfiles,
     this._sftpBookmarks,
     this._syncReceipts,
   );
@@ -42,6 +44,7 @@ class Workspace extends ChangeNotifier {
   List<QuickCommand> _quickCommands;
   List<TelnetProfile> _telnetProfiles;
   List<MoshProfile> _moshProfiles;
+  List<BleProfile> _bleProfiles;
   List<SftpBookmark> _sftpBookmarks;
   Future<void> _writes = Future.value();
   List<HostProfile> get hosts => List.unmodifiable(_hosts);
@@ -50,6 +53,7 @@ class Workspace extends ChangeNotifier {
   List<QuickCommand> get quickCommands => List.unmodifiable(_quickCommands);
   List<TelnetProfile> get telnetProfiles => List.unmodifiable(_telnetProfiles);
   List<MoshProfile> get moshProfiles => List.unmodifiable(_moshProfiles);
+  List<BleProfile> get bleProfiles => List.unmodifiable(_bleProfiles);
   List<SftpBookmark> get sftpBookmarks => List.unmodifiable(_sftpBookmarks);
 
   List<SftpBookmark> sftpBookmarksForHost(String hostId) =>
@@ -67,7 +71,7 @@ class Workspace extends ChangeNotifier {
     final storage = SharedPreferencesAsync();
     final saved = await storage.getString('workspace');
     if (saved == null) {
-      return Workspace._(storage, [], [], [], [], [], [], [], {});
+      return Workspace._(storage, [], [], [], [], [], [], [], [], {});
     }
     final data = jsonDecode(saved) as Map<String, dynamic>;
     return Workspace._(
@@ -90,6 +94,10 @@ class Workspace extends ChangeNotifier {
       (data['moshProfiles'] as List? ?? const [])
           .map((entry) => MoshProfile.fromJson(entry as Map<String, dynamic>))
           .toList(),
+      (data['bleProfiles'] as List? ?? const [])
+          .map((entry) => BleProfile.fromJson(entry as Map<String, dynamic>))
+          .where((entry) => entry.valid)
+          .toList(),
       (data['sftpBookmarks'] as List? ?? const [])
           .map((entry) => SftpBookmark.fromJson(entry as Map<String, dynamic>))
           .where((entry) => entry.valid)
@@ -105,12 +113,14 @@ class Workspace extends ChangeNotifier {
     List<QuickCommand>? quickCommands,
     List<TelnetProfile>? telnetProfiles,
     List<MoshProfile>? moshProfiles,
+    List<BleProfile>? bleProfiles,
     List<SftpBookmark>? sftpBookmarks,
     Map<String, String>? receipts,
   }) async {
     final commands = quickCommands ?? _quickCommands;
     final telnets = telnetProfiles ?? _telnetProfiles;
     final moshes = moshProfiles ?? _moshProfiles;
+    final bles = bleProfiles ?? _bleProfiles;
     final bookmarks = sftpBookmarks ?? _sftpBookmarks;
     await _storage.setString(
       'workspace',
@@ -122,6 +132,7 @@ class Workspace extends ChangeNotifier {
         'quickCommands': commands.map((command) => command.toJson()).toList(),
         'telnetProfiles': telnets.map((profile) => profile.toJson()).toList(),
         'moshProfiles': moshes.map((profile) => profile.toJson()).toList(),
+        'bleProfiles': bles.map((profile) => profile.toJson()).toList(),
         'sftpBookmarks': bookmarks.map((b) => b.toJson()).toList(),
       }),
     );
@@ -133,6 +144,7 @@ class Workspace extends ChangeNotifier {
     _quickCommands = commands;
     _telnetProfiles = telnets;
     _moshProfiles = moshes;
+    _bleProfiles = bles;
     _sftpBookmarks = bookmarks;
     notifyListeners();
   }
@@ -151,6 +163,8 @@ class Workspace extends ChangeNotifier {
     Set<String> deletedTelnet = const {},
     List<({MoshProfile profile, String? group})> moshUpdates = const [],
     Set<String> deletedMosh = const {},
+    List<({BleProfile profile, String? group})> bleUpdates = const [],
+    Set<String> deletedBle = const {},
   }) => _write(() async {
     if (revision != _revision) {
       throw StateError('Workspace changed since preview');
@@ -189,6 +203,13 @@ class Workspace extends ChangeNotifier {
         );
       }
     }
+    final bles = {for (final b in _bleProfiles) b.id: b}
+      ..removeWhere((id, _) => deletedBle.contains(id));
+    for (final item in bleUpdates) {
+      if (item.profile.valid) {
+        bles[item.profile.id] = item.profile.withGroup(ensureGroup(item.group));
+      }
+    }
     final rules = {
       for (final r in _tunnelRules)
         if (!deleted.contains(r.hostId) && !deletedForwards.contains(r.id))
@@ -223,6 +244,7 @@ class Workspace extends ChangeNotifier {
       quickCommands: commands.values.toList(),
       telnetProfiles: telnets.values.toList(),
       moshProfiles: moshes.values.toList(),
+      bleProfiles: bles.values.toList(),
       sftpBookmarks: _sftpBookmarks
           .where((b) => !deleted.contains(b.hostId))
           .toList(),
@@ -552,6 +574,51 @@ class Workspace extends ChangeNotifier {
     ),
   );
 
+  Future<void> saveBleProfile(BleProfile profile) => _write(() {
+    if (!profile.valid) {
+      throw ArgumentError('Invalid BLE profile');
+    }
+    final normalized = profile.normalizedServiceUuid;
+    final saved = normalized == profile.serviceUuid
+        ? profile
+        : BleProfile(
+            id: profile.id,
+            name: profile.name,
+            deviceId: profile.deviceId,
+            sourceDevice: profile.sourceDevice,
+            deviceName: profile.deviceName,
+            serviceUuid: normalized,
+            groupId: profile.groupId,
+            inputLineEnding: profile.inputLineEnding,
+            outputLineEnding: profile.outputLineEnding,
+            encoding: profile.encoding,
+            backspaceSequence: profile.backspaceSequence,
+            deleteSequence: profile.deleteSequence,
+            localEcho: profile.localEcho,
+            mtu: profile.mtu,
+            writeWithoutResponse: profile.writeWithoutResponse,
+          );
+    return _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      bleProfiles: [
+        if (!_bleProfiles.any((entry) => entry.id == saved.id)) saved,
+        for (final entry in _bleProfiles)
+          if (entry.id == saved.id) saved else entry,
+      ],
+    );
+  });
+
+  Future<void> removeBleProfile(String id) => _write(
+    () => _persist(
+      _hosts,
+      _groups,
+      _tunnelRules,
+      bleProfiles: _bleProfiles.where((profile) => profile.id != id).toList(),
+    ),
+  );
+
   Future<void> removeGroup(String id) => _write(
     () => _persist(
       [
@@ -566,6 +633,10 @@ class Workspace extends ChangeNotifier {
       ],
       moshProfiles: [
         for (final profile in _moshProfiles)
+          if (profile.groupId == id) profile.withGroup(null) else profile,
+      ],
+      bleProfiles: [
+        for (final profile in _bleProfiles)
           if (profile.groupId == id) profile.withGroup(null) else profile,
       ],
     ),

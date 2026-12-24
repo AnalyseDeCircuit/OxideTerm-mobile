@@ -87,6 +87,135 @@ extension _SyncPanel on _CloudPullBodyState {
     return hostName.isEmpty ? route : '$route · $hostName';
   }
 
+  List<({String key, String label, String value})> _bleFieldRows(
+    Map config,
+    AppLocalizations s,
+  ) {
+    final terminal = config['terminal'];
+    Object? read(String key, [List<String> aliases = const []]) {
+      if (terminal is Map && terminal[key] != null) return terminal[key];
+      if (config[key] != null) return config[key];
+      for (final alias in aliases) {
+        if (terminal is Map && terminal[alias] != null) return terminal[alias];
+        if (config[alias] != null) return config[alias];
+      }
+      return null;
+    }
+
+    String identity(Object? value) {
+      final text = value?.toString().trim() ?? '';
+      return text.isEmpty ? s.none : text;
+    }
+
+    String ending(Object? value) {
+      final raw = value?.toString() ?? 'none';
+      return raw == 'none' ? s.none : raw.toUpperCase();
+    }
+
+    String toggle(Object? value, {required bool fallback}) {
+      final on = value is bool ? value : fallback;
+      return on ? s.bleOn : s.bleOff;
+    }
+
+    final encoding = read('encoding');
+    final backspace = read('backspace_sequence', const ['backspaceSequence']);
+    final delete = read('delete_sequence', const ['deleteSequence']);
+    final mtu = config['mtu'];
+    return [
+      (
+        key: 'device_name',
+        label: s.bleDevice,
+        value: identity(config['device_name']),
+      ),
+      (
+        key: 'device_mac',
+        label: s.bleDeviceMac,
+        value: identity(config['device_mac']),
+      ),
+      (
+        key: 'platform_identifier',
+        label: s.blePlatformIdentifier,
+        value: identity(config['platform_identifier']),
+      ),
+      (
+        key: 'service_uuid',
+        label: s.bleServiceLabel,
+        value: identity(config['service_uuid']),
+      ),
+      (
+        key: 'encoding',
+        label: s.bleEncoding,
+        value: encoding == null
+            ? s.none
+            : BleEncoding.fromWire(encoding.toString()).label,
+      ),
+      (
+        key: 'mtu',
+        label: s.bleMtu,
+        value: mtu == null ? s.none : mtu.toString(),
+      ),
+      (
+        key: 'write_without_response',
+        label: s.bleWriteWithoutResponse,
+        value: toggle(config['write_without_response'], fallback: true),
+      ),
+      (
+        key: 'input_line_ending',
+        label: s.telnetInputEnding,
+        value: ending(config['input_line_ending']),
+      ),
+      (
+        key: 'output_line_ending',
+        label: s.telnetOutputEnding,
+        value: ending(config['output_line_ending']),
+      ),
+      (
+        key: 'local_echo',
+        label: s.bleLocalEcho,
+        value: toggle(config['local_echo'], fallback: false),
+      ),
+      (
+        key: 'backspace_sequence',
+        label: s.bleBackspaceKey,
+        value: BleBackspaceSequence.fromWire(backspace?.toString()).label,
+      ),
+      (
+        key: 'delete_sequence',
+        label: s.bleDeleteKey,
+        value: BleDeleteSequence.fromWire(delete?.toString()).label,
+      ),
+    ];
+  }
+
+  List<({String key, String label})> _bleChangedFields(
+    List<Map> configs,
+    AppLocalizations s,
+  ) {
+    if (configs.length < 2) return const [];
+    final rows = [
+      for (final config in configs)
+        {for (final row in _bleFieldRows(config, s)) row.key: row},
+    ];
+    final first = rows.first;
+    return [
+      for (final row in first.values)
+        if (rows.skip(1).any((other) => other[row.key]?.value != row.value))
+          (key: row.key, label: row.label),
+    ];
+  }
+
+  String _bleChangedText(
+    Map config,
+    List<({String key, String label})> fields,
+    AppLocalizations s,
+  ) {
+    final rows = {for (final row in _bleFieldRows(config, s)) row.key: row};
+    return [
+      for (final field in fields)
+        '${field.label}: ${rows[field.key]?.value ?? s.none}',
+    ].join('\n');
+  }
+
   String _valueText(
     Object? value,
     AppLocalizations s, {
@@ -143,6 +272,26 @@ extension _SyncPanel on _CloudPullBodyState {
         if (value['locale'] != null) "${s.moshLocale}: ${value['locale']}",
       ].join(' · ');
     }
+    if (kind == 'ble' && value is Map) {
+      final device =
+          (value['device_name'] ??
+                  value['device_mac'] ??
+                  value['platform_identifier'] ??
+                  '')
+              .toString();
+      final service = value['service_uuid']?.toString() ?? '';
+      final terminal = value['terminal'];
+      final encoding =
+          (terminal is Map ? terminal['encoding'] : null)?.toString() ??
+          value['encoding']?.toString();
+      return [
+        if (device.isNotEmpty) device,
+        if (service.isNotEmpty) '${s.bleServiceLabel}: $service',
+        if (encoding != null)
+          '${s.bleEncoding}: ${BleEncoding.fromWire(encoding).label}',
+        if (value['local_echo'] == true) s.bleLocalEcho,
+      ].join(' · ');
+    }
     if (value is Map && value.containsKey('target')) {
       String endpoint(Map e) =>
           "${e['username']}@${e['host']}:${e['port']} · ${s.authName(e['auth_type'] == 'keyboard_interactive' ? 'keyboardInteractive' : e['auth_type'] as String)}${e['empty_password'] == true ? ' · ${s.emptyPassword}' : ''}";
@@ -167,6 +316,12 @@ extension _SyncPanel on _CloudPullBodyState {
     'quick_command' => switch (key) {
       'name' => s.name,
       'configuration' => s.commandText,
+      _ => s.delete,
+    },
+    'ble' => switch (key) {
+      'name' => s.name,
+      'group' => s.hostGroups,
+      'configuration' => s.bleDevice,
       _ => s.delete,
     },
     _ => switch (key) {
@@ -206,6 +361,7 @@ extension _SyncPanel on _CloudPullBodyState {
     'quick_command' => s.quickCommands,
     'telnet' => 'Telnet',
     'mosh' => 'Mosh',
+    'ble' => 'BLE',
     _ => 'SSH',
   };
 
@@ -220,6 +376,8 @@ extension _SyncPanel on _CloudPullBodyState {
     'socks' => s.cloudSkipSocks,
     'command' => s.cloudSkipCommand,
     'pre_connect' => s.cloudSkipPreConnect,
+    'ble_device' => s.cloudSkipBleDevice,
+    'unsupported_mode' => s.cloudSkipBleMode,
     _ => s.cloudSkipInvalid,
   };
 
@@ -237,6 +395,7 @@ extension _SyncPanel on _CloudPullBodyState {
         workspace.telnetProfiles.where((r) => r.id == id).firstOrNull?.name,
       'mosh' =>
         workspace.moshProfiles.where((r) => r.id == id).firstOrNull?.name,
+      'ble' => workspace.bleProfiles.where((r) => r.id == id).firstOrNull?.name,
       _ => workspace.hosts.where((r) => r.id == id).firstOrNull?.name,
     };
     return local ?? id as String;
@@ -303,7 +462,7 @@ extension _SyncPanel on _CloudPullBodyState {
       ];
     }
 
-    final preview = w.preview;
+    final preview = platformVisiblePreview(w.preview);
     final local = (preview?['local'] as Map?)?.cast<String, dynamic>() ?? {},
         cloud = (preview?['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
         merged = (preview?['merged'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -340,6 +499,14 @@ extension _SyncPanel on _CloudPullBodyState {
             (moshesSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
         mergedMoshes =
             (moshesSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
+    final blesSection =
+        (preview?['bles'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final localBles =
+            (blesSection['local'] as Map?)?.cast<String, dynamic>() ?? {},
+        cloudBles =
+            (blesSection['cloud'] as Map?)?.cast<String, dynamic>() ?? {},
+        mergedBles =
+            (blesSection['merged'] as Map?)?.cast<String, dynamic>() ?? {};
     final conflicts = (preview?['conflicts'] as List?) ?? [];
     final allConflictsStaged = conflicts.every(
       (c) => _stagedChoices.containsKey((c as Map)['token'] as String),
@@ -425,6 +592,14 @@ extension _SyncPanel on _CloudPullBodyState {
           mergedMoshes,
           (moshesSection['deleted'] as List?) ?? const [],
           (moshesSection['outgoing'] as List?) ?? const [],
+          outbound,
+        ),
+        ...collectSectionChanges(
+          'ble',
+          outbound ? cloudBles : localBles,
+          mergedBles,
+          (blesSection['deleted'] as List?) ?? const [],
+          (blesSection['outgoing'] as List?) ?? const [],
           outbound,
         ),
       ];
@@ -569,6 +744,7 @@ extension _SyncPanel on _CloudPullBodyState {
                 'quick_command' => (localCommands, cloudCommands),
                 'telnet' => (localTelnets, cloudTelnets),
                 'mosh' => (localMoshes, cloudMoshes),
+                'ble' => (localBles, cloudBles),
                 _ => (local, cloud),
               };
               return _conflictCard(
@@ -690,11 +866,37 @@ extension _SyncPanel on _CloudPullBodyState {
             (
               key: k,
               label: _fieldLabel(k, s, kind: kind),
-              text: [
-                if (before != null)
-                  _valueText(before[k], s, kind: kind, hosts: hosts),
-                _valueText(after[k], s, kind: kind, hosts: hosts),
-              ].join(' → '),
+              text: () {
+                final beforeValue = before?[k], afterValue = after[k];
+                if (kind == 'ble' &&
+                    k == 'configuration' &&
+                    beforeValue is Map &&
+                    afterValue is Map) {
+                  final fields = _bleChangedFields([
+                    beforeValue,
+                    afterValue,
+                  ], s);
+                  if (fields.isNotEmpty) {
+                    final beforeRows = {
+                      for (final row in _bleFieldRows(beforeValue, s))
+                        row.key: row,
+                    };
+                    final afterRows = {
+                      for (final row in _bleFieldRows(afterValue, s))
+                        row.key: row,
+                    };
+                    return [
+                      for (final field in fields)
+                        '${field.label}: ${beforeRows[field.key]?.value ?? s.none} → ${afterRows[field.key]?.value ?? s.none}',
+                    ].join('\n');
+                  }
+                }
+                return [
+                  if (before != null)
+                    _valueText(beforeValue, s, kind: kind, hosts: hosts),
+                  _valueText(afterValue, s, kind: kind, hosts: hosts),
+                ].join(' → ');
+              }(),
             ),
     ];
 
@@ -791,6 +993,12 @@ extension _SyncPanel on _CloudPullBodyState {
     final field = conflict['field'] as String;
     final candidates = (conflict['candidates'] as List).cast<Map>();
     final token = conflict['token'] as String;
+    final bleChanged = kind == 'ble' && field == 'configuration'
+        ? _bleChangedFields([
+            for (final candidate in candidates)
+              if (candidate['value'] is Map) candidate['value'] as Map,
+          ], s)
+        : const <({String key, String label})>[];
     return SurfaceGroup(
       palette: p,
       child: Column(
@@ -859,12 +1067,18 @@ extension _SyncPanel on _CloudPullBodyState {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    _valueText(
-                                      v['value'],
-                                      s,
-                                      kind: kind,
-                                      hosts: hosts,
-                                    ),
+                                    bleChanged.isNotEmpty && v['value'] is Map
+                                        ? _bleChangedText(
+                                            v['value'] as Map,
+                                            bleChanged,
+                                            s,
+                                          )
+                                        : _valueText(
+                                            v['value'],
+                                            s,
+                                            kind: kind,
+                                            hosts: hosts,
+                                          ),
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       height: 1.35,

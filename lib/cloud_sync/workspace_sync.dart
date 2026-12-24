@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/quick_command.dart';
@@ -347,4 +348,179 @@ List<({MoshProfile profile, String? group})> syncMoshUpdates(
         );
       }(),
   ];
+}
+
+List<Map<String, Object?>> localSyncBles(Workspace workspace) {
+  final groups = {for (final g in workspace.groups) g.id: g.name};
+  return [
+    for (final b in workspace.bleProfiles)
+      {
+        'id': b.id,
+        'name': b.name,
+        'group': groups[b.groupId],
+        'device_id': b.syncDevice.id,
+        'device_name': b.syncDevice.name,
+        'service_uuid': b.normalizedServiceUuid,
+        'encoding': b.encoding.wireName,
+        'backspace_sequence': b.backspaceSequence.wireName,
+        'delete_sequence': b.deleteSequence.wireName,
+        'input_line_ending': b.inputLineEnding.wireName,
+        'output_line_ending': b.outputLineEnding.wireName,
+        'local_echo': b.localEcho,
+        'mtu': b.mtu,
+        'write_without_response': b.writeWithoutResponse,
+      },
+  ];
+}
+
+String _syncedBleDeviceId(Map cfg) {
+  final mac = (cfg['device_mac'] as String?)?.trim() ?? '';
+  final identifier = (cfg['platform_identifier'] as String?)?.trim() ?? '';
+  final preferred = bleUsesPlatformIdentifier ? identifier : mac;
+  final fallback = bleUsesPlatformIdentifier ? mac : identifier;
+  final raw = preferred.isNotEmpty ? preferred : fallback;
+  final id = raw.toLowerCase();
+  return id.isEmpty || !isBleDeviceIdForCurrentPlatform(id) ? '' : id;
+}
+
+Map<String, String?> _unsupportedMergedBles(Map<String, dynamic> bles) {
+  final rows = bles['merged'];
+  final invalid = <String, String?>{};
+  if (rows is! Map) return invalid;
+  for (final entry in rows.entries) {
+    final fields = entry.value;
+    if (fields is! Map) continue;
+    final cfg = fields['configuration'];
+    if (cfg is Map && _syncedBleDeviceId(cfg).isEmpty) {
+      invalid[entry.key.toString()] = fields['name'] as String?;
+    }
+  }
+  return invalid;
+}
+
+/// IDs of merged BLE profiles whose applied identity cannot be used here.
+Set<String> platformSkippedBleIds(Map<String, dynamic>? preview) {
+  final rawBles = preview?['bles'];
+  if (rawBles is! Map) return const {};
+  return _unsupportedMergedBles(rawBles.cast<String, dynamic>()).keys.toSet();
+}
+
+/// Hides BLE rows whose applied identifiers cannot be used on this platform
+/// and reports them in the skipped section without changing the native preview.
+Map<String, dynamic>? platformVisiblePreview(Map<String, dynamic>? preview) {
+  if (preview == null) return null;
+  final rawBles = preview['bles'];
+  if (rawBles is! Map) return preview;
+  final bles = rawBles.cast<String, dynamic>();
+  final invalid = _unsupportedMergedBles(bles);
+  if (invalid.isEmpty) return preview;
+  final updated = Map<String, dynamic>.from(bles);
+  for (final section in const ['cloud', 'merged', 'local']) {
+    final rows = bles[section];
+    if (rows is! Map) continue;
+    final copy = Map<String, dynamic>.from(rows);
+    copy.removeWhere((id, _) => invalid.containsKey(id.toString()));
+    updated[section] = copy;
+  }
+  final skipped = [
+    for (final item in (preview['skipped'] as List? ?? const []))
+      if (item is Map) Map<String, dynamic>.from(item),
+  ];
+  final seen = {
+    for (final item in skipped)
+      (item['kind']?.toString(), item['id']?.toString()),
+  };
+  for (final entry in invalid.entries) {
+    if (seen.add(('ble', entry.key))) {
+      skipped.add({
+        'kind': 'ble',
+        'id': entry.key,
+        'name': entry.value,
+        'reason': 'ble_device',
+      });
+    }
+  }
+  return {...preview, 'bles': updated, 'skipped': skipped};
+}
+
+/// IDs of merged BLE profiles that can actually be stored on the phone.
+///
+/// Entries whose only desktop identity is a device name produce an invalid
+/// mobile profile and must never be acknowledged as applied.
+List<String> appliedBleIds(Workspace workspace, Map<String, dynamic> rows) => [
+  for (final entry in syncBleUpdates(workspace, rows, rows.keys))
+    if (entry.profile.valid) entry.profile.id,
+];
+
+List<({BleProfile profile, String? group})> syncBleUpdates(
+  Workspace workspace,
+  Map<String, dynamic> rows,
+  Iterable<String> ids,
+) {
+  final previous = {
+    for (final profile in workspace.bleProfiles) profile.id: profile,
+  };
+  return ids.map((id) {
+    final fields = rows[id] as Map;
+    final cfg = fields['configuration'] as Map;
+    final deviceName = cfg['device_name'] as String? ?? '';
+    final deviceId = _syncedBleDeviceId(cfg);
+    final service = cfg['service_uuid'] as String? ?? '';
+    final source = (id: deviceId, name: deviceName);
+    var local = source;
+    var imported = false;
+    // A cloud UUID identifies the source profile, not a local peripheral.
+    // Only reuse a previous selection for the same profile, device and service.
+    if (bleUsesPlatformIdentifier && deviceId.isNotEmpty) {
+      final prior = previous[id];
+      if (prior == null ||
+          prior.syncDevice.id.toLowerCase() != deviceId ||
+          prior.normalizedServiceUuid != canonicalBleUuid(service)) {
+        imported = true;
+        local = (id: '', name: '');
+      } else if (prior.sourceDevice != null) {
+        imported = true;
+        local = (id: prior.deviceId, name: prior.deviceName);
+      }
+    }
+    final terminal = cfg['terminal'] as Map?;
+    return (
+      profile: BleProfile(
+        id: id,
+        name: fields['name'] as String? ?? id,
+        deviceId: local.id,
+        sourceDevice: imported ? source : null,
+        deviceName: local.name,
+        serviceUuid: service,
+        encoding: BleEncoding.fromWire(
+          terminal?['encoding'] as String? ?? cfg['encoding'] as String?,
+        ),
+        backspaceSequence: BleBackspaceSequence.fromWire(
+          terminal?['backspaceSequence'] as String? ??
+              terminal?['backspace_sequence'] as String? ??
+              cfg['backspaceSequence'] as String? ??
+              cfg['backspace_sequence'] as String?,
+        ),
+        deleteSequence: BleDeleteSequence.fromWire(
+          terminal?['deleteSequence'] as String? ??
+              terminal?['delete_sequence'] as String? ??
+              cfg['deleteSequence'] as String? ??
+              cfg['delete_sequence'] as String?,
+        ),
+        inputLineEnding: BleLineEnding.fromWire(
+          cfg['input_line_ending'] as String?,
+        ),
+        outputLineEnding: BleLineEnding.fromWire(
+          cfg['output_line_ending'] as String?,
+        ),
+        localEcho: cfg['local_echo'] == true,
+        mtu: switch (cfg['mtu']) {
+          final int mtu when mtu >= 23 && mtu <= 517 => mtu,
+          _ => null,
+        },
+        writeWithoutResponse: cfg['write_without_response'] as bool? ?? true,
+      ),
+      group: fields['group'] as String?,
+    );
+  }).toList();
 }

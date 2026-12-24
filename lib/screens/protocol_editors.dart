@@ -757,12 +757,20 @@ class ProtocolProfileMenuSheet extends StatefulWidget {
 
 class _ProtocolProfileMenuSheetState extends State<ProtocolProfileMenuSheet> {
   bool _saving = false;
+  String? _error;
   late String? _groupId = widget.groupId;
 
   Future<void> _run(Future<void> Function() action) async {
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await action();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = AppLocalizations.of(context).saveFailed);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -807,6 +815,11 @@ class _ProtocolProfileMenuSheetState extends State<ProtocolProfileMenuSheet> {
               ),
           ],
         ),
+        if (_error != null)
+          Text(
+            _error!,
+            style: TextStyle(fontSize: 12, color: p.colors['danger']),
+          ),
         sheetActions([
           ActionButton(
             label: s.terminal,

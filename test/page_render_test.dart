@@ -14,6 +14,7 @@ import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/design/components.dart';
 import 'package:oxideterm_mobile/design/navigation_dock.dart';
 import 'package:oxideterm_mobile/screens/app_shell.dart';
+import 'package:oxideterm_mobile/screens/ble_editor.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/screens/connection_sheets.dart';
 import 'package:oxideterm_mobile/screens/file_sheets.dart';
@@ -710,6 +711,22 @@ void main() {
           keys: [privateKey],
         ),
       );
+      await render('ble-editor', BleEditor(workspace: workspace, palette: p));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.text(messages.save),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snack.behavior, isNull);
+      expect(snack.backgroundColor, isNull);
+      expect(snack.duration, const Duration(seconds: 4));
+      expect(find.text(messages.bleDeviceRequired), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
       await render(
         'jump-path',
         HostEditor(

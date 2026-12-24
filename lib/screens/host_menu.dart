@@ -34,12 +34,30 @@ class HostMenuSheet extends StatefulWidget {
 
 class _HostMenuSheetState extends State<HostMenuSheet> {
   final _group = TextEditingController();
+  final _groupFocus = FocusNode();
   bool _creating = false, _saving = false;
   String? _error;
   @override
   void dispose() {
     _group.dispose();
+    _groupFocus.dispose();
     super.dispose();
+  }
+
+  void _toggleCreating() {
+    final next = !_creating;
+    setState(() {
+      _creating = next;
+      if (!next) _error = null;
+    });
+    if (!next) {
+      _groupFocus.unfocus();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_creating) return;
+      focusInlineField(_groupFocus);
+    });
   }
 
   Future<void> _write(Future<void> Function() action) async {
@@ -105,7 +123,7 @@ class _HostMenuSheetState extends State<HostMenuSheet> {
                   s.newGroup,
                   palette: p,
                   icon: 'plus',
-                  onPressed: () => setState(() => _creating = !_creating),
+                  onPressed: _toggleCreating,
                 ),
               ],
             ),
@@ -115,6 +133,7 @@ class _HostMenuSheetState extends State<HostMenuSheet> {
                   Expanded(
                     child: InlineField(
                       controller: _group,
+                      focusNode: _groupFocus,
                       label: s.newGroup,
                       hint: s.groupHint,
                       palette: p,

@@ -34,6 +34,7 @@ dependencies:
   hooks: ^2.2.0
   local_auth: ^3.0.2
   dart_mosh: ^0.0.4
+  universal_ble: ^3.5.1
 
 dev_dependencies:
   integration_test:
@@ -60,7 +61,9 @@ flutter:
     - assets/licenses/NOTICE.txt
     - assets/licenses/android/
     - assets/licenses/cloud_sync.json
+    - assets/licenses/ble/
     - assets/licenses/terminal_regex/
+    - assets/licenses/terminal_encoding/
     - assets/licenses/nerd-fonts/
   fonts:
     - family: JetBrains Mono

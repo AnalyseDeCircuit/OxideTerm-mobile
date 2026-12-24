@@ -12,6 +12,10 @@
 	<string>Connect to SSH servers on your local network.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock OxideTerm and stored credentials with Face ID.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Connect to Bluetooth Low Energy serial devices.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Connect to Bluetooth Low Energy serial devices.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

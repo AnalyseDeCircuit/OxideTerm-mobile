@@ -112,6 +112,43 @@ pub struct LocalMosh {
     locale: Option<String>,
 }
 
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct BleView {
+    pub device_mac: Option<String>,
+    pub device_name: Option<String>,
+    pub platform_identifier: Option<String>,
+    pub service_uuid: String,
+    pub encoding: String,
+    pub backspace_sequence: String,
+    pub delete_sequence: String,
+    pub input_line_ending: String,
+    pub output_line_ending: String,
+    pub local_echo: bool,
+    pub mtu: Option<u16>,
+    pub write_without_response: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalBle {
+    id: String,
+    name: String,
+    group: Option<String>,
+    device_id: String,
+    #[serde(default)]
+    device_name: String,
+    service_uuid: String,
+    encoding: String,
+    backspace_sequence: String,
+    delete_sequence: String,
+    input_line_ending: String,
+    output_line_ending: String,
+    local_echo: bool,
+    #[serde(default)]
+    mtu: Option<u16>,
+    write_without_response: bool,
+}
+
 // Only send stable reasons to the UI, never raw configuration or error text.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -126,6 +163,8 @@ enum Skip {
     Socks,
     Command,
     PreConnect,
+    BleDevice,
+    UnsupportedMode,
     Invalid,
 }
 impl std::fmt::Display for Skip {
@@ -764,6 +803,256 @@ fn mosh_config(base: Option<&Value>, m: &LocalMosh, created: &str) -> Result<Val
     Ok(out)
 }
 
+fn looks_like_ble_mac(value: &str) -> bool {
+    let value = value.trim();
+    value.len() == 17
+        && value.as_bytes().chunks(3).all(|pair| {
+            pair[0].is_ascii_hexdigit()
+                && pair[1].is_ascii_hexdigit()
+                && (pair.len() == 2 || pair[2] == b':')
+        })
+}
+fn canonical_ble_uuid(value: &str) -> Option<String> {
+    let value = value.trim().to_ascii_lowercase();
+    let parts: Vec<&str> = value.split('-').collect();
+    let lengths = [8usize, 4, 4, 4, 12];
+    if parts.len() != lengths.len()
+        || parts
+            .iter()
+            .zip(lengths)
+            .any(|(part, len)| part.len() != len || !part.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return None;
+    }
+    Some(value)
+}
+fn normalize_ble_line_ending(value: Option<&str>) -> Result<String> {
+    let ending = value.unwrap_or("none");
+    ensure!(
+        matches!(ending, "none" | "lf" | "crlf" | "cr"),
+        "Invalid BLE line ending"
+    );
+    Ok(ending.into())
+}
+fn normalize_ble_encoding(value: Option<&str>) -> Result<String> {
+    let canonical = match value
+        .unwrap_or("utf-8")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "utf-8" | "utf8" => "utf-8",
+        "gbk" => "gbk",
+        "gb18030" => "gb18030",
+        "big5" | "big-5" => "big5",
+        // encoding_rs accepts several Shift_JIS labels, but desktop snapshots
+        // serialize the enum variant as shift_jis.
+        "shift-jis" | "shift_jis" | "shiftjis" | "sjis" => "shift_jis",
+        "euc-jp" => "euc-jp",
+        "euc-kr" => "euc-kr",
+        "windows-1252" | "cp1252" => "windows-1252",
+        _ => bail!("Invalid BLE encoding"),
+    };
+    Ok(canonical.into())
+}
+fn normalize_ble_backspace(value: Option<&str>) -> Result<String> {
+    let sequence = value.unwrap_or("delete");
+    ensure!(
+        matches!(sequence, "delete" | "controlH"),
+        "Invalid BLE backspace sequence"
+    );
+    Ok(sequence.into())
+}
+fn normalize_ble_delete(value: Option<&str>) -> Result<String> {
+    let sequence = value.unwrap_or("csi3Tilde");
+    ensure!(
+        matches!(sequence, "csi3Tilde" | "delete" | "controlH"),
+        "Invalid BLE delete sequence"
+    );
+    Ok(sequence.into())
+}
+fn ble_view(config: &Value) -> Result<BleView> {
+    ensure!(
+        config["pre_connect_command"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty()),
+        Skip::PreConnect
+    );
+    let mode = |key: &str| match config.get(key) {
+        None | Some(Value::Null) => true,
+        Some(value) => value.as_str() == Some("text"),
+    };
+    ensure!(
+        mode("send_mode") && mode("display_mode"),
+        Skip::UnsupportedMode
+    );
+    let service_uuid = canonical_ble_uuid(config["service_uuid"].as_str().unwrap_or_default())
+        .ok_or_else(|| anyhow::anyhow!("Invalid BLE service UUID"))?;
+    let device_mac =
+        normalize_optional_text(config["device_mac"].as_str()).map(|s| s.to_ascii_lowercase());
+    let device_name = normalize_optional_text(config["device_name"].as_str());
+    let platform_identifier = normalize_optional_text(config["platform_identifier"].as_str())
+        .map(|id| canonical_ble_uuid(&id).unwrap_or(id));
+    // The mobile transport cannot resolve a peripheral from its name alone.
+    ensure!(
+        device_mac.is_some() || platform_identifier.is_some(),
+        Skip::BleDevice
+    );
+    let terminal = &config["terminal"];
+    let mtu = match config.get("mtu") {
+        None | Some(Value::Null) => None,
+        // An out-of-range MTU from an older snapshot only drops the override;
+        // the rest of the configuration still syncs.
+        Some(value) => value
+            .as_u64()
+            .and_then(|n| u16::try_from(n).ok())
+            .filter(|n| (23..=517).contains(n)),
+    };
+    Ok(BleView {
+        device_mac,
+        device_name,
+        platform_identifier,
+        service_uuid,
+        encoding: normalize_ble_encoding(terminal["encoding"].as_str())?,
+        backspace_sequence: normalize_ble_backspace(terminal["backspaceSequence"].as_str())?,
+        delete_sequence: normalize_ble_delete(terminal["deleteSequence"].as_str())?,
+        input_line_ending: normalize_ble_line_ending(config["input_line_ending"].as_str())?,
+        output_line_ending: normalize_ble_line_ending(config["output_line_ending"].as_str())?,
+        local_echo: config["local_echo"].as_bool().unwrap_or(false),
+        mtu,
+        write_without_response: config["write_without_response"].as_bool().unwrap_or(true),
+    })
+}
+fn ble_config(base: Option<&Value>, b: &LocalBle, created: &str) -> Result<Value> {
+    ensure!(
+        !b.id.is_empty() && !b.name.trim().is_empty(),
+        "Invalid BLE profile"
+    );
+    let service_uuid = canonical_ble_uuid(&b.service_uuid)
+        .ok_or_else(|| anyhow::anyhow!("Invalid BLE service UUID"))?;
+    if let Some(mtu) = b.mtu {
+        ensure!((23..=517).contains(&mtu), "Invalid BLE MTU");
+    }
+    let device_id = b.device_id.trim();
+    ensure!(!device_id.is_empty(), "Missing BLE device");
+    let prev_view = base.map(ble_view).transpose().ok().flatten();
+    let is_mac = looks_like_ble_mac(device_id);
+    let id_uuid = canonical_ble_uuid(device_id);
+    let prev_mac = prev_view.as_ref().and_then(|v| v.device_mac.clone());
+    let prev_identifier = prev_view
+        .as_ref()
+        .and_then(|v| v.platform_identifier.clone());
+    // Keep the other platform's clue only while this platform's own identity
+    // still points at the same saved device; otherwise it belongs to an old
+    // peripheral and must not survive a device change.
+    let (device_mac, platform_identifier) = if is_mac {
+        let mac = device_id.to_ascii_lowercase();
+        let identifier = prev_mac
+            .as_deref()
+            .is_some_and(|old| old.eq_ignore_ascii_case(&mac))
+            .then_some(prev_identifier)
+            .flatten();
+        (Some(mac), identifier)
+    } else if let Some(identifier) = id_uuid.clone() {
+        let mac = prev_identifier
+            .as_deref()
+            .is_some_and(|old| old.eq_ignore_ascii_case(&identifier))
+            .then_some(prev_mac)
+            .flatten();
+        (mac, Some(identifier))
+    } else {
+        (None, None)
+    };
+    let device_name = normalize_optional_text(Some(b.device_name.as_str()))
+        .or_else(|| prev_view.as_ref().and_then(|v| v.device_name.clone()))
+        .or_else(|| (!is_mac && id_uuid.is_none()).then(|| device_id.to_owned()));
+    let view = BleView {
+        device_mac,
+        device_name,
+        platform_identifier,
+        service_uuid,
+        encoding: normalize_ble_encoding(Some(&b.encoding))?,
+        backspace_sequence: normalize_ble_backspace(Some(&b.backspace_sequence))?,
+        delete_sequence: normalize_ble_delete(Some(&b.delete_sequence))?,
+        input_line_ending: normalize_ble_line_ending(Some(&b.input_line_ending))?,
+        output_line_ending: normalize_ble_line_ending(Some(&b.output_line_ending))?,
+        local_echo: b.local_echo,
+        mtu: b.mtu,
+        write_without_response: b.write_without_response,
+    };
+    ensure!(
+        view.device_mac.is_some() || view.platform_identifier.is_some(),
+        Skip::BleDevice
+    );
+    if let Some(prev) = base
+        && prev_view.as_ref() == Some(&view)
+    {
+        return Ok(prev.clone());
+    }
+    let mut out = base.cloned().unwrap_or_else(|| {
+        json!({
+            "id": b.id,
+            "created_at": created,
+        })
+    });
+    let object = out
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!("Invalid BLE configuration"))?;
+    for (name, value) in [
+        ("device_mac", view.device_mac.as_ref()),
+        ("device_name", view.device_name.as_ref()),
+        ("platform_identifier", view.platform_identifier.as_ref()),
+    ] {
+        if let Some(value) = value {
+            object.insert(name.into(), json!(value));
+        } else {
+            object.remove(name);
+        }
+    }
+    object.insert("service_uuid".into(), json!(view.service_uuid));
+    // Missing desktop options inherit application defaults. Only materialize
+    // an override when that particular option changed on the phone.
+    let previous = prev_view.as_ref();
+    for (key, value, old) in [
+        ("encoding", &view.encoding, previous.map(|v| &v.encoding)),
+        (
+            "backspaceSequence",
+            &view.backspace_sequence,
+            previous.map(|v| &v.backspace_sequence),
+        ),
+        (
+            "deleteSequence",
+            &view.delete_sequence,
+            previous.map(|v| &v.delete_sequence),
+        ),
+    ] {
+        if old != Some(value) {
+            let terminal = object.entry("terminal").or_insert_with(|| json!({}));
+            ensure!(
+                terminal.is_object() || terminal.is_null(),
+                "Invalid BLE terminal"
+            );
+            terminal[key] = json!(value);
+        }
+    }
+    object.insert("input_line_ending".into(), json!(view.input_line_ending));
+    object.insert("output_line_ending".into(), json!(view.output_line_ending));
+    object.insert("local_echo".into(), json!(view.local_echo));
+    object.insert(
+        "write_without_response".into(),
+        json!(view.write_without_response),
+    );
+    if let Some(mtu) = view.mtu {
+        object.insert("mtu".into(), json!(mtu));
+    } else {
+        object.remove("mtu");
+    }
+    if !out["created_at"].is_string() && !created.is_empty() {
+        out["created_at"] = json!(created);
+    }
+    Ok(out)
+}
+
 fn resource_of(kind: &str, id: &str) -> SyncResource {
     SyncResource {
         kind: kind.into(),
@@ -782,12 +1071,12 @@ fn field_of(kind: &str, id: &str, group: &str) -> SyncField {
 fn is_synced_kind(kind: &str) -> bool {
     matches!(
         kind,
-        "connection" | "forward" | "quick_command" | "telnet" | "mosh"
+        "connection" | "forward" | "quick_command" | "telnet" | "mosh" | "ble"
     )
 }
 fn owned(f: &SyncField) -> bool {
     match f.resource.kind.as_str() {
-        "connection" | "telnet" | "mosh" => matches!(
+        "connection" | "telnet" | "mosh" | "ble" => matches!(
             f.group.as_str(),
             "$present" | "name" | "group" | "configuration"
         ),
@@ -811,6 +1100,7 @@ fn display(kind: &str, group: &str, v: Option<&FieldValue>) -> Result<Value> {
         "quick_command" => Ok(serde_json::to_value(command_view(&raw)?)?),
         "telnet" => Ok(serde_json::to_value(telnet_view(&raw)?)?),
         "mosh" => Ok(serde_json::to_value(mosh_view(&raw)?)?),
+        "ble" => Ok(serde_json::to_value(ble_view(&raw)?)?),
         _ => Ok(raw),
     }
 }
@@ -853,6 +1143,7 @@ impl Session {
         commands: Vec<LocalQuickCommand>,
         telnets: Vec<LocalTelnet>,
         moshes: Vec<LocalMosh>,
+        bles: Vec<LocalBle>,
         created: &str,
         created_ms: u64,
     ) -> Result<Value> {
@@ -1142,6 +1433,47 @@ impl Session {
                 FieldValue::encode(&configuration)?,
             );
         }
+        for b in bles {
+            ensure!(
+                !b.id.is_empty() && seen.insert(("ble".into(), b.id.clone())),
+                "Duplicate BLE profile"
+            );
+            let id = &b.id;
+            let key = ("ble".into(), id.clone());
+            if self.excluded.contains_key(&key) {
+                continue;
+            }
+            let prev = base
+                .get(&field_of("ble", id, "configuration"))
+                .or_else(|| remote.get(&field_of("ble", id, "configuration")))
+                .map(FieldValue::decode::<Value>)
+                .transpose()?;
+            let configuration = match ble_config(prev.as_ref(), &b, created) {
+                Ok(v) => v,
+                Err(error) if prev.is_some() => {
+                    self.excluded.insert(key, Skip::from_error(&error));
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            current.insert(field_of("ble", id, "$present"), FieldValue::encode(&true)?);
+            current.insert(field_of("ble", id, "name"), FieldValue::encode(&b.name)?);
+            if let Some(group) = &b.group {
+                current.insert(field_of("ble", id, "group"), FieldValue::encode(group)?);
+            } else if base
+                .get(&field_of("ble", id, "group"))
+                .is_some_and(|v| v.decode::<Value>().ok() == Some(Value::Null))
+            {
+                current.insert(
+                    field_of("ble", id, "group"),
+                    FieldValue::encode(&Value::Null)?,
+                );
+            }
+            current.insert(
+                field_of("ble", id, "configuration"),
+                FieldValue::encode(&configuration)?,
+            );
+        }
         let mut selected = BTreeSet::new();
         for (f, v) in &base {
             let key = (f.resource.kind.clone(), f.resource.id.clone());
@@ -1281,6 +1613,7 @@ impl Session {
         let deleted_commands = self.deleted_ids("quick_command")?;
         let deleted_telnets = self.deleted_ids("telnet")?;
         let deleted_moshes = self.deleted_ids("mosh")?;
+        let deleted_bles = self.deleted_ids("ble")?;
         let active_hosts = self.valid_active_hosts(&values);
         let mut supported = values.clone();
         supported.retain(|f, _| {
@@ -1307,6 +1640,9 @@ impl Session {
                 "mosh" => values
                     .get(&field_of("mosh", id, "configuration"))
                     .is_some_and(|v| display("mosh", "configuration", Some(v)).is_ok()),
+                "ble" => values
+                    .get(&field_of("ble", id, "configuration"))
+                    .is_some_and(|v| display("ble", "configuration", Some(v)).is_ok()),
                 _ => false,
             }
         });
@@ -1342,6 +1678,9 @@ impl Session {
                 "mosh" => cloud_all
                     .get(&field_of("mosh", id, "configuration"))
                     .is_some_and(|v| display("mosh", "configuration", Some(v)).is_ok()),
+                "ble" => cloud_all
+                    .get(&field_of("ble", id, "configuration"))
+                    .is_some_and(|v| display("ble", "configuration", Some(v)).is_ok()),
                 _ => false,
             }
         });
@@ -1413,6 +1752,14 @@ impl Session {
                 "local": projection("mosh", local_values)?,
                 "merged": projection("mosh", &supported)?,
                 "outgoing": outgoing_for("mosh"),
+            },
+            "bles": {
+                "excluded": excluded_for("ble"),
+                "deleted": deleted_bles,
+                "cloud": projection("ble", &cloud)?,
+                "local": projection("ble", local_values)?,
+                "merged": projection("ble", &supported)?,
+                "outgoing": outgoing_for("ble"),
             },
             "conflicts": choices,
         }))
@@ -1581,6 +1928,74 @@ impl Session {
                             "",
                         )?)?);
                     }
+                    "ble" => {
+                        let mut l = ble_view(&local)?;
+                        // Picking the phone's device must not turn inherited
+                        // or unchanged options into overrides on the desktop.
+                        let base = self
+                            .store
+                            .effective()
+                            .get(&c.field)
+                            .map(FieldValue::decode::<Value>)
+                            .transpose()?;
+                        let remote = ble_view(&raw)?;
+                        let unchanged = |key: &str| {
+                            let value = &local["terminal"][key];
+                            value.is_null()
+                                || base.as_ref().is_some_and(|v| &v["terminal"][key] == value)
+                        };
+                        if unchanged("encoding") {
+                            l.encoding = remote.encoding;
+                        }
+                        if unchanged("backspaceSequence") {
+                            l.backspace_sequence = remote.backspace_sequence;
+                        }
+                        if unchanged("deleteSequence") {
+                            l.delete_sequence = remote.delete_sequence;
+                        }
+                        let device_mac = l.device_mac.clone();
+                        let platform_identifier = l.platform_identifier.clone();
+                        let device_id = device_mac
+                            .clone()
+                            .or_else(|| platform_identifier.clone())
+                            .unwrap_or_default();
+                        let mut config = ble_config(
+                            Some(&raw),
+                            &LocalBle {
+                                id: c.field.resource.id.clone(),
+                                name: "ble".into(),
+                                group: None,
+                                device_id,
+                                device_name: l.device_name.unwrap_or_default(),
+                                service_uuid: l.service_uuid,
+                                encoding: l.encoding,
+                                backspace_sequence: l.backspace_sequence,
+                                delete_sequence: l.delete_sequence,
+                                input_line_ending: l.input_line_ending,
+                                output_line_ending: l.output_line_ending,
+                                local_echo: l.local_echo,
+                                mtu: l.mtu,
+                                write_without_response: l.write_without_response,
+                            },
+                            "",
+                        )?;
+                        // A phone candidate is a complete snapshot; its paired
+                        // identities stay together even when the desktop base
+                        // points at another device.
+                        if let Some(object) = config.as_object_mut() {
+                            if let Some(mac) = &device_mac {
+                                object.insert("device_mac".into(), json!(mac));
+                            } else {
+                                object.remove("device_mac");
+                            }
+                            if let Some(identifier) = &platform_identifier {
+                                object.insert("platform_identifier".into(), json!(identifier));
+                            } else {
+                                object.remove("platform_identifier");
+                            }
+                        }
+                        choice = Some(FieldValue::encode(&config)?);
+                    }
                     _ => {}
                 }
             }
@@ -1606,6 +2021,8 @@ impl Session {
         applied_commands: BTreeSet<String>,
         applied_telnets: BTreeSet<String>,
         applied_moshes: BTreeSet<String>,
+        applied_bles: BTreeSet<String>,
+        excluded_bles: BTreeSet<String>,
         now: i64,
         transaction: uuid::Uuid,
     ) -> Result<()> {
@@ -1659,22 +2076,28 @@ impl Session {
             "quick_command" => applied_commands.contains(&f.resource.id),
             "telnet" => applied_telnets.contains(&f.resource.id),
             "mosh" => applied_moshes.contains(&f.resource.id),
+            "ble" => {
+                applied_bles.contains(&f.resource.id) && !excluded_bles.contains(&f.resource.id)
+            }
             _ => false,
         });
         values.retain(|f, _| {
             !self
                 .excluded
                 .contains_key(&(f.resource.kind.clone(), f.resource.id.clone()))
+                && !(f.resource.kind == "ble" && excluded_bles.contains(&f.resource.id))
         });
         projection("connection", &values)?;
         projection("forward", &values)?;
         projection("quick_command", &values)?;
         projection("telnet", &values)?;
         projection("mosh", &values)?;
+        projection("ble", &values)?;
         for (f, v) in self.store.effective() {
             if self
                 .excluded
                 .contains_key(&(f.resource.kind.clone(), f.resource.id.clone()))
+                || (f.resource.kind == "ble" && excluded_bles.contains(&f.resource.id))
             {
                 values.insert(f.clone(), v.clone());
             }
@@ -1716,6 +2139,109 @@ mod tests {
             test_field(kind, id, group),
             FieldValue::encode(&value).unwrap(),
         );
+    }
+
+    fn ble_config_fixture() -> Value {
+        json!({
+            "id": "b1",
+            "device_mac": "c0:aa:bb:cc:dd:ee",
+            "device_name": "Bridge",
+            "platform_identifier": "11111111-2222-3333-4444-555555555555",
+            "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+            "terminal": {
+                "encoding": "utf-8",
+                "backspaceSequence": "delete",
+                "deleteSequence": "csi3Tilde"
+            },
+            "input_line_ending": "none",
+            "output_line_ending": "none",
+            "local_echo": false,
+            "write_without_response": true,
+            "created_at": "2026-01-01T00:00:00Z"
+        })
+    }
+
+    fn local_ble(device_id: &str, device_name: &str) -> LocalBle {
+        LocalBle {
+            id: "b1".into(),
+            name: "Bridge".into(),
+            group: None,
+            device_id: device_id.into(),
+            device_name: device_name.into(),
+            service_uuid: "6e400001-b5a3-f393-e0a9-e50e24dcca9e".into(),
+            encoding: "utf-8".into(),
+            backspace_sequence: "delete".into(),
+            delete_sequence: "csi3Tilde".into(),
+            input_line_ending: "none".into(),
+            output_line_ending: "none".into(),
+            local_echo: false,
+            mtu: None,
+            write_without_response: true,
+        }
+    }
+
+    #[test]
+    fn ble_config_drops_stale_other_platform_identity_on_device_change() {
+        let base = ble_config_fixture();
+        let same_mac =
+            ble_config(Some(&base), &local_ble("C0:AA:BB:CC:DD:EE", "Bridge"), "").unwrap();
+        assert_eq!(same_mac["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(
+            same_mac["platform_identifier"],
+            "11111111-2222-3333-4444-555555555555"
+        );
+
+        let other_mac =
+            ble_config(Some(&base), &local_ble("d0:aa:bb:cc:dd:ee", "Bridge"), "").unwrap();
+        assert_eq!(other_mac["device_mac"], "d0:aa:bb:cc:dd:ee");
+        assert!(other_mac.get("platform_identifier").is_none());
+
+        let same_uuid = ble_config(
+            Some(&base),
+            &local_ble("11111111-2222-3333-4444-555555555555", "Bridge"),
+            "",
+        )
+        .unwrap();
+        assert_eq!(same_uuid["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(
+            same_uuid["platform_identifier"],
+            "11111111-2222-3333-4444-555555555555"
+        );
+
+        let other_uuid = ble_config(
+            Some(&base),
+            &local_ble("AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", "Bridge"),
+            "",
+        )
+        .unwrap();
+        assert!(other_uuid.get("device_mac").is_none());
+        assert_eq!(
+            other_uuid["platform_identifier"],
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        );
+    }
+
+    #[test]
+    fn ble_mtu_must_stay_within_negotiable_range() {
+        let mut config = ble_config_fixture();
+        // Remote views with an out-of-range MTU keep syncing without it.
+        config["mtu"] = json!(22);
+        assert_eq!(ble_view(&config).unwrap().mtu, None);
+        config["mtu"] = json!(518);
+        assert_eq!(ble_view(&config).unwrap().mtu, None);
+        config["mtu"] = json!(23);
+        assert_eq!(ble_view(&config).unwrap().mtu, Some(23));
+        config["mtu"] = json!(517);
+        assert_eq!(ble_view(&config).unwrap().mtu, Some(517));
+
+        // Locally produced configurations must never contain an invalid MTU.
+        let mut local = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        local.mtu = Some(22);
+        assert!(ble_config(None, &local, "").is_err());
+        local.mtu = Some(518);
+        assert!(ble_config(None, &local, "").is_err());
+        local.mtu = Some(23);
+        assert!(ble_config(None, &local, "").is_ok());
     }
 
     #[test]
@@ -1984,6 +2510,7 @@ mod tests {
                 vec![],
                 vec![],
                 vec![],
+                vec![],
                 "2026-11-29T01:00:00Z",
                 1700000001000,
             )
@@ -2016,6 +2543,8 @@ mod tests {
                 BTreeSet::from(["h1".into()]),
                 BTreeSet::from(["f1".into()]),
                 BTreeSet::from(["c1".into()]),
+                BTreeSet::new(),
+                BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
                 1000,
@@ -2118,6 +2647,7 @@ mod tests {
                 ],
                 vec![],
                 vec![],
+                vec![],
                 "2026-11-29T02:00:00Z",
                 1700000002000,
             )
@@ -2146,6 +2676,8 @@ mod tests {
                 BTreeSet::from(["h1".into()]),
                 BTreeSet::from(["f1".into()]),
                 BTreeSet::from(["c1".into(), "c_mobile".into()]),
+                BTreeSet::new(),
+                BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
                 2000,
@@ -2208,7 +2740,7 @@ mod tests {
     }
 
     #[test]
-    fn telnet_and_mosh_sync_preserve_desktop_metadata_and_exclude_unsupported() {
+    fn protocol_profiles_sync_preserve_desktop_metadata_and_exclude_unsupported() {
         let dir = std::env::temp_dir().join(format!("oxide-sync-tm-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         let key = [11u8; 32];
@@ -2236,6 +2768,14 @@ mod tests {
             SyncResource {
                 kind: "mosh".into(),
                 id: "m_bad_auth".into(),
+            },
+            SyncResource {
+                kind: "ble".into(),
+                id: "b1".into(),
+            },
+            SyncResource {
+                kind: "ble".into(),
+                id: "b_bad".into(),
             },
         ]);
         test_set(&mut initial, "telnet", "t1", "$present", json!(true));
@@ -2336,6 +2876,55 @@ mod tests {
             }),
         );
 
+        test_set(&mut initial, "ble", "b1", "$present", json!(true));
+        test_set(&mut initial, "ble", "b1", "name", json!("Serial Bridge"));
+        test_set(&mut initial, "ble", "b1", "group", json!("Lab"));
+        test_set(&mut initial, "ble", "b1", "notes", json!("Desk drawer"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b1",
+            "configuration",
+            json!({
+                "id": "b1",
+                "adapter_mac": "aa:bb:cc:dd:ee:ff",
+                "device_mac": "c0:aa:bb:cc:dd:ee",
+                "device_name": "Serial-Bridge",
+                "platform_identifier": "11111111-2222-3333-4444-555555555555",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "gb18030",
+                    "backspaceSequence": "controlH",
+                    "deleteSequence": "delete",
+                    "semanticScheme": "ansi",
+                    "sessionLogPolicy": "disabled"
+                },
+                "input_line_ending": "crlf",
+                "output_line_ending": "lf",
+                "send_mode": "text",
+                "display_mode": "text",
+                "local_echo": true,
+                "mtu": 185,
+                "write_without_response": false,
+                "connect_on_open": true,
+                "created_at": "2026-11-29T00:00:00Z"
+            }),
+        );
+        test_set(&mut initial, "ble", "b_bad", "$present", json!(true));
+        test_set(&mut initial, "ble", "b_bad", "name", json!("PreCommand"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b_bad",
+            "configuration",
+            json!({
+                "id": "b_bad",
+                "device_name": "Bridge-2",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "pre_connect_command": "echo ready"
+            }),
+        );
+
         desktop
             .capture_local(&SyncValues::new(), &initial, &scope)
             .unwrap();
@@ -2347,6 +2936,7 @@ mod tests {
         session.merge(&pub_path, &pub_bytes).unwrap();
         session
             .capture(
+                vec![],
                 vec![],
                 vec![],
                 vec![],
@@ -2374,6 +2964,22 @@ mod tests {
             preview["moshes"]["merged"]["m1"]["configuration"]["udp_port"],
             json!({ "mode": "range", "start": 60000, "end": 60010 })
         );
+        assert_eq!(preview["bles"]["excluded"], json!(["b_bad"]));
+        assert_eq!(
+            preview["bles"]["merged"]["b1"]["configuration"]["device_mac"],
+            "c0:aa:bb:cc:dd:ee"
+        );
+        assert_eq!(
+            preview["bles"]["merged"]["b1"]["configuration"]["encoding"],
+            "gb18030"
+        );
+        assert_eq!(
+            preview["bles"]["merged"]["b1"]["configuration"]["backspace_sequence"],
+            "controlH"
+        );
+        assert!(preview["skipped"].as_array().unwrap().iter().any(|item| {
+            item["kind"] == "ble" && item["id"] == "b_bad" && item["reason"] == "pre_connect"
+        }));
 
         let txn1 = Uuid::new_v4();
         session
@@ -2383,6 +2989,8 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::from(["t1".into()]),
                 BTreeSet::from(["m1".into()]),
+                BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
                 1000,
                 txn1,
             )
@@ -2446,6 +3054,42 @@ mod tests {
                     }))
                     .unwrap(),
                 ],
+                vec![
+                    serde_json::from_value::<LocalBle>(json!({
+                        "id": "b1",
+                        "name": "Serial Bridge",
+                        "group": "Lab",
+                        "device_id": "c0:aa:bb:cc:dd:ee",
+                        "device_name": "Serial-Bridge",
+                        "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                        "encoding": "gbk",
+                        "backspace_sequence": "delete",
+                        "delete_sequence": "csi3Tilde",
+                        "input_line_ending": "lf",
+                        "output_line_ending": "crlf",
+                        "local_echo": false,
+                        "mtu": null,
+                        "write_without_response": true
+                    }))
+                    .unwrap(),
+                    serde_json::from_value::<LocalBle>(json!({
+                        "id": "b_mobile",
+                        "name": "Mobile Sensor",
+                        "group": Value::Null,
+                        "device_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                        "device_name": "Mobile Sensor",
+                        "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                        "encoding": "big5",
+                        "backspace_sequence": "controlH",
+                        "delete_sequence": "controlH",
+                        "input_line_ending": "none",
+                        "output_line_ending": "none",
+                        "local_echo": true,
+                        "mtu": 247,
+                        "write_without_response": false
+                    }))
+                    .unwrap(),
+                ],
                 "2026-11-29T02:00:00Z",
                 1700000002000,
             )
@@ -2458,6 +3102,8 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::from(["t1".into(), "t_mobile".into()]),
                 BTreeSet::from(["m1".into()]),
+                BTreeSet::from(["b1".into(), "b_mobile".into()]),
+                BTreeSet::new(),
                 2000,
                 txn2,
             )
@@ -2506,7 +3152,627 @@ mod tests {
         assert_eq!(tm_cfg["host"], "192.0.2.40");
         assert_eq!(tm_cfg["port"], 23);
 
+        let b1_cfg: Value = final_vals[&test_field("ble", "b1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(b1_cfg["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(b1_cfg["adapter_mac"], "aa:bb:cc:dd:ee:ff");
+        assert_eq!(
+            b1_cfg["service_uuid"],
+            "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+        );
+        assert_eq!(b1_cfg["terminal"]["encoding"], "gbk");
+        assert_eq!(b1_cfg["terminal"]["backspaceSequence"], "delete");
+        assert_eq!(b1_cfg["terminal"]["deleteSequence"], "csi3Tilde");
+        assert!(b1_cfg["terminal"].get("backspace_sequence").is_none());
+        assert!(b1_cfg["terminal"].get("delete_sequence").is_none());
+        assert_eq!(b1_cfg["terminal"]["semanticScheme"], "ansi");
+        assert_eq!(b1_cfg["terminal"]["sessionLogPolicy"], "disabled");
+        assert_eq!(b1_cfg["input_line_ending"], "lf");
+        assert_eq!(b1_cfg["output_line_ending"], "crlf");
+        assert_eq!(b1_cfg["send_mode"], "text");
+        assert_eq!(b1_cfg["display_mode"], "text");
+        assert_eq!(b1_cfg["connect_on_open"], true);
+        assert_eq!(b1_cfg["local_echo"], false);
+        assert!(b1_cfg.get("mtu").is_none());
+        assert_eq!(b1_cfg["write_without_response"], true);
+        assert_eq!(
+            final_vals[&test_field("ble", "b1", "notes")]
+                .decode::<String>()
+                .unwrap(),
+            "Desk drawer"
+        );
+
+        let bm_cfg: Value = final_vals[&test_field("ble", "b_mobile", "configuration")]
+            .decode()
+            .unwrap();
+        assert!(bm_cfg.get("device_mac").is_none());
+        assert_eq!(
+            bm_cfg["platform_identifier"],
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        );
+        assert_eq!(bm_cfg["device_name"], "Mobile Sensor");
+        assert_eq!(bm_cfg["terminal"]["encoding"], "big5");
+        assert_eq!(bm_cfg["terminal"]["backspaceSequence"], "controlH");
+        assert_eq!(bm_cfg["terminal"]["deleteSequence"], "controlH");
+        assert_eq!(bm_cfg["local_echo"], true);
+        assert_eq!(bm_cfg["mtu"], 247);
+        assert_eq!(bm_cfg["write_without_response"], false);
+
         drop(store3);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ble_snapshot_serialization_matches_desktop_v3_fields() {
+        let mut desktop = ble_config_fixture();
+        desktop.as_object_mut().unwrap().remove("terminal");
+        let mut inherited = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        assert_eq!(ble_config(Some(&desktop), &inherited, "").unwrap(), desktop);
+        inherited.mtu = Some(185);
+        let edited = ble_config(Some(&desktop), &inherited, "").unwrap();
+        assert_eq!(edited["mtu"], 185);
+        assert!(edited.get("terminal").is_none());
+        desktop["terminal"] = json!({"semanticScheme": "ansi", "encoding": "utf-8"});
+        inherited.delete_sequence = "controlH".into();
+        let edited = ble_config(Some(&desktop), &inherited, "").unwrap();
+        assert_eq!(
+            edited["terminal"],
+            json!({"semanticScheme": "ansi", "encoding": "utf-8", "deleteSequence": "controlH"})
+        );
+
+        desktop["terminal"] = json!({
+            "encoding": "shift_jis",
+            "backspaceSequence": "controlH",
+            "deleteSequence": "delete",
+            "semanticScheme": "ansi",
+            "highlightRuleSet": "network-devices",
+            "sessionLogPolicy": "automatic"
+        });
+        let view = ble_view(&desktop).unwrap();
+        assert_eq!(view.encoding, "shift_jis");
+        assert_eq!(view.backspace_sequence, "controlH");
+        assert_eq!(view.delete_sequence, "delete");
+
+        let mut local = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        local.encoding = "sjis".into();
+        local.backspace_sequence = "controlH".into();
+        local.delete_sequence = "delete".into();
+        let out = ble_config(Some(&desktop), &local, "").unwrap();
+        assert_eq!(out["terminal"]["encoding"], "shift_jis");
+        assert_eq!(out["terminal"]["backspaceSequence"], "controlH");
+        assert_eq!(out["terminal"]["deleteSequence"], "delete");
+        assert_eq!(out["terminal"]["semanticScheme"], "ansi");
+        assert_eq!(out["terminal"]["highlightRuleSet"], "network-devices");
+        assert_eq!(out["terminal"]["sessionLogPolicy"], "automatic");
+        assert!(out["terminal"].get("backspace_sequence").is_none());
+        assert!(out["terminal"].get("delete_sequence").is_none());
+
+        local.encoding = "shift-jis".into();
+        let fresh = ble_config(None, &local, "2026-01-01T00:00:00Z").unwrap();
+        assert_eq!(fresh["terminal"]["encoding"], "shift_jis");
+        assert_eq!(fresh["terminal"]["backspaceSequence"], "controlH");
+        assert_eq!(fresh["terminal"]["deleteSequence"], "delete");
+    }
+
+    #[test]
+    fn unsupported_ble_configs_are_skipped_without_deleting_cloud_records() {
+        let dir = std::env::temp_dir().join(format!("oxide-ble-skip-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [13u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(30);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let scope = BTreeSet::from([
+            SyncResource {
+                kind: "ble".into(),
+                id: "b_name".into(),
+            },
+            SyncResource {
+                kind: "ble".into(),
+                id: "b_mode".into(),
+            },
+        ]);
+        let mut initial = SyncValues::new();
+        test_set(&mut initial, "ble", "b_name", "$present", json!(true));
+        test_set(&mut initial, "ble", "b_name", "name", json!("Name only"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b_name",
+            "configuration",
+            json!({
+                "id": "b_name",
+                "device_name": "Desk Sensor",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "input_line_ending": "none",
+                "output_line_ending": "none",
+                "local_echo": false,
+                "write_without_response": true
+            }),
+        );
+        test_set(&mut initial, "ble", "b_mode", "$present", json!(true));
+        test_set(&mut initial, "ble", "b_mode", "name", json!("Hex sensor"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b_mode",
+            "configuration",
+            json!({
+                "id": "b_mode",
+                "device_mac": "d0:aa:bb:cc:dd:ee",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "send_mode": "hex",
+                "display_mode": "mixed"
+            }),
+        );
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub_path, pub_bytes) = pub_reader.publication(1, 1000).unwrap();
+        session.merge(&pub_path, &pub_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:00:00Z",
+                1000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["excluded"], json!(["b_mode", "b_name"]));
+        assert!(preview["bles"]["merged"].as_object().unwrap().is_empty());
+        assert_eq!(preview["bles"]["deleted"], json!([]));
+        let skipped = preview["skipped"].as_array().unwrap();
+        assert!(skipped.iter().any(|item| {
+            item["kind"] == "ble" && item["id"] == "b_name" && item["reason"] == "ble_device"
+        }));
+        assert!(skipped.iter().any(|item| {
+            item["kind"] == "ble" && item["id"] == "b_mode" && item["reason"] == "unsupported_mode"
+        }));
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub_path, &pub_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:05:00Z",
+                2000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["deleted"], json!([]));
+        assert_eq!(preview["bles"]["excluded"], json!(["b_mode", "b_name"]));
+        let txn2 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let check = SyncReplica::load(desktop.snapshot(), Uuid::from_u128(99)).unwrap();
+        let values = check
+            .materialize(&SyncValues::new(), &check.resources().unwrap())
+            .unwrap();
+        assert_eq!(
+            values[&test_field("ble", "b_name", "configuration")]
+                .decode::<Value>()
+                .unwrap()["device_name"],
+            "Desk Sensor"
+        );
+        assert_eq!(
+            values[&test_field("ble", "b_mode", "configuration")]
+                .decode::<Value>()
+                .unwrap()["send_mode"],
+            "hex"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ble_platform_skip_preserves_previous_applied_baseline() {
+        let dir = std::env::temp_dir().join(format!("oxide-ble-platform-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [15u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(32);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let scope = BTreeSet::from([SyncResource {
+            kind: "ble".into(),
+            id: "b1".into(),
+        }]);
+        let mut initial = SyncValues::new();
+        test_set(&mut initial, "ble", "b1", "$present", json!(true));
+        test_set(&mut initial, "ble", "b1", "name", json!("Bridge"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b1",
+            "configuration",
+            ble_config_fixture(),
+        );
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub1_path, pub1_bytes) = pub_reader.publication(1, 1000).unwrap();
+
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub1_path, &pub1_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:00:00Z",
+                1000,
+            )
+            .unwrap();
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let mut desktop2 = SyncReplica::load(desktop.snapshot(), desktop_actor).unwrap();
+        let mut next_desktop = initial.clone();
+        let mut remote_config = ble_config_fixture();
+        remote_config.as_object_mut().unwrap().remove("device_mac");
+        remote_config["platform_identifier"] = json!("22222222-3333-4444-5555-666666666666");
+        test_set(
+            &mut next_desktop,
+            "ble",
+            "b1",
+            "configuration",
+            remote_config,
+        );
+        desktop2
+            .capture_local(&initial, &next_desktop, &scope)
+            .unwrap();
+        let mut pub_reader2 =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop2.snapshot()).unwrap();
+        let (pub2_path, pub2_bytes) = pub_reader2.publication(2, 2000).unwrap();
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub2_path, &pub2_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![local_ble("c0:aa:bb:cc:dd:ee", "Bridge")],
+                "2026-12-01T00:05:00Z",
+                2000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["outgoing"], json!([]));
+        let merged = &preview["bles"]["merged"]["b1"]["configuration"];
+        assert_eq!(
+            merged["platform_identifier"],
+            "22222222-3333-4444-5555-666666666666"
+        );
+        assert!(merged["device_mac"].is_null());
+
+        let txn2 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        let preserved: Value = session.store.effective()[&test_field("ble", "b1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(preserved["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(
+            preserved["platform_identifier"],
+            "11111111-2222-3333-4444-555555555555"
+        );
+        drop(session);
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn2),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub2_path, &pub2_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![local_ble("c0:aa:bb:cc:dd:ee", "Bridge")],
+                "2026-12-01T00:10:00Z",
+                3000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["outgoing"], json!([]));
+        assert_eq!(preview["bles"]["deleted"], json!([]));
+        drop(session);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ble_conflict_resolution_keeps_the_selected_identity_pair() {
+        let dir = std::env::temp_dir().join(format!("oxide-ble-conflict-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [14u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(31);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let scope = BTreeSet::from([SyncResource {
+            kind: "ble".into(),
+            id: "b1".into(),
+        }]);
+        let mut initial = SyncValues::new();
+        test_set(&mut initial, "ble", "b1", "$present", json!(true));
+        test_set(&mut initial, "ble", "b1", "name", json!("Bridge"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b1",
+            "configuration",
+            json!({
+                "id": "b1",
+                "device_mac": "c0:aa:bb:cc:dd:ee",
+                "device_name": "Bridge",
+                "platform_identifier": "11111111-2222-3333-4444-555555555555",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "delete",
+                    "deleteSequence": "csi3Tilde"
+                },
+                "input_line_ending": "none",
+                "output_line_ending": "none",
+                "local_echo": false,
+                "write_without_response": true
+            }),
+        );
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub1_path, pub1_bytes) = pub_reader.publication(1, 1000).unwrap();
+
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub1_path, &pub1_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:00:00Z",
+                1000,
+            )
+            .unwrap();
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let mut desktop2 = SyncReplica::load(desktop.snapshot(), desktop_actor).unwrap();
+        let mut next_desktop = initial.clone();
+        test_set(
+            &mut next_desktop,
+            "ble",
+            "b1",
+            "configuration",
+            json!({
+                "id": "b1",
+                "device_mac": "d0:aa:bb:cc:dd:ee",
+                "device_name": "Bridge",
+                "platform_identifier": "22222222-3333-4444-5555-666666666666",
+                "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "terminal": {
+                    "encoding": "utf-8",
+                    "backspaceSequence": "controlH"
+                },
+                "input_line_ending": "none",
+                "output_line_ending": "none",
+                "local_echo": false,
+                "write_without_response": true
+            }),
+        );
+        desktop2
+            .capture_local(&initial, &next_desktop, &scope)
+            .unwrap();
+        let mut pub_reader2 =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop2.snapshot()).unwrap();
+        let (pub2_path, pub2_bytes) = pub_reader2.publication(2, 2000).unwrap();
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub2_path, &pub2_bytes).unwrap();
+        let mut edited = local_ble("c0:aa:bb:cc:dd:ee", "Bridge");
+        edited.encoding = "gbk".into();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![edited],
+                "2026-12-01T00:05:00Z",
+                2000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        let conflicts = preview["conflicts"].as_array().unwrap();
+        assert_eq!(conflicts.len(), 1);
+        let conflict = &conflicts[0];
+        assert_eq!(conflict["kind"], "ble");
+        assert_eq!(conflict["field"], "configuration");
+        let phone_candidate = conflict["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["phone"] == true)
+            .unwrap();
+        let token = conflict["token"].as_str().unwrap().to_string();
+        let operation = phone_candidate["operation"].as_str().unwrap().to_string();
+        session.resolve(&token, &operation).unwrap();
+        let txn2 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        drop(session);
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn2),
+        )
+        .unwrap();
+        let (upload_path, upload_bytes) = store.pending().unwrap();
+        let mut verifier = Reader::for_device(pw.into(), Uuid::from_u128(99));
+        let snap = verifier.decode_snapshot(upload_path, upload_bytes).unwrap();
+        let check = SyncReplica::load(snap, Uuid::from_u128(99)).unwrap();
+        let values = check
+            .materialize(&SyncValues::new(), &check.resources().unwrap())
+            .unwrap();
+        let config: Value = values[&test_field("ble", "b1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(config["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(
+            config["platform_identifier"],
+            "11111111-2222-3333-4444-555555555555"
+        );
+        assert_eq!(config["terminal"]["encoding"], "gbk");
+        assert_eq!(config["terminal"]["backspaceSequence"], "controlH");
+        assert!(config["terminal"].get("deleteSequence").is_none());
         fs::remove_dir_all(dir).unwrap();
     }
 }

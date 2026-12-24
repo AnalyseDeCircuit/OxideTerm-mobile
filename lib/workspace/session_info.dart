@@ -2,7 +2,7 @@ import 'host_profile.dart';
 
 enum ConnectionStatus { connected, disconnected, connecting }
 
-enum SessionProtocol { ssh, mosh, telnet }
+enum SessionProtocol { ssh, mosh, telnet, ble }
 
 class StagedFileInfo {
   const StagedFileInfo({

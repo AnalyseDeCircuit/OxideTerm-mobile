@@ -4,6 +4,7 @@ import '../design/app_palette.dart';
 import '../design/components.dart';
 import '../design/page_parts.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/session_info.dart';
@@ -174,6 +175,7 @@ class HostsBody extends StatelessWidget {
     required this.palette,
     this.telnetProfiles = const [],
     this.moshProfiles = const [],
+    this.bleProfiles = const [],
     this.sessions = const [],
     this.tunnels = const [],
     this.groupId,
@@ -186,12 +188,15 @@ class HostsBody extends StatelessWidget {
     this.onManageTelnet,
     this.onConnectMosh,
     this.onManageMosh,
+    this.onConnectBle,
+    this.onManageBle,
     this.onSession,
     this.onCloseSession,
   });
   final List<HostProfile> hosts;
   final List<TelnetProfile> telnetProfiles;
   final List<MoshProfile> moshProfiles;
+  final List<BleProfile> bleProfiles;
   final List<HostGroup> groups;
   final List<TerminalSessionInfo> sessions;
   final List<Widget> tunnels;
@@ -202,6 +207,7 @@ class HostsBody extends StatelessWidget {
   final ValueChanged<HostProfile>? onConnect, onManage;
   final ValueChanged<TelnetProfile>? onConnectTelnet, onManageTelnet;
   final ValueChanged<MoshProfile>? onConnectMosh, onManageMosh;
+  final ValueChanged<BleProfile>? onConnectBle, onManageBle;
   final ValueChanged<TerminalSessionInfo>? onSession, onCloseSession;
   @override
   Widget build(BuildContext context) {
@@ -239,10 +245,26 @@ class HostsBody extends StatelessWidget {
                       .contains(lowerQuery)),
         )
         .toList();
+    final filteredBle = bleProfiles
+        .where(
+          (b) =>
+              (groupId == null || b.groupId == groupId) &&
+              (lowerQuery.isEmpty ||
+                  '${b.name} ${b.deviceId} ${b.deviceName} ${b.serviceUuid} ${groups.where((g) => g.id == b.groupId).firstOrNull?.name ?? ''} ble'
+                      .toLowerCase()
+                      .contains(lowerQuery)),
+        )
+        .toList();
     final totalSaved =
-        hosts.length + moshProfiles.length + telnetProfiles.length;
+        hosts.length +
+        moshProfiles.length +
+        telnetProfiles.length +
+        bleProfiles.length;
     final totalFiltered =
-        filtered.length + filteredMosh.length + filteredTelnet.length;
+        filtered.length +
+        filteredMosh.length +
+        filteredTelnet.length +
+        filteredBle.length;
     final rows = <Widget>[
       for (final host in filtered)
         ResourceRow(
@@ -287,6 +309,22 @@ class HostsBody extends StatelessWidget {
               ? null
               : () => onConnectTelnet!(telnet),
           onMenu: onManageTelnet == null ? null : () => onManageTelnet!(telnet),
+        ),
+      for (final ble in filteredBle)
+        ResourceRow(
+          name: ble.name,
+          badge: 'BLE',
+          detail: ble.needsBinding
+              ? s.bleDeviceRequired
+              : [
+                  ble.deviceName.isEmpty ? ble.deviceId : ble.deviceName,
+                  if (groupId == null) groupName(ble.groupId),
+                  ble.encoding.label,
+                ].join(' · '),
+          icon: 'terminal',
+          palette: p,
+          onTap: onConnectBle == null ? null : () => onConnectBle!(ble),
+          onMenu: onManageBle == null ? null : () => onManageBle!(ble),
         ),
     ];
     return ListView(
