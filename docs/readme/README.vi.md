@@ -58,8 +58,8 @@ OxideTerm Mobile là ứng dụng đồng hành trên iOS, iPadOS và Android th
 
 ## Cài đặt
 
-- **Android (ARM64)**: Tải [OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk) hoặc xem [tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases).
-- <a id="ios-install"></a>**iOS / iPadOS**: Tải [IPA chưa ký](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-ios-unsigned.ipa) và ký bằng Apple ID của bạn qua AltStore, SideStore hoặc Sideloadly trước khi cài đặt.
+- **Android**: Tải tệp APK đã ký `arm64-v8a` (hoặc `armeabi-v7a` / `x86_64`) từ [phiên bản mới nhất](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest), hoặc xem [tất cả phiên bản](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases).
+- **iOS / iPadOS**: Tải tệp IPA chưa ký từ [phiên bản mới nhất](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest) và cài đặt qua TrollStore, hoặc ký bằng Apple ID của bạn qua AltStore, SideStore hay Sideloadly.
 
 <a id="desktop-sync"></a>
 

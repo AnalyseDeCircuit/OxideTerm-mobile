@@ -58,8 +58,8 @@ OxideTerm Mobile은 Flutter와 Rust로 만든 [OxideTerm](https://github.com/Ana
 
 ## 설치
 
-- **Android (ARM64)**: [OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk)을 다운로드하거나 [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)을 확인하세요.
-- <a id="ios-install"></a>**iOS / iPadOS**: [서명되지 않은 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-ios-unsigned.ipa)를 다운로드하고 AltStore, SideStore 또는 Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
+- **Android**: [최신 릴리스](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)에서 서명된 `arm64-v8a` APK(또는 `armeabi-v7a` / `x86_64`)를 다운로드하거나 [모든 버전](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)을 확인하세요.
+- **iOS / iPadOS**: [최신 릴리스](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)에서 서명되지 않은 IPA를 다운로드하여 TrollStore로 설치하거나, AltStore, SideStore, Sideloadly에서 본인의 Apple ID로 서명한 뒤 설치하세요.
 
 <a id="desktop-sync"></a>
 

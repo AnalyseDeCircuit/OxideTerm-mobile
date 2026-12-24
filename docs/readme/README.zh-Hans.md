@@ -58,8 +58,8 @@ OxideTerm Mobile 是 [OxideTerm](https://github.com/AnalyseDeCircuit/oxideterm) 
 
 ## 下载与安装
 
-- **Android（ARM64）**：下载 [OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk)，或查看[全部版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)。
-- <a id="ios-install"></a>**iOS / iPadOS**：下载[未签名 IPA](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-ios-unsigned.ipa)，导入 AltStore、SideStore 或 Sideloadly，用自己的 Apple ID 签名后安装。
+- **Android**：从[最新版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)下载已签名的 `arm64-v8a` APK（或 `armeabi-v7a` / `x86_64`），也可查看[全部版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases)。
+- **iOS / iPadOS**：从[最新版本](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest)下载未签名 IPA，通过 TrollStore 安装，或导入 AltStore、SideStore、Sideloadly 用自己的 Apple ID 签名后安装。
 
 <a id="desktop-sync"></a>
 

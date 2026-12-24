@@ -58,8 +58,8 @@ OxideTerm Mobile es la aplicación compañera para iOS, iPadOS y Android de la f
 
 ## Instalación
 
-- **Android (ARM64)**: Descarga [OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-android-arm64-v8a.apk) o consulta [todas las versiones](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases).
-- <a id="ios-install"></a>**iOS / iPadOS**: Descarga la [IPA sin firmar](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/download/v0.1.3/OxideTerm-Mobile-v0.1.3-ios-unsigned.ipa) y fírmala con tu Apple ID en AltStore, SideStore o Sideloadly antes de instalarla.
+- **Android**: Descarga el APK firmado `arm64-v8a` (o `armeabi-v7a` / `x86_64`) desde la [última versión](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest), o consulta [todas las versiones](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases).
+- **iOS / iPadOS**: Descarga la IPA sin firmar desde la [última versión](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/releases/latest) e instálala con TrollStore, o fírmala con tu Apple ID en AltStore, SideStore o Sideloadly.
 
 <a id="desktop-sync"></a>
 
