@@ -383,27 +383,36 @@ String _syncedBleDeviceId(Map cfg) {
   return id.isEmpty || !isBleDeviceIdForCurrentPlatform(id) ? '' : id;
 }
 
-/// Hides BLE rows whose identifiers cannot be used on this platform and
-/// reports them in the skipped section without changing the native preview.
+Map<String, String?> _unsupportedMergedBles(Map<String, dynamic> bles) {
+  final rows = bles['merged'];
+  final invalid = <String, String?>{};
+  if (rows is! Map) return invalid;
+  for (final entry in rows.entries) {
+    final fields = entry.value;
+    if (fields is! Map) continue;
+    final cfg = fields['configuration'];
+    if (cfg is Map && _syncedBleDeviceId(cfg).isEmpty) {
+      invalid[entry.key.toString()] = fields['name'] as String?;
+    }
+  }
+  return invalid;
+}
+
+/// IDs of merged BLE profiles whose applied identity cannot be used here.
+Set<String> platformSkippedBleIds(Map<String, dynamic>? preview) {
+  final rawBles = preview?['bles'];
+  if (rawBles is! Map) return const {};
+  return _unsupportedMergedBles(rawBles.cast<String, dynamic>()).keys.toSet();
+}
+
+/// Hides BLE rows whose applied identifiers cannot be used on this platform
+/// and reports them in the skipped section without changing the native preview.
 Map<String, dynamic>? platformVisiblePreview(Map<String, dynamic>? preview) {
   if (preview == null) return null;
   final rawBles = preview['bles'];
   if (rawBles is! Map) return preview;
   final bles = rawBles.cast<String, dynamic>();
-  final invalid = <String, String?>{};
-  for (final section in const ['cloud', 'merged', 'local']) {
-    final rows = bles[section];
-    if (rows is! Map) continue;
-    for (final entry in rows.entries) {
-      final fields = entry.value;
-      if (fields is! Map) continue;
-      final cfg = fields['configuration'];
-      if (cfg is Map && _syncedBleDeviceId(cfg).isEmpty) {
-        final id = entry.key.toString();
-        invalid.putIfAbsent(id, () => fields['name'] as String?);
-      }
-    }
-  }
+  final invalid = _unsupportedMergedBles(bles);
   if (invalid.isEmpty) return preview;
   final updated = Map<String, dynamic>.from(bles);
   for (final section in const ['cloud', 'merged', 'local']) {

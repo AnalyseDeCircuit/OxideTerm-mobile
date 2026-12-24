@@ -560,8 +560,47 @@ void main() {
         'ble_device',
       );
       expect(skipped.where((item) => item['id'] == 'b_native'), hasLength(1));
+      expect(platformSkippedBleIds(preview), {'b4'});
     },
   );
+
+  test('platformVisiblePreview keeps comparison rows when the applied config is usable', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final identifierOnly = {
+      'name': 'Phone sensor',
+      'configuration': {
+        'platform_identifier': '11111111-2222-3333-4444-555555555555',
+        'service_uuid': _uartService,
+      },
+    };
+    final androidRow = {
+      'name': 'Desk sensor',
+      'configuration': {
+        'device_mac': 'd0:aa:bb:cc:dd:ee',
+        'service_uuid': _uartService,
+        'terminal': {'encoding': 'gbk'},
+      },
+    };
+    final preview = <String, dynamic>{
+      'bles': {
+        'cloud': {'b4': identifierOnly},
+        'merged': {'b4': androidRow},
+        'local': {'b4': androidRow},
+      },
+      'skipped': <dynamic>[],
+    };
+    final visible = platformVisiblePreview(preview)!;
+    final bles = visible['bles'] as Map;
+    expect((bles['cloud'] as Map).containsKey('b4'), isTrue);
+    expect((bles['merged'] as Map).containsKey('b4'), isTrue);
+    expect((bles['local'] as Map).containsKey('b4'), isTrue);
+    expect(
+      (visible['skipped'] as List).where((item) => (item as Map)['id'] == 'b4'),
+      isEmpty,
+    );
+    expect(platformSkippedBleIds(preview), isEmpty);
+  });
 
   test('syncBleUpdates drops out-of-range MTU like the native view', () async {
     SharedPreferencesAsyncPlatform.instance =

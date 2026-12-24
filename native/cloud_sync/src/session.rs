@@ -1998,6 +1998,7 @@ impl Session {
         applied_telnets: BTreeSet<String>,
         applied_moshes: BTreeSet<String>,
         applied_bles: BTreeSet<String>,
+        excluded_bles: BTreeSet<String>,
         now: i64,
         transaction: uuid::Uuid,
     ) -> Result<()> {
@@ -2051,13 +2052,16 @@ impl Session {
             "quick_command" => applied_commands.contains(&f.resource.id),
             "telnet" => applied_telnets.contains(&f.resource.id),
             "mosh" => applied_moshes.contains(&f.resource.id),
-            "ble" => applied_bles.contains(&f.resource.id),
+            "ble" => {
+                applied_bles.contains(&f.resource.id) && !excluded_bles.contains(&f.resource.id)
+            }
             _ => false,
         });
         values.retain(|f, _| {
             !self
                 .excluded
                 .contains_key(&(f.resource.kind.clone(), f.resource.id.clone()))
+                && !(f.resource.kind == "ble" && excluded_bles.contains(&f.resource.id))
         });
         projection("connection", &values)?;
         projection("forward", &values)?;
@@ -2069,6 +2073,7 @@ impl Session {
             if self
                 .excluded
                 .contains_key(&(f.resource.kind.clone(), f.resource.id.clone()))
+                || (f.resource.kind == "ble" && excluded_bles.contains(&f.resource.id))
             {
                 values.insert(f.clone(), v.clone());
             }
@@ -2517,6 +2522,7 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
+                BTreeSet::new(),
                 1000,
                 txn1,
             )
@@ -2646,6 +2652,7 @@ mod tests {
                 BTreeSet::from(["h1".into()]),
                 BTreeSet::from(["f1".into()]),
                 BTreeSet::from(["c1".into(), "c_mobile".into()]),
+                BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
@@ -2959,6 +2966,7 @@ mod tests {
                 BTreeSet::from(["t1".into()]),
                 BTreeSet::from(["m1".into()]),
                 BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
                 1000,
                 txn1,
             )
@@ -3071,6 +3079,7 @@ mod tests {
                 BTreeSet::from(["t1".into(), "t_mobile".into()]),
                 BTreeSet::from(["m1".into()]),
                 BTreeSet::from(["b1".into(), "b_mobile".into()]),
+                BTreeSet::new(),
                 2000,
                 txn2,
             )
@@ -3309,6 +3318,7 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
+                BTreeSet::new(),
                 1000,
                 txn1,
             )
@@ -3349,6 +3359,7 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::new(),
+                BTreeSet::new(),
                 2000,
                 txn2,
             )
@@ -3372,6 +3383,169 @@ mod tests {
                 .unwrap()["send_mode"],
             "hex"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ble_platform_skip_preserves_previous_applied_baseline() {
+        let dir = std::env::temp_dir().join(format!("oxide-ble-platform-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let key = [15u8; 32];
+        let pw = b"test-password".to_vec();
+        let desktop_actor = Uuid::from_u128(32);
+        let mut desktop = SyncReplica::new(desktop_actor);
+        let scope = BTreeSet::from([SyncResource {
+            kind: "ble".into(),
+            id: "b1".into(),
+        }]);
+        let mut initial = SyncValues::new();
+        test_set(&mut initial, "ble", "b1", "$present", json!(true));
+        test_set(&mut initial, "ble", "b1", "name", json!("Bridge"));
+        test_set(
+            &mut initial,
+            "ble",
+            "b1",
+            "configuration",
+            ble_config_fixture(),
+        );
+        desktop
+            .capture_local(&SyncValues::new(), &initial, &scope)
+            .unwrap();
+        let mut pub_reader =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop.snapshot()).unwrap();
+        let (pub1_path, pub1_bytes) = pub_reader.publication(1, 1000).unwrap();
+
+        let store = ReplicaStore::open(&dir.join("phone"), key.into(), pw.clone().into()).unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub1_path, &pub1_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                "2026-12-01T00:00:00Z",
+                1000,
+            )
+            .unwrap();
+        let txn1 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
+                1000,
+                txn1,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        drop(session);
+
+        let mut desktop2 = SyncReplica::load(desktop.snapshot(), desktop_actor).unwrap();
+        let mut next_desktop = initial.clone();
+        let mut remote_config = ble_config_fixture();
+        remote_config.as_object_mut().unwrap().remove("device_mac");
+        remote_config["platform_identifier"] = json!("22222222-3333-4444-5555-666666666666");
+        test_set(
+            &mut next_desktop,
+            "ble",
+            "b1",
+            "configuration",
+            remote_config,
+        );
+        desktop2
+            .capture_local(&initial, &next_desktop, &scope)
+            .unwrap();
+        let mut pub_reader2 =
+            Reader::restore(pw.clone().into(), desktop_actor, desktop2.snapshot()).unwrap();
+        let (pub2_path, pub2_bytes) = pub_reader2.publication(2, 2000).unwrap();
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn1),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub2_path, &pub2_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![local_ble("c0:aa:bb:cc:dd:ee", "Bridge")],
+                "2026-12-01T00:05:00Z",
+                2000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["outgoing"], json!([]));
+        let merged = &preview["bles"]["merged"]["b1"]["configuration"];
+        assert_eq!(
+            merged["platform_identifier"],
+            "22222222-3333-4444-5555-666666666666"
+        );
+        assert!(merged["device_mac"].is_null());
+
+        let txn2 = Uuid::new_v4();
+        session
+            .commit(
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::from(["b1".into()]),
+                2000,
+                txn2,
+            )
+            .unwrap();
+        assert!(session.store.pending().is_none());
+        let preserved: Value = session.store.effective()[&test_field("ble", "b1", "configuration")]
+            .decode()
+            .unwrap();
+        assert_eq!(preserved["device_mac"], "c0:aa:bb:cc:dd:ee");
+        assert_eq!(
+            preserved["platform_identifier"],
+            "11111111-2222-3333-4444-555555555555"
+        );
+        drop(session);
+
+        let store = ReplicaStore::open_after_apply(
+            &dir.join("phone"),
+            key.into(),
+            pw.clone().into(),
+            Some(txn2),
+        )
+        .unwrap();
+        let mut session = Session::new(store);
+        session.merge(&pub2_path, &pub2_bytes).unwrap();
+        session
+            .capture(
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![local_ble("c0:aa:bb:cc:dd:ee", "Bridge")],
+                "2026-12-01T00:10:00Z",
+                3000,
+            )
+            .unwrap();
+        let preview = session.preview().unwrap();
+        assert_eq!(preview["bles"]["outgoing"], json!([]));
+        assert_eq!(preview["bles"]["deleted"], json!([]));
+        drop(session);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -3443,6 +3617,7 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
                 1000,
                 txn1,
             )
@@ -3528,6 +3703,7 @@ mod tests {
                 BTreeSet::new(),
                 BTreeSet::new(),
                 BTreeSet::from(["b1".into()]),
+                BTreeSet::new(),
                 2000,
                 txn2,
             )

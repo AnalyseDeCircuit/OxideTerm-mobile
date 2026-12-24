@@ -86,6 +86,7 @@ class CloudSyncWorker {
     Iterable<String> telnetIds = const [],
     Iterable<String> moshIds = const [],
     Iterable<String> bleIds = const [],
+    Iterable<String> excludedBleIds = const [],
     Map<String, String> passwords = const {},
   }) async {
     await _ask('prepare', (
@@ -95,6 +96,7 @@ class CloudSyncWorker {
       telnetIds.toList(),
       moshIds.toList(),
       bleIds.toList(),
+      excludedBleIds.toList(),
       passwords,
       transaction,
     ));
@@ -208,10 +210,12 @@ Future<void> _serve(_Start start) async {
               telnetIds,
               moshIds,
               bleIds,
+              excludedBleIds,
               passwords,
               txn,
             ) = args
                 as (
+                  List<String>,
                   List<String>,
                   List<String>,
                   List<String>,
@@ -230,6 +234,7 @@ Future<void> _serve(_Start start) async {
               appliedTelnets: telnetIds,
               appliedMoshes: moshIds,
               appliedBles: bleIds,
+              excludedBles: excludedBleIds,
               passwords: passwords,
             );
           case 'finish':

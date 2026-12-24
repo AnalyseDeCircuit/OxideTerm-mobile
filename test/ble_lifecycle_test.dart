@@ -1089,24 +1089,35 @@ void main() {
         ],
         theme: settings.palette.theme,
         home: Scaffold(
-          body: ProtocolProfileMenuSheet(
-            title: 'BLE',
-            badge: 'BLE',
-            groupId: null,
-            workspace: workspace,
-            palette: settings.palette,
-            transparency: 0,
-            onAssignGroup: (_) async {
-              attempts++;
-              throw StateError('persist failed');
-            },
-            onTerminal: () {},
-            onEdit: () {},
-            onRemove: () async {},
+          body: Builder(
+            builder: (context) => ActionButton(
+              label: 'Open',
+              palette: settings.palette,
+              onPressed: () => showDesignSheet<void>(
+                context,
+                palette: settings.palette,
+                builder: (_) => ProtocolProfileMenuSheet(
+                  title: 'BLE',
+                  badge: 'BLE',
+                  groupId: null,
+                  workspace: workspace,
+                  palette: settings.palette,
+                  transparency: 0,
+                  onAssignGroup: (_) async {
+                    attempts++;
+                    throw StateError('persist failed');
+                  },
+                  onTerminal: () {},
+                  onEdit: () {},
+                  onRemove: () async {},
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
+    await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final strings = AppLocalizations.of(
       tester.element(find.byType(ProtocolProfileMenuSheet)),
@@ -1115,7 +1126,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(attempts, 1);
     expect(find.byType(ProtocolProfileMenuSheet), findsOneWidget);
-    expect(find.text(strings.saveFailed), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ProtocolProfileMenuSheet),
+        matching: find.text(strings.saveFailed),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 }

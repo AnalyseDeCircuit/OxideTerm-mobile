@@ -106,6 +106,8 @@ enum Command {
         applied_moshes: BTreeSet<String>,
         #[serde(default)]
         applied_bles: BTreeSet<String>,
+        #[serde(default)]
+        excluded_bles: BTreeSet<String>,
         now: i64,
         transaction: uuid::Uuid,
     },
@@ -163,6 +165,7 @@ extern "C" fn oxide_replica_command(
                 applied_telnets,
                 applied_moshes,
                 applied_bles,
+                excluded_bles,
                 now,
                 transaction,
             } => {
@@ -176,6 +179,7 @@ extern "C" fn oxide_replica_command(
                     applied_telnets,
                     applied_moshes,
                     applied_bles,
+                    excluded_bles,
                     now,
                     transaction,
                 )?;

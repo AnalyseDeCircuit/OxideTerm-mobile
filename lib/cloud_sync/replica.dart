@@ -167,6 +167,7 @@ class NativeReplica {
     Iterable<String> appliedTelnets = const [],
     Iterable<String> appliedMoshes = const [],
     Iterable<String> appliedBles = const [],
+    Iterable<String> excludedBles = const [],
     Map<String, String> passwords = const {},
   }) => _call({
     'op': 'commit',
@@ -177,6 +178,7 @@ class NativeReplica {
     'applied_telnets': appliedTelnets.toList(),
     'applied_moshes': appliedMoshes.toList(),
     'applied_bles': appliedBles.toList(),
+    'excluded_bles': excludedBles.toList(),
     'now': now.millisecondsSinceEpoch,
     'transaction': transaction,
   });
