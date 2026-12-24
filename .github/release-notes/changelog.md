@@ -2,6 +2,20 @@
 
 Releases are listed newest first. The release workflow extracts the matching `## <version>` section into the GitHub Release body.
 
+## 0.1.3
+
+### 中文
+
+- **低功耗蓝牙（BLE）串口终端**：新建连接时选择 BLE，扫描附近的设备，选择支持通知和写入的 GATT 服务，即可在终端收发文本。可按设备设置编码、收发换行符、本地回显和 MTU。[#4](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/pull/4)
+- **BLE 配置同步**：在 iPhone 或 iPad 上首次打开同步来的 BLE 连接时，按提示扫描并绑定本机外设。本机的蓝牙标识和设备名称不会覆盖云端记录，未修改的终端选项仍可继承桌面端全局设置。
+- **阿里云 OSS**：修复通过 S3 兼容接口上传同步快照时，因 OSS 不支持条件写入而导致的失败。同步出错时，现在会区分网络故障、服务端错误和存储服务不支持的操作。[#3](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues/3)
+
+### English
+
+- **Bluetooth Low Energy (BLE) serial terminal**: Choose BLE when creating a connection, scan for a nearby device, and select a GATT service with notify and write support to send and receive text. Set the encoding, input and output line endings, local echo, and MTU per device. [#4](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/pull/4)
+- **BLE profile sync**: On iPhone and iPad, scan and bind the local peripheral the first time you open a synced BLE profile. Its local identifier and name stay on the device. Unchanged terminal options can still inherit desktop defaults.
+- **Alibaba Cloud OSS**: Fixed sync snapshot uploads failing because the OSS S3-compatible API rejected conditional writes. Sync errors now distinguish network failures, server errors, and unsupported storage operations. [#3](https://github.com/AnalyseDeCircuit/OxideTerm-mobile/issues/3)
+
 ## 0.1.2
 
 ### 中文
