@@ -280,6 +280,21 @@ class Credentials extends ChangeNotifier {
         : null;
   }
 
+  Future<void> saveProxyPassword(String hostId, String? password) =>
+      _serial(() async {
+        final key = 'proxy_password:$hostId';
+        if (password == null || password.isEmpty) {
+          await storage.delete(key: key);
+        } else {
+          await storage.write(key: key, value: password);
+        }
+      });
+
+  Future<String?> proxyPassword(String hostId) async {
+    await _pending;
+    return storage.read(key: 'proxy_password:$hostId');
+  }
+
   /// Serialize with interactive saves. An upload must still describe the
   /// reviewed passwords, even if the workspace itself has not changed.
   Future<void> applyPasswords(

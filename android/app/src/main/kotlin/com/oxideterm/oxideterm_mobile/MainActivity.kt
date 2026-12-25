@@ -1,7 +1,9 @@
 package com.oxideterm.oxideterm_mobile
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
@@ -9,6 +11,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,6 +23,8 @@ import kotlin.math.roundToInt
 class MainActivity : FlutterFragmentActivity() {
     private var photoChannel: MethodChannel? = null
     private var photoReply: MethodChannel.Result? = null
+    private var keepAliveChannel: MethodChannel? = null
+    private var systemChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -45,12 +51,87 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+        keepAliveChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.oxideterm.oxidetermMobile/keep_alive",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "update" -> {
+                        val title = call.argument<String>("title") ?: "OxideTerm"
+                        val body = call.argument<String>("body") ?: ""
+                        val intent = Intent(this, ConnectionKeepAliveService::class.java).apply {
+                            action = ConnectionKeepAliveService.ACTION_START_OR_UPDATE
+                            putExtra(ConnectionKeepAliveService.EXTRA_TITLE, title)
+                            putExtra(ConnectionKeepAliveService.EXTRA_BODY, body)
+                        }
+                        try {
+                            ContextCompat.startForegroundService(this, intent)
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.success(null)
+                        }
+                    }
+                    "stop" -> {
+                        try {
+                            stopService(Intent(this, ConnectionKeepAliveService::class.java))
+                        } catch (_: Exception) {
+                            // Ignore if service was not running.
+                        }
+                        result.success(null)
+                    }
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                notificationPermissionRequest,
+                            )
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        systemChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.oxideterm.oxidetermMobile/system",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method != "openUrl") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val raw = call.argument<String>("url")
+                val uri = raw?.let { Uri.parse(it) }
+                if (uri == null || (uri.scheme != "http" && uri.scheme != "https")) {
+                    result.success(false)
+                    return@setMethodCallHandler
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    result.success(true)
+                } catch (_: ActivityNotFoundException) {
+                    result.success(false)
+                }
+            }
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         photoChannel?.setMethodCallHandler(null)
         photoChannel = null
         photoReply = null
+        keepAliveChannel?.setMethodCallHandler(null)
+        keepAliveChannel = null
+        systemChannel?.setMethodCallHandler(null)
+        systemChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -121,5 +202,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     private companion object {
         const val terminalPhotoRequest = 0x4F58
+        const val notificationPermissionRequest = 0x4F59
     }
 }

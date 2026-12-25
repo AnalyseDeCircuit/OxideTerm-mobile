@@ -1,5 +1,55 @@
 enum Authentication { key, password, keyboardInteractive }
 
+enum ProxyType { none, http, socks5 }
+
+/// Optional HTTP CONNECT or SOCKS5 proxy for establishing an SSH TCP socket.
+/// Proxy passwords are stored separately in the system keystore, never in JSON.
+class SshProxyConfig {
+  const SshProxyConfig({
+    required this.type,
+    required this.host,
+    required this.port,
+    this.username,
+  });
+
+  final ProxyType type;
+  final String host;
+  final int port;
+  final String? username;
+
+  bool get valid =>
+      type != ProxyType.none &&
+      host.trim().isNotEmpty &&
+      port >= 1 &&
+      port <= 65535;
+
+  String get summary {
+    final proto = switch (type) {
+      ProxyType.http => 'HTTP',
+      ProxyType.socks5 => 'SOCKS5',
+      ProxyType.none => '',
+    };
+    final endpoint = host.contains(':') && !host.startsWith('[')
+        ? '[$host]:$port'
+        : '$host:$port';
+    return '$proto · $endpoint';
+  }
+
+  Map<String, Object?> toJson() => {
+    'type': type.name,
+    'host': host,
+    'port': port,
+    if (username != null && username!.isNotEmpty) 'username': username,
+  };
+
+  factory SshProxyConfig.fromJson(Map<String, dynamic> data) => SshProxyConfig(
+    type: ProxyType.values.byName(data['type'] as String),
+    host: data['host'] as String,
+    port: data['port'] as int,
+    username: data['username'] as String?,
+  );
+}
+
 class HostProfile {
   const HostProfile({
     required this.id,
@@ -12,6 +62,7 @@ class HostProfile {
     this.keyId,
     this.jumpHostId,
     this.proxyChain = const [],
+    this.proxy,
     this.useEmptyPassword = false,
   });
 
@@ -25,6 +76,7 @@ class HostProfile {
   final String? keyId;
   final String? jumpHostId;
   final List<JumpHop> proxyChain;
+  final SshProxyConfig? proxy;
   final bool useEmptyPassword;
 
   String get endpoint {
@@ -53,6 +105,7 @@ class HostProfile {
     keyId: key,
     jumpHostId: jumpHostId,
     proxyChain: hops,
+    proxy: proxy,
     useEmptyPassword: useEmptyPassword,
   );
 
@@ -68,6 +121,7 @@ class HostProfile {
     'jumpHostId': jumpHostId,
     if (proxyChain.isNotEmpty)
       'proxyChain': proxyChain.map((hop) => hop.toJson()).toList(),
+    if (proxy != null && proxy!.valid) 'proxy': proxy!.toJson(),
     'useEmptyPassword': useEmptyPassword,
   };
 
@@ -88,6 +142,9 @@ class HostProfile {
         (hop) => JumpHop.fromJson(hop as Map<String, dynamic>),
       ),
     ),
+    proxy: data['proxy'] is Map<String, dynamic>
+        ? SshProxyConfig.fromJson(data['proxy'] as Map<String, dynamic>)
+        : null,
     useEmptyPassword: data['useEmptyPassword'] as bool,
   );
 }

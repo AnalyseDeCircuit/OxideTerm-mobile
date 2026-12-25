@@ -79,10 +79,16 @@ class _HostEditorState extends State<HostEditor> {
       _address = TextEditingController(),
       _port = TextEditingController(text: '22'),
       _user = TextEditingController(),
-      _password = TextEditingController();
+      _password = TextEditingController(),
+      _proxyHost = TextEditingController(),
+      _proxyPort = TextEditingController(text: '1080'),
+      _proxyUser = TextEditingController(),
+      _proxyPassword = TextEditingController();
   final _newGroup = TextEditingController();
   final _newGroupFocus = FocusNode();
   Authentication _auth = Authentication.key;
+  ProxyType _proxyType = ProxyType.none;
+  bool _proxyPasswordTouched = false;
   String? _group, _key, _jump, _error;
   List<JumpHop> _hops = const [];
   final Map<String, HopPassword> _hopPasswords = {};
@@ -115,6 +121,12 @@ class _HostEditorState extends State<HostEditor> {
       _key = h.keyId;
       _jump = h.jumpHostId;
       _hops = h.proxyChain;
+      if (h.proxy case final proxy? when proxy.valid) {
+        _proxyType = proxy.type;
+        _proxyHost.text = proxy.host;
+        _proxyPort.text = '${proxy.port}';
+        _proxyUser.text = proxy.username ?? '';
+      }
       _empty = h.useEmptyPassword;
       _askPassword = !widget.passwordSaved && !_empty;
     }
@@ -130,7 +142,18 @@ class _HostEditorState extends State<HostEditor> {
   @override
   void dispose() {
     _hopPasswords.clear();
-    for (final c in [_name, _address, _port, _user, _password, _newGroup]) {
+    for (final c in [
+      _name,
+      _address,
+      _port,
+      _user,
+      _password,
+      _proxyHost,
+      _proxyPort,
+      _proxyUser,
+      _proxyPassword,
+      _newGroup,
+    ]) {
       c.clear();
       c.dispose();
     }
@@ -143,6 +166,18 @@ class _HostEditorState extends State<HostEditor> {
     final address = rawAddress.startsWith('[') && rawAddress.endsWith(']')
         ? rawAddress.substring(1, rawAddress.length - 1)
         : rawAddress;
+    SshProxyConfig? proxy;
+    if (_proxyType != ProxyType.none) {
+      final pHost = _proxyHost.text.trim();
+      final pPort = int.tryParse(_proxyPort.text.trim()) ?? 0;
+      final pUser = _proxyUser.text.trim();
+      proxy = SshProxyConfig(
+        type: _proxyType,
+        host: pHost,
+        port: pPort,
+        username: pUser.isEmpty ? null : pUser,
+      );
+    }
     return HostProfile(
       id: _hostId,
       name: _name.text.trim().isEmpty ? address : _name.text.trim(),
@@ -154,6 +189,7 @@ class _HostEditorState extends State<HostEditor> {
       keyId: _auth == Authentication.key ? _key : null,
       jumpHostId: _jump,
       proxyChain: _hops,
+      proxy: proxy,
       useEmptyPassword:
           _auth == Authentication.password && !_askPassword && _empty,
     );
@@ -168,6 +204,11 @@ class _HostEditorState extends State<HostEditor> {
     }
     if (port == null || port < 1 || port > 65535) {
       _showError(s.portInvalid);
+      return;
+    }
+    if (_proxyType != ProxyType.none &&
+        (host.proxy == null || !host.proxy!.valid)) {
+      _showError(s.proxyInvalid);
       return;
     }
     if (_auth == Authentication.key && !_keys.any((k) => k.id == _key)) {
@@ -237,6 +278,16 @@ class _HostEditorState extends State<HostEditor> {
         _hops,
         _hopPasswords,
       );
+      if (widget.credentials != null) {
+        if (_proxyType == ProxyType.none) {
+          await widget.credentials!.saveProxyPassword(host.id, null);
+        } else if (_proxyPasswordTouched) {
+          await widget.credentials!.saveProxyPassword(
+            host.id,
+            _proxyPassword.text.isEmpty ? null : _proxyPassword.text,
+          );
+        }
+      }
       if (!mounted) return;
       final password = _enteredPassword(host);
       final hopPasswords = connect
@@ -951,7 +1002,7 @@ class _HostEditorState extends State<HostEditor> {
                       ),
                     ),
                     _errorSlot(authentication: true),
-                    if (widget.hop == null)
+                    if (widget.hop == null) ...[
                       SurfaceGroup(
                         palette: p,
                         child: SettingsRow(
@@ -974,6 +1025,121 @@ class _HostEditorState extends State<HostEditor> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      SurfaceGroup(
+                        palette: p,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      s.proxy,
+                                      style: const TextStyle(fontSize: 14.5),
+                                    ),
+                                  ),
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      GroupChip(
+                                        s.proxyNone,
+                                        palette: p,
+                                        selected: _proxyType == ProxyType.none,
+                                        onPressed: () => setState(
+                                          () => _proxyType = ProxyType.none,
+                                        ),
+                                      ),
+                                      GroupChip(
+                                        'HTTP',
+                                        palette: p,
+                                        selected: _proxyType == ProxyType.http,
+                                        onPressed: () => setState(() {
+                                          if (_proxyType == ProxyType.none &&
+                                              _proxyPort.text == '1080') {
+                                            _proxyPort.text = '8080';
+                                          }
+                                          _proxyType = ProxyType.http;
+                                        }),
+                                      ),
+                                      GroupChip(
+                                        'SOCKS5',
+                                        palette: p,
+                                        selected:
+                                            _proxyType == ProxyType.socks5,
+                                        onPressed: () => setState(() {
+                                          if (_proxyType == ProxyType.none &&
+                                              _proxyPort.text == '8080') {
+                                            _proxyPort.text = '1080';
+                                          }
+                                          _proxyType = ProxyType.socks5;
+                                        }),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_proxyType != ProxyType.none) ...[
+                              Hairline(palette: p),
+                              FieldRow(
+                                label: s.proxyHost,
+                                child: InlineField(
+                                  controller: _proxyHost,
+                                  label: s.proxyHost,
+                                  hint: '127.0.0.1',
+                                  palette: p,
+                                  mono: true,
+                                ),
+                              ),
+                              Hairline(palette: p),
+                              FieldRow(
+                                label: s.port,
+                                child: InlineField(
+                                  controller: _proxyPort,
+                                  label: s.port,
+                                  hint: _proxyType == ProxyType.http
+                                      ? '8080'
+                                      : '1080',
+                                  palette: p,
+                                  mono: true,
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                              Hairline(palette: p),
+                              FieldRow(
+                                label: s.username,
+                                child: InlineField(
+                                  controller: _proxyUser,
+                                  label: s.username,
+                                  hint: s.optional,
+                                  palette: p,
+                                  mono: true,
+                                ),
+                              ),
+                              Hairline(palette: p),
+                              FieldRow(
+                                label: s.password,
+                                child: InlineField(
+                                  controller: _proxyPassword,
+                                  label: s.password,
+                                  hint: s.optional,
+                                  palette: p,
+                                  obscure: true,
+                                  sensitive: true,
+                                  onChanged: (_) =>
+                                      _proxyPasswordTouched = true,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

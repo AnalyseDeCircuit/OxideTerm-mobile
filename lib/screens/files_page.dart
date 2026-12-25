@@ -150,6 +150,11 @@ class FilesPage extends StatefulWidget {
     this.onSwitch,
     this.onNavigate,
     this.onEntry,
+    this.onEntryActions,
+    this.onCreateDirectory,
+    this.onCreateFile,
+    this.onBatchDownload,
+    this.onBatchDelete,
     this.onDownload,
     this.onUpload,
     this.onClose,
@@ -177,9 +182,12 @@ class FilesPage extends StatefulWidget {
   final VoidCallback onBack;
   final ValueChanged<SftpSessionInfo>? onSwitch;
   final ValueChanged<String>? onNavigate;
-  final ValueChanged<RemoteEntry>? onEntry, onDownload;
+  final ValueChanged<RemoteEntry>? onEntry, onEntryActions, onDownload;
+  final ValueChanged<List<RemoteEntry>>? onBatchDownload, onBatchDelete;
   final int tunnelCount;
   final VoidCallback? onUpload,
+      onCreateDirectory,
+      onCreateFile,
       onClose,
       onReconnect,
       onDisconnect,
@@ -201,7 +209,28 @@ class FilesPage extends StatefulWidget {
 
 class _FilesPageState extends State<FilesPage> {
   bool _hidden = false;
+  bool _selecting = false;
+  final Set<String> _selected = {};
   String? _popover;
+
+  @override
+  void didUpdateWidget(covariant FilesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session.id != widget.session.id ||
+        oldWidget.session.path != widget.session.path) {
+      _selecting = false;
+      _selected.clear();
+    }
+  }
+
+  void _toggleSelect(RemoteEntry entry) {
+    setState(() {
+      if (!_selected.remove(entry.name)) {
+        _selected.add(entry.name);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context),
@@ -556,9 +585,22 @@ class _FilesPageState extends State<FilesPage> {
                                 icon: entries[i].directory ? 'folder' : 'file',
                                 palette: p,
                                 height: 52,
-                                onTap: !connected || widget.onEntry == null
+                                active:
+                                    _selecting &&
+                                    _selected.contains(entries[i].name),
+                                onTap: !connected
+                                    ? null
+                                    : _selecting
+                                    ? () => _toggleSelect(entries[i])
+                                    : widget.onEntry == null
                                     ? null
                                     : () => widget.onEntry!(entries[i]),
+                                onMenu:
+                                    !connected ||
+                                        _selecting ||
+                                        widget.onEntryActions == null
+                                    ? null
+                                    : () => widget.onEntryActions!(entries[i]),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -571,24 +613,54 @@ class _FilesPageState extends State<FilesPage> {
                                           color: p.muted,
                                         ),
                                       ),
-                                    entries[i].directory ||
-                                            entries[i].symbolicLink
-                                        ? DesignIcon(
-                                            'chevron',
-                                            size: 14,
-                                            color: p.muted,
-                                          )
-                                        : SmallIconButton(
-                                            icon: 'download',
-                                            label: s.download,
-                                            onPressed:
-                                                !connected ||
-                                                    widget.onDownload == null
-                                                ? null
-                                                : () => widget.onDownload!(
-                                                    entries[i],
-                                                  ),
-                                          ),
+                                    if (_selecting)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                              start: 8,
+                                            ),
+                                        child: Icon(
+                                          _selected.contains(entries[i].name)
+                                              ? Icons.check_circle_rounded
+                                              : Icons.radio_button_unchecked,
+                                          size: 20,
+                                          color:
+                                              _selected.contains(
+                                                entries[i].name,
+                                              )
+                                              ? p.accent
+                                              : p.muted,
+                                        ),
+                                      )
+                                    else if (widget.onEntryActions != null)
+                                      SmallIconButton(
+                                        icon: 'more',
+                                        label: entries[i].name,
+                                        onPressed: !connected
+                                            ? null
+                                            : () => widget.onEntryActions!(
+                                                entries[i],
+                                              ),
+                                      )
+                                    else if (entries[i].directory ||
+                                        entries[i].symbolicLink)
+                                      DesignIcon(
+                                        'chevron',
+                                        size: 14,
+                                        color: p.muted,
+                                      )
+                                    else
+                                      SmallIconButton(
+                                        icon: 'download',
+                                        label: s.download,
+                                        onPressed:
+                                            !connected ||
+                                                widget.onDownload == null
+                                            ? null
+                                            : () => widget.onDownload!(
+                                                entries[i],
+                                              ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -601,7 +673,95 @@ class _FilesPageState extends State<FilesPage> {
                 ),
               ],
             ),
-            if (sf.transfer != null)
+            if (_selecting)
+              PositionedDirectional(
+                start: 16,
+                end: 16,
+                bottom: 16,
+                child: GlassSurface(
+                  palette: p,
+                  transparency: widget.transparency,
+                  elevated: true,
+                  radius: 18,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.selectedCount(_selected.length),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (widget.onBatchDownload != null)
+                          TextAction(
+                            s.download,
+                            palette: p,
+                            compact: true,
+                            onPressed: _selected.isEmpty
+                                ? null
+                                : () {
+                                    final picked = entries
+                                        .where(
+                                          (e) =>
+                                              _selected.contains(e.name) &&
+                                              !e.directory &&
+                                              !e.symbolicLink,
+                                        )
+                                        .toList();
+                                    setState(() {
+                                      _selecting = false;
+                                      _selected.clear();
+                                    });
+                                    if (picked.isNotEmpty) {
+                                      widget.onBatchDownload!(picked);
+                                    }
+                                  },
+                          ),
+                        if (widget.onBatchDelete != null)
+                          TextAction(
+                            s.delete,
+                            palette: p,
+                            compact: true,
+                            danger: true,
+                            onPressed: _selected.isEmpty
+                                ? null
+                                : () {
+                                    final picked = entries
+                                        .where(
+                                          (e) => _selected.contains(e.name),
+                                        )
+                                        .toList();
+                                    setState(() {
+                                      _selecting = false;
+                                      _selected.clear();
+                                    });
+                                    if (picked.isNotEmpty) {
+                                      widget.onBatchDelete!(picked);
+                                    }
+                                  },
+                          ),
+                        TextAction(
+                          s.cancel,
+                          palette: p,
+                          compact: true,
+                          onPressed: () => setState(() {
+                            _selecting = false;
+                            _selected.clear();
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (!_selecting && sf.transfer != null)
               PositionedDirectional(
                 start: 16,
                 end: 16,
@@ -616,8 +776,8 @@ class _FilesPageState extends State<FilesPage> {
                   onResume: widget.onResumeTransfer,
                 ),
               ),
-            if (widget.dock != null) DockVignette(palette: p),
-            if (widget.dock != null)
+            if (!_selecting && widget.dock != null) DockVignette(palette: p),
+            if (!_selecting && widget.dock != null)
               PositionedDirectional(
                 start: 12,
                 end: 12,
@@ -741,6 +901,50 @@ class _FilesPageState extends State<FilesPage> {
                                 widget.onRefresh?.call();
                               },
                       ),
+                      if (widget.onCreateDirectory != null) ...[
+                        const SizedBox(height: 4),
+                        ActionButton(
+                          label: s.newFolder,
+                          palette: p,
+                          height: 36,
+                          onPressed: !connected
+                              ? null
+                              : () {
+                                  setState(() => _popover = null);
+                                  widget.onCreateDirectory?.call();
+                                },
+                        ),
+                      ],
+                      if (widget.onCreateFile != null) ...[
+                        const SizedBox(height: 4),
+                        ActionButton(
+                          label: s.newFile,
+                          palette: p,
+                          height: 36,
+                          onPressed: !connected
+                              ? null
+                              : () {
+                                  setState(() => _popover = null);
+                                  widget.onCreateFile?.call();
+                                },
+                        ),
+                      ],
+                      if (widget.onBatchDownload != null ||
+                          widget.onBatchDelete != null) ...[
+                        const SizedBox(height: 4),
+                        ActionButton(
+                          label: s.selectMultiple,
+                          palette: p,
+                          height: 36,
+                          onPressed: !connected || entries.isEmpty
+                              ? null
+                              : () => setState(() {
+                                  _popover = null;
+                                  _selecting = !_selecting;
+                                  _selected.clear();
+                                }),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       ActionButton(
                         label: s.closeSftp,

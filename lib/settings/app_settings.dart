@@ -33,6 +33,7 @@ class AppSettings extends ChangeNotifier {
     this._terminalBackgroundAlignY,
     this._highlights,
     this._biometricLock,
+    this._androidKeepAlive,
   );
 
   final SharedPreferencesAsync _storage;
@@ -53,6 +54,7 @@ class AppSettings extends ChangeNotifier {
   double _terminalBackgroundAlignY;
   HighlightSettings _highlights;
   bool _biometricLock;
+  bool _androidKeepAlive;
   HighlightSettings get highlights => _highlights;
 
   static const _backgroundKey = 'terminalBackgroundImage';
@@ -62,6 +64,7 @@ class AppSettings extends ChangeNotifier {
   static const _alignYKey = 'terminalBackgroundAlignY';
   static const _highlightKey = 'terminalHighlights';
   static const _biometricKey = 'biometricLock';
+  static const _androidKeepAliveKey = 'androidKeepAlive';
 
   static const fonts = [
     'JetBrains Mono',
@@ -90,6 +93,7 @@ class AppSettings extends ChangeNotifier {
     _terminalBackgroundAlignY * 2 - 1,
   );
   bool get biometricLock => _biometricLock;
+  bool get androidKeepAlive => _androidKeepAlive;
 
   Locale? get locale => _locale;
   AppPalette get palette => palettes.firstWhere((item) => item.id == _themeId);
@@ -135,6 +139,7 @@ class AppSettings extends ChangeNotifier {
       (await storage.getDouble(_alignYKey) ?? .5).clamp(0, 1),
       _readHighlights(await storage.getString(_highlightKey)),
       await storage.getBool(_biometricKey) ?? false,
+      await storage.getBool(_androidKeepAliveKey) ?? true,
     );
   }
 
@@ -299,6 +304,12 @@ class AppSettings extends ChangeNotifier {
   Future<void> setBiometricLock(bool value) async {
     await _storage.setBool(_biometricKey, value);
     _biometricLock = value;
+    notifyListeners();
+  }
+
+  Future<void> setAndroidKeepAlive(bool value) async {
+    await _storage.setBool(_androidKeepAliveKey, value);
+    _androidKeepAlive = value;
     notifyListeners();
   }
 }

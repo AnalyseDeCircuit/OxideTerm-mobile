@@ -18,6 +18,9 @@ import UniformTypeIdentifiers
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TerminalPhotoPicker") {
       TerminalPhotoPicker.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SystemUrlOpener") {
+      SystemUrlOpener.register(with: registrar)
+    }
   }
 }
 
@@ -119,5 +122,36 @@ private final class TerminalPhotoPicker: NSObject, FlutterPlugin, PHPickerViewCo
     }
     CGImageDestinationAddImage(destination, image, imageOptions)
     return CGImageDestinationFinalize(destination) ? data as Data : nil
+  }
+}
+
+private final class SystemUrlOpener: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.oxideterm.oxidetermMobile/system",
+      binaryMessenger: registrar.messenger()
+    )
+    registrar.addMethodCallDelegate(SystemUrlOpener(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "openUrl" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    guard let args = call.arguments as? [String: Any],
+      let raw = args["url"] as? String,
+      let url = URL(string: raw),
+      let scheme = url.scheme?.lowercased(),
+      scheme == "http" || scheme == "https"
+    else {
+      result(false)
+      return
+    }
+    DispatchQueue.main.async {
+      UIApplication.shared.open(url, options: [:]) { opened in
+        result(opened)
+      }
+    }
   }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:uuid/uuid.dart';
@@ -28,6 +30,7 @@ import '../workspace/ble_profile.dart';
 import '../workspace/host_profile.dart';
 import '../workspace/mosh_profile.dart';
 import '../workspace/sftp_bookmark.dart';
+import '../workspace/ssh_config_import.dart';
 import '../workspace/telnet_profile.dart';
 import 'groups_page.dart';
 import 'host_editor.dart';
@@ -38,6 +41,7 @@ import 'resource_lists.dart';
 import 'connection_sheets.dart';
 import 'key_sheets.dart';
 import 'managed_key_editor.dart';
+import '../ssh/android_keep_alive.dart';
 import '../ssh/credentials.dart';
 import '../ssh/connections.dart';
 import '../ssh/known_hosts.dart';
@@ -66,6 +70,7 @@ class _AppShellState extends State<AppShell>
     implements ConnectionPrompts {
   final _known = KnownHosts();
   final _vault = Credentials();
+  final _keepAlive = AndroidKeepAlive();
   final _fallbackBiometricGate = BiometricGate();
   late final Future<void> _vaultReady;
   bool _vaultError = false;
@@ -232,9 +237,39 @@ class _AppShellState extends State<AppShell>
     if (state == AppLifecycleState.resumed) _connections.checkAll();
   }
 
+  void _syncKeepAlive() {
+    if (!mounted) return;
+    final activeConnections = _connections.connections
+        .where(
+          (c) =>
+              c.status == ConnectionStatus.connected ||
+              c.status == ConnectionStatus.connecting,
+        )
+        .length;
+    final activeStandalone = _connections.sessions
+        .where(
+          (s) =>
+              s.protocol != SessionProtocol.ssh &&
+              (s.info.status == ConnectionStatus.connected ||
+                  s.info.status == ConnectionStatus.connecting),
+        )
+        .length;
+    final activeTransfers =
+        _transfers?.tasks.where((t) => t.active).length ?? 0;
+    final total = activeConnections + activeStandalone + activeTransfers;
+    final s = AppLocalizations.of(context);
+    _keepAlive.sync(
+      enabled: settings.androidKeepAlive,
+      activeCount: total,
+      title: 'OxideTerm',
+      body: total > 0 ? s.keepAliveStatus(total) : '',
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _keepAlive.dispose();
     _connections.removeListener(_refresh);
     _transfers?.removeListener(_refresh);
     _transfers?.dispose();
@@ -308,6 +343,7 @@ class _AppShellState extends State<AppShell>
         onTunnels: (connection) =>
             _openTunnels(connection.host, connection, strings.terminal),
         transfers: _transfers,
+        localFiles: _localFiles,
       ),
     ),
   );
@@ -1029,6 +1065,7 @@ class _AppShellState extends State<AppShell>
 
   @override
   Widget build(BuildContext context) {
+    _syncKeepAlive();
     final titles = [
       strings.hosts,
       strings.files,
@@ -1079,20 +1116,24 @@ class _AppShellState extends State<AppShell>
                         color: palette.hairline,
                       ),
                       Expanded(
-                        child: Stack(
-                          children: [
-                            WideContentFrame(child: mainColumn),
-                            if (_tab == 1 &&
-                                _transfers != null &&
-                                _transfers!.tasks.isNotEmpty)
-                              PositionedDirectional(
-                                start: 16,
-                                end: 16,
-                                bottom: 16,
-                                child: WideContentFrame(child: _hubTransfer()),
+                        child: _tab == 3
+                            ? _wideSettingsSplit(title)
+                            : Stack(
+                                children: [
+                                  WideContentFrame(child: mainColumn),
+                                  if (_tab == 1 &&
+                                      _transfers != null &&
+                                      _transfers!.tasks.isNotEmpty)
+                                    PositionedDirectional(
+                                      start: 16,
+                                      end: 16,
+                                      bottom: 16,
+                                      child: WideContentFrame(
+                                        child: _hubTransfer(),
+                                      ),
+                                    ),
+                                ],
                               ),
-                          ],
-                        ),
                       ),
                     ],
                   )
@@ -1954,6 +1995,12 @@ class _AppShellState extends State<AppShell>
             trailing: DesignIcon('chevron', size: 14, color: palette.muted),
             onTap: () => _openSettingsPage('cloud-pull'),
           ),
+          _divider(),
+          SettingsRow(
+            title: strings.importSshConfig,
+            trailing: DesignIcon('chevron', size: 14, color: palette.muted),
+            onTap: _saving ? null : _importSshConfig,
+          ),
         ],
       ),
     ),
@@ -1986,14 +2033,38 @@ class _AppShellState extends State<AppShell>
     const SizedBox(height: 16),
     SurfaceGroup(
       palette: palette,
-      child: SettingsRow(
-        title: strings.biometricLock,
-        trailing: CompactSwitch(
-          value: settings.biometricLock,
-          label: strings.biometricLock,
-          palette: palette,
-          onChanged: _saving ? null : _toggleBiometricLock,
-        ),
+      child: Column(
+        children: [
+          SettingsRow(
+            title: strings.biometricLock,
+            trailing: CompactSwitch(
+              value: settings.biometricLock,
+              label: strings.biometricLock,
+              palette: palette,
+              onChanged: _saving ? null : _toggleBiometricLock,
+            ),
+          ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+            _divider(),
+            SettingsRow(
+              title: strings.backgroundKeepAlive,
+              trailing: CompactSwitch(
+                value: settings.androidKeepAlive,
+                label: strings.backgroundKeepAlive,
+                palette: palette,
+                onChanged: _saving
+                    ? null
+                    : (value) async {
+                        await _save(() => settings.setAndroidKeepAlive(value));
+                        if (value) {
+                          unawaited(_keepAlive.requestPermission());
+                        }
+                        _syncKeepAlive();
+                      },
+              ),
+            ),
+          ],
+        ],
       ),
     ),
     const SizedBox(height: 16),
@@ -2209,7 +2280,228 @@ class _AppShellState extends State<AppShell>
     );
   }
 
+  String _wideSettingsPage = 'theme';
+
+  String _settingsPageTitle(String page) => switch (page) {
+    'font' => strings.terminalFont,
+    'theme' => strings.appearance,
+    'about' => strings.about,
+    'cloud-pull' => strings.cloudPull,
+    _ => strings.language,
+  };
+
+  Widget? _settingsPageTrailing(String page) =>
+      page != 'theme' && page != 'font'
+      ? null
+      : ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 120),
+          child: Text(
+            page == 'theme'
+                ? palette.name
+                : '${settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px',
+            style: TextStyle(
+              fontSize: 12,
+              color: palette.muted,
+              fontFamily: page == 'font' ? settings.font : null,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+
+  Widget _settingsPageBody(String page, {required VoidCallback onOpenHosts}) =>
+      switch (page) {
+        'font' => _fontPicker(),
+        'theme' => _themePicker(),
+        'about' => AboutBody(settings: settings),
+        'cloud-pull' => ListenableBuilder(
+          listenable: Listenable.merge([widget.workspace, _vault]),
+          builder: (_, _) => CloudPullBody(
+            settings: settings,
+            workspace: widget.workspace,
+            credentials: _vault,
+            onBindKeys: _bindKeys,
+            onOpenHosts: onOpenHosts,
+          ),
+        ),
+        _ => _languagePicker(),
+      };
+
+  Widget _wideSettingsSplit(String title) {
+    final page = _wideSettingsPage;
+    return Row(
+      key: const ValueKey('wide-settings-split'),
+      children: [
+        SizedBox(
+          width: 320,
+          child: Column(
+            children: [
+              _header(title),
+              Expanded(child: _body()),
+            ],
+          ),
+        ),
+        VerticalDivider(width: .5, thickness: .5, color: palette.hairline),
+        Expanded(
+          key: const ValueKey('wide-settings-detail'),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _settingsPageTitle(page),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    ?_settingsPageTrailing(page),
+                  ],
+                ),
+              ),
+              Hairline(palette: palette),
+              Expanded(
+                child: WideContentFrame(
+                  maxWidth: 780,
+                  child: _settingsPageBody(
+                    page,
+                    onOpenHosts: () {
+                      _groupFilter = null;
+                      _switchTab(0);
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _importSshConfig() async {
+    try {
+      final file = await openFile();
+      if (file == null || !mounted) return;
+      final content = await file.readAsString();
+      if (!mounted) return;
+      final parsed = parseSshConfig(content);
+      if (parsed.hosts.isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.sshConfigNoHosts)));
+        return;
+      }
+      final selected = Set<String>.from(parsed.hosts.map((h) => h.id));
+      final chosen = await showDesignSheet<List<HostProfile>>(
+        context,
+        palette: palette,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final s = AppLocalizations.of(ctx);
+            return SheetFrame(
+              palette: palette,
+              transparency: settings.transparency,
+              children: [
+                sheetTitle(
+                  s.importSshConfig,
+                  palette,
+                  badge: '${selected.length}/${parsed.hosts.length}',
+                ),
+                if (parsed.skippedDirectives.isNotEmpty) ...[
+                  sheetNote(
+                    s.sshConfigSkipped(parsed.skippedDirectives.join(', ')),
+                    palette,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 300),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: parsed.hosts.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (_, index) {
+                      final host = parsed.hosts[index];
+                      final checked = selected.contains(host.id);
+                      return SurfaceGroup(
+                        palette: palette,
+                        child: ResourceRow(
+                          name: host.name,
+                          detail: host.proxyChain.isEmpty
+                              ? host.endpoint
+                              : '${host.endpoint} · ${host.proxyChain.map((h) => h.name).join(' → ')}',
+                          icon: 'server',
+                          palette: palette,
+                          active: checked,
+                          onTap: () => setSheetState(() {
+                            if (!selected.remove(host.id)) {
+                              selected.add(host.id);
+                            }
+                          }),
+                          trailing: Icon(
+                            checked
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked,
+                            size: 20,
+                            color: checked ? palette.accent : palette.muted,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                sheetActions([
+                  ActionButton(
+                    label: s.cancel,
+                    palette: palette,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                  ActionButton(
+                    label: s.importHostsAction(selected.length),
+                    palette: palette,
+                    primary: true,
+                    onPressed: selected.isEmpty
+                        ? null
+                        : () => Navigator.pop(
+                            ctx,
+                            parsed.hosts
+                                .where((h) => selected.contains(h.id))
+                                .toList(),
+                          ),
+                  ),
+                ]),
+              ],
+            );
+          },
+        ),
+      );
+      if (chosen == null || chosen.isEmpty || !mounted) return;
+      await _save(() async {
+        for (final host in chosen) {
+          await widget.workspace.saveHost(host);
+        }
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.sshConfigImported(chosen.length))),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.localStorageFailed)));
+      }
+    }
+  }
+
   Future<void> _openSettingsPage(String page) async {
+    if (isWideLayout(context) && _tab == 3) {
+      setState(() => _wideSettingsPage = page);
+      return;
+    }
     if (_refreshSettingsPage != null) return;
     _refreshSettingsPage = () {};
     Widget buildPage(BuildContext pageContext) => StatefulBuilder(
@@ -2231,64 +2523,24 @@ class _AppShellState extends State<AppShell>
                     Column(
                       children: [
                         PageHeader(
-                          title: switch (page) {
-                            'font' => strings.terminalFont,
-                            'theme' => strings.appearance,
-                            'about' => strings.about,
-                            'cloud-pull' => strings.cloudPull,
-                            _ => strings.language,
-                          },
+                          title: _settingsPageTitle(page),
                           palette: palette,
                           backLabel: _tab == 0
                               ? strings.hosts
                               : strings.settings,
                           onBack: () => Navigator.pop(pageContext),
-                          trailing: page != 'theme' && page != 'font'
-                              ? null
-                              : ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 120,
-                                  ),
-                                  child: Text(
-                                    page == 'theme'
-                                        ? palette.name
-                                        : '${settings.fontSize.toString().replaceFirst(RegExp(r'\.0$'), '')}px',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: palette.muted,
-                                      fontFamily: page == 'font'
-                                          ? settings.font
-                                          : null,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
+                          trailing: _settingsPageTrailing(page),
                         ),
                         Expanded(
                           child: WideContentFrame(
-                            child: switch (page) {
-                              'font' => _fontPicker(),
-                              'theme' => _themePicker(),
-                              'about' => AboutBody(settings: settings),
-                              'cloud-pull' => ListenableBuilder(
-                                listenable: Listenable.merge([
-                                  widget.workspace,
-                                  _vault,
-                                ]),
-                                builder: (_, _) => CloudPullBody(
-                                  settings: settings,
-                                  workspace: widget.workspace,
-                                  credentials: _vault,
-                                  onBindKeys: _bindKeys,
-                                  onOpenHosts: () {
-                                    Navigator.pop(pageContext);
-                                    _groupFilter = null;
-                                    _switchTab(0);
-                                  },
-                                ),
-                              ),
-                              _ => _languagePicker(),
-                            },
+                            child: _settingsPageBody(
+                              page,
+                              onOpenHosts: () {
+                                Navigator.pop(pageContext);
+                                _groupFilter = null;
+                                _switchTab(0);
+                              },
+                            ),
                           ),
                         ),
                       ],

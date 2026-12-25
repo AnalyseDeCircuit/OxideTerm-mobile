@@ -71,10 +71,11 @@ void main() {
         find.byKey(const ValueKey('wide-navigation-sidebar')),
         findsOneWidget,
       );
-      // Tapping Settings in sidebar switches tab cleanly.
+      // Tapping Settings in sidebar switches tab cleanly to Master-Detail split.
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.byKey(const ValueKey('wide-settings-split')), findsOneWidget);
+      expect(find.text('Appearance'), findsWidgets);
     },
   );
 

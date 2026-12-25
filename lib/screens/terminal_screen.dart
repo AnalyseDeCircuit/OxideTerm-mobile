@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../design/components.dart';
 import '../design/page_parts.dart';
+import '../files/local_files.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../protocols/ble_client.dart';
 import '../protocols/mosh_client.dart';
@@ -15,11 +17,13 @@ import '../workspace/host_profile.dart';
 import '../workspace/session_info.dart';
 import '../workspace/workspace.dart';
 import 'terminal_page.dart';
+import 'tunnels_page.dart';
 import 'jump_path_page.dart' show jumpConnectionFailure;
 import '../files/sftp_transfers.dart';
 import 'file_actions.dart';
 import 'highlight_page.dart';
 import 'quick_commands.dart';
+import 'resource_lists.dart';
 
 class TerminalScreen extends StatefulWidget {
   const TerminalScreen({
@@ -31,6 +35,7 @@ class TerminalScreen extends StatefulWidget {
     required this.prompts,
     required this.onNewConnection,
     this.transfers,
+    this.localFiles,
     this.onTunnels,
   });
   final SshConnections connections;
@@ -40,6 +45,7 @@ class TerminalScreen extends StatefulWidget {
   final ConnectionPrompts prompts;
   final TerminalSession Function(HostProfile host) onNewConnection;
   final SftpTransfers? transfers;
+  final LocalFiles? localFiles;
   final ValueChanged<SshConnection>? onTunnels;
   @override
   State<TerminalScreen> createState() => _TerminalScreenState();
@@ -47,6 +53,272 @@ class TerminalScreen extends StatefulWidget {
 
 class _TerminalScreenState extends State<TerminalScreen> {
   late TerminalSession _active = widget.session;
+  bool _sidePanelOpen = false;
+  String _sidePanelTab = 'commands';
+
+  SftpSession? _panelSftp(SshConnection connection, {bool create = false}) {
+    final existing = widget.connections.directories
+        .where((d) => d.connection == connection)
+        .firstOrNull;
+    if (existing != null || !create) return existing;
+    return widget.connections.createSftp(connection.host, reuse: connection);
+  }
+
+  Widget _buildSidePanel(BuildContext context, TerminalSession session) {
+    final s = AppLocalizations.of(context);
+    final palette = widget.settings.palette;
+    final isSsh = session.protocol == SessionProtocol.ssh;
+    final connection = session.connection;
+    final activeTab = !isSsh ? 'commands' : _sidePanelTab;
+    return Material(
+      color: palette.background,
+      child: Column(
+        children: [
+          Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: palette.hairline, width: .5),
+              ),
+            ),
+            child: Row(
+              children: [
+                if (isSsh)
+                  GroupChip(
+                    s.files,
+                    palette: palette,
+                    selected: activeTab == 'sftp',
+                    onPressed: () {
+                      setState(() => _sidePanelTab = 'sftp');
+                      if (connection.status == ConnectionStatus.connected) {
+                        _panelSftp(connection, create: true);
+                      }
+                    },
+                  ),
+                if (isSsh) const SizedBox(width: 6),
+                GroupChip(
+                  s.quickCommands,
+                  palette: palette,
+                  selected: activeTab == 'commands',
+                  onPressed: () => setState(() => _sidePanelTab = 'commands'),
+                ),
+                if (isSsh) ...[
+                  const SizedBox(width: 6),
+                  GroupChip(
+                    s.portTunnels,
+                    palette: palette,
+                    selected: activeTab == 'tunnels',
+                    onPressed: () => setState(() => _sidePanelTab = 'tunnels'),
+                  ),
+                ],
+                const Spacer(),
+                SmallIconButton(
+                  icon: 'close',
+                  label: s.close,
+                  onPressed: () => setState(() => _sidePanelOpen = false),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: switch (activeTab) {
+              'sftp' => _buildSideSftp(context, connection),
+              'tunnels' => TunnelsPage(
+                host: connection.host,
+                connection: connection,
+                workspace: widget.workspace,
+                connections: widget.connections,
+                settings: widget.settings,
+                connect: (conn) =>
+                    widget.connections.connect(conn, widget.prompts),
+                disconnect: (ctx, conn) => confirmDisconnect(
+                  ctx,
+                  widget.connections,
+                  widget.transfers,
+                  conn,
+                  widget.settings,
+                ),
+              ),
+              _ => _buildSideQuickCommands(context, session),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSideQuickCommands(
+    BuildContext context,
+    TerminalSession session,
+  ) {
+    final s = AppLocalizations.of(context);
+    final palette = widget.settings.palette;
+    final hostId = session.protocol == SessionProtocol.ssh
+        ? session.connection.host.id
+        : null;
+    final commands = widget.workspace.quickCommands
+        .where((c) => c.hostId == null || c.hostId == hostId)
+        .toList();
+    if (commands.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: EmptySurface(s.commandListEmpty, palette: palette),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: commands.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final item = commands[index];
+        return SurfaceGroup(
+          palette: palette,
+          child: ResourceRow(
+            name: item.name,
+            detail: item.body,
+            icon: item.favorite ? 'star' : 'terminal',
+            palette: palette,
+            onTap: () {
+              session.terminal.paste(item.body);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  duration: const Duration(seconds: 1),
+                  content: Text(s.insert),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSideSftp(BuildContext context, SshConnection connection) {
+    final s = AppLocalizations.of(context);
+    final palette = widget.settings.palette;
+    final connected = connection.status == ConnectionStatus.connected;
+    final sftp = _panelSftp(connection);
+    if (!connected) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: EmptySurface(s.disconnected, palette: palette),
+        ),
+      );
+    }
+    if (sftp == null) {
+      return Center(
+        child: ActionButton(
+          label: s.openSftp,
+          palette: palette,
+          primary: true,
+          onPressed: () {
+            _panelSftp(connection, create: true);
+            setState(() {});
+          },
+        ),
+      );
+    }
+    final parentPath = sftp.path == '/' || sftp.path == '.'
+        ? null
+        : p.posix.dirname(sftp.path);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+          child: Row(
+            children: [
+              if (parentPath != null)
+                SmallIconButton(
+                  icon: 'back',
+                  label: parentPath,
+                  onPressed: () =>
+                      unawaited(widget.connections.navigate(sftp, parentPath)),
+                ),
+              Expanded(
+                child: Text(
+                  sftp.path,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontFamily: widget.settings.font,
+                    color: palette.secondary,
+                  ),
+                ),
+              ),
+              if (widget.transfers != null && widget.localFiles != null)
+                SmallIconButton(
+                  icon: 'upload',
+                  label: s.upload,
+                  onPressed: sftp.client == null
+                      ? null
+                      : () => FileActions(
+                          context,
+                          widget.settings,
+                          widget.transfers!,
+                          widget.localFiles!,
+                        ).upload(sftp),
+                ),
+            ],
+          ),
+        ),
+        Hairline(palette: palette),
+        Expanded(
+          child: sftp.loading
+              ? Center(
+                  child: EmptySurface(s.directoryLoading, palette: palette),
+                )
+              : sftp.entries.isEmpty
+              ? Center(
+                  child: EmptySurface(s.noDirectoryEntries, palette: palette),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(10),
+                  itemCount: sftp.entries.length,
+                  separatorBuilder: (_, _) => Hairline(palette: palette),
+                  itemBuilder: (context, index) {
+                    final entry = sftp.entries[index];
+                    final isDir = entry.attr.isDirectory;
+                    final fullPath = p.posix.join(sftp.path, entry.filename);
+                    return ResourceRow(
+                      name: entry.filename,
+                      detail: isDir
+                          ? s.files
+                          : entry.attr.size == null
+                          ? ''
+                          : fileSize(context, entry.attr.size!),
+                      icon: isDir ? 'folder' : 'file',
+                      palette: palette,
+                      height: 46,
+                      onTap: sftp.client == null
+                          ? null
+                          : () async {
+                              if (isDir) {
+                                await widget.connections.navigate(
+                                  sftp,
+                                  fullPath,
+                                );
+                              } else if (widget.transfers != null &&
+                                  widget.localFiles != null) {
+                                await FileActions(
+                                  context,
+                                  widget.settings,
+                                  widget.transfers!,
+                                  widget.localFiles!,
+                                ).remoteFile(sftp, fullPath, entry);
+                              }
+                            },
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
 
   Future<void> _openHighlights(TerminalSession session) async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -390,6 +662,15 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 final session = await widget.connections.newShell(connection);
                 if (mounted) setState(() => _active = session);
               },
+        onFontSizeStep: (delta) {
+          final next = (delta == 0 ? 13.0 : widget.settings.fontSize + delta)
+              .clamp(8.0, 32.0);
+          unawaited(widget.settings.setFontSize(next));
+        },
+        sidePanelOpen: _sidePanelOpen,
+        onToggleSidePanel: () =>
+            setState(() => _sidePanelOpen = !_sidePanelOpen),
+        sidePanel: _buildSidePanel(context, _active),
         onNewConnection: () {
           switch (_active.protocol) {
             case SessionProtocol.telnet when _active.telnetProfile != null:

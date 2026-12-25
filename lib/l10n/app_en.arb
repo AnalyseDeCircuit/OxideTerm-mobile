@@ -528,17 +528,29 @@
   },
   "cloudSyncScope": "SSH, Mosh, Telnet, groups, jumps, forwards and quick commands. Only confirmation writes changes or deletions.",
   "syncLoginPasswords": "Sync login passwords",
-  "@syncLoginPasswords": {"description": "Opt-in to sync saved login passwords for one preview."},
+  "@syncLoginPasswords": {
+    "description": "Opt-in to sync saved login passwords for one preview."
+  },
   "syncPasswordNote": "End-to-end encrypted for this sync only. Enable sensitive credentials on desktop too. Private keys stay local.",
-  "@syncPasswordNote": {"description": "Scope of encrypted password sync."},
+  "@syncPasswordNote": {
+    "description": "Scope of encrypted password sync."
+  },
   "syncPreviewPasswords": "Preview passwords",
-  "@syncPreviewPasswords": {"description": "Review password changes after resolving host conflicts."},
+  "@syncPreviewPasswords": {
+    "description": "Review password changes after resolving host conflicts."
+  },
   "syncSkipPassword": "Skip",
-  "@syncSkipPassword": {"description": "Exclude this password from this sync."},
+  "@syncSkipPassword": {
+    "description": "Exclude this password from this sync."
+  },
   "syncClearPassword": "Remove from phone",
-  "@syncClearPassword": {"description": "Apply a remote password clear to local storage."},
+  "@syncClearPassword": {
+    "description": "Apply a remote password clear to local storage."
+  },
   "syncPendingPasswords": "This pending upload includes encrypted passwords. Enable password sync to resume.",
-  "@syncPendingPasswords": {"description": "Password consent required to resume an interrupted upload."},
+  "@syncPendingPasswords": {
+    "description": "Password consent required to resume an interrupted upload."
+  },
   "@cloudSyncScope": {
     "description": "Sync preview scope: cloudSyncScope."
   },
@@ -2672,5 +2684,130 @@
   "bleDeviceAlreadyOpen": "This BLE device already has an open terminal",
   "@bleDeviceAlreadyOpen": {
     "description": "BLE device already has an open terminal"
+  },
+  "newFolder": "New folder",
+  "@newFolder": {
+    "description": "Create a new remote SFTP directory"
+  },
+  "newFile": "New file",
+  "@newFile": {
+    "description": "Create a new empty remote SFTP file"
+  },
+  "filePermissions": "Permissions",
+  "@filePermissions": {
+    "description": "Change POSIX file permissions (chmod)"
+  },
+  "invalidFileName": "Enter a valid name without /.",
+  "@invalidFileName": {
+    "description": "Validation error for remote file or folder name"
+  },
+  "invalidPermissions": "Enter a 3- or 4-digit octal mode, such as 0644 or 0755.",
+  "@invalidPermissions": {
+    "description": "Validation error for POSIX octal permissions"
+  },
+  "deleteFolderWarning": "This removes the folder and all contents inside it on the remote host.",
+  "@deleteFolderWarning": {
+    "description": "Confirmation warning before deleting a remote directory"
+  },
+  "deleteFileWarning": "This permanently removes the file on the remote host.",
+  "@deleteFileWarning": {
+    "description": "Confirmation warning before deleting a remote file"
+  },
+  "backgroundKeepAlive": "Keep connections active in background",
+  "@backgroundKeepAlive": {
+    "description": "Android foreground service keep-alive switch in Settings"
+  },
+  "keepAliveStatus": "{count, plural, =1{1 active session} other{{count} active sessions}}",
+  "@keepAliveStatus": {
+    "description": "Non-sensitive Android foreground notification body showing active session/transfer count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "optional": "Optional",
+  "@optional": {
+    "description": "Placeholder hint for optional form fields"
+  },
+  "proxy": "Proxy",
+  "@proxy": {
+    "description": "SSH connection proxy section label"
+  },
+  "proxyNone": "Direct",
+  "@proxyNone": {
+    "description": "No proxy, connect directly"
+  },
+  "proxyHost": "Proxy host",
+  "@proxyHost": {
+    "description": "Hostname or IP address of the HTTP/SOCKS5 proxy"
+  },
+  "proxyInvalid": "Enter a valid proxy host and port (1–65535).",
+  "@proxyInvalid": {
+    "description": "Validation error for invalid proxy configuration"
+  },
+  "openLinks": "Open links",
+  "@openLinks": {
+    "description": "Show HTTP/HTTPS links detected in terminal output"
+  },
+  "noLinksFound": "No links found in the current terminal buffer.",
+  "@noLinksFound": {
+    "description": "Empty state when terminal buffer contains no URLs"
+  },
+  "exportTerminalLog": "Export log",
+  "@exportTerminalLog": {
+    "description": "Export terminal scrollback buffer as a log file"
+  },
+  "exportTerminalLogWarning": "Terminal output may contain passwords, tokens or host details. Review before sharing.",
+  "@exportTerminalLogWarning": {
+    "description": "Warning shown before exporting terminal log"
+  },
+  "importSshConfig": "Import ssh_config",
+  "@importSshConfig": {
+    "description": "Import SSH host profiles from an OpenSSH config file"
+  },
+  "sshConfigNoHosts": "No concrete hosts found in this ssh_config file.",
+  "@sshConfigNoHosts": {
+    "description": "Message when ssh_config contains no importable hosts"
+  },
+  "sshConfigSkipped": "Unsupported directives skipped: {directives}",
+  "@sshConfigSkipped": {
+    "description": "Notice listing unsupported OpenSSH directives skipped during import",
+    "placeholders": {
+      "directives": {
+        "type": "String"
+      }
+    }
+  },
+  "importHostsAction": "{count, plural, =1{Import 1 host} other{Import {count} hosts}}",
+  "@importHostsAction": {
+    "description": "Confirm button for importing selected hosts from ssh_config",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sshConfigImported": "{count, plural, =1{Imported 1 host} other{Imported {count} hosts}}",
+  "@sshConfigImported": {
+    "description": "Confirmation snackbar after importing hosts from ssh_config",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectMultiple": "Select items",
+  "@selectMultiple": {
+    "description": "Enter multi-select mode in SFTP directory browser"
+  },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "description": "Count of selected items in SFTP multi-select bar",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

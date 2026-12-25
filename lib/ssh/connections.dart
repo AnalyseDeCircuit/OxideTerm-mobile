@@ -23,6 +23,7 @@ import '../workspace/tunnel_rule.dart';
 import 'known_hosts.dart';
 import 'credentials.dart';
 import 'local_forward.dart';
+import 'proxy_socket.dart';
 import 'remote_forward.dart';
 
 enum ConnectionFailure {
@@ -855,6 +856,18 @@ class SshConnections extends ChangeNotifier {
           expired = true;
           throw TimeoutException('Opening forwarded SSH channel');
         },
+      );
+    } else if (host.proxy case final proxy? when proxy.valid) {
+      final proxyPass =
+          proxy.username != null && proxy.username!.trim().isNotEmpty
+          ? await credentials?.proxyPassword(host.id)
+          : null;
+      socket = await connectThroughProxy(
+        proxy: proxy,
+        targetHost: host.address,
+        targetPort: host.port,
+        password: proxyPass,
+        timeout: const Duration(seconds: 20),
       );
     } else {
       socket = await SSHSocket.connect(

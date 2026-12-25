@@ -281,6 +281,51 @@ class _FilesScreenState extends State<FilesScreen> {
             unawaited(widget.connections.navigate(session, path)),
         onRefresh: () => widget.connections.navigate(session, session.path),
         onEntry: session.client == null ? null : _entry,
+        onCreateDirectory: session.client == null
+            ? null
+            : () => unawaited(
+                _actions.createDirectory(
+                  session,
+                  () => widget.connections.navigate(session, session.path),
+                ),
+              ),
+        onCreateFile: session.client == null
+            ? null
+            : () => unawaited(
+                _actions.createFile(
+                  session,
+                  () => widget.connections.navigate(session, session.path),
+                ),
+              ),
+        onEntryActions: session.client == null
+            ? null
+            : (entry) {
+                final raw = session.entries
+                    .where((e) => e.filename == entry.name)
+                    .firstOrNull;
+                if (raw == null) return;
+                unawaited(
+                  _actions.manageEntry(
+                    session,
+                    raw,
+                    entry,
+                    () => widget.connections.navigate(session, session.path),
+                  ),
+                );
+              },
+        onBatchDownload: session.client == null
+            ? null
+            : (selected) =>
+                  unawaited(_actions.batchDownload(session, selected)),
+        onBatchDelete: session.client == null
+            ? null
+            : (selected) => unawaited(
+                _actions.batchDelete(
+                  session,
+                  selected,
+                  () => widget.connections.navigate(session, session.path),
+                ),
+              ),
         onDownload: session.client == null
             ? null
             : (entry) => _actions.download(

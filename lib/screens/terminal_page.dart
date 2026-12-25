@@ -16,6 +16,8 @@ import '../terminal/highlight.dart';
 import '../terminal/highlight_decorations.dart';
 import '../terminal/mobile_terminal.dart';
 import '../terminal/terminal_find.dart';
+import '../terminal/terminal_tools.dart';
+import 'connection_sheets.dart' show sheetActions, sheetNote, sheetTitle;
 import 'session_popover.dart';
 import 'terminal_find_bar.dart';
 import 'quick_commands.dart';
@@ -56,6 +58,10 @@ class TerminalPage extends StatefulWidget {
     this.onNewTerminal,
     this.onNewConnection,
     this.onToggleKeyboard,
+    this.sidePanel,
+    this.sidePanelOpen = false,
+    this.onToggleSidePanel,
+    this.onFontSizeStep,
   });
   final TerminalSessionInfo session;
   final List<TerminalSessionInfo> sessions;
@@ -87,7 +93,11 @@ class TerminalPage extends StatefulWidget {
       onHighlights,
       onNewTerminal,
       onNewConnection,
-      onToggleKeyboard;
+      onToggleKeyboard,
+      onToggleSidePanel;
+  final Widget? sidePanel;
+  final bool sidePanelOpen;
+  final ValueChanged<double>? onFontSizeStep;
   @override
   State<TerminalPage> createState() => _TerminalPageState();
 }
@@ -656,13 +666,88 @@ class _TerminalPageState extends State<TerminalPage> {
     );
   }
 
+  Map<ShortcutActivator, VoidCallback> _shortcuts() {
+    void switchIndex(int index) {
+      if (index >= 0 && index < widget.sessions.length) {
+        final target = widget.sessions[index];
+        if (target.id != widget.session.id) {
+          widget.onSwitch?.call(target);
+        }
+      }
+    }
+
+    return {
+      // Meta (Cmd on iPadOS/macOS) never collides with terminal Ctrl sequences.
+      // Ctrl+Shift provides an equivalent binding on Android/Windows keyboards.
+      const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+      const SingleActivator(
+        LogicalKeyboardKey.keyF,
+        control: true,
+        shift: true,
+      ): _openFind,
+      if (widget.onNewTerminal != null) ...{
+        const SingleActivator(LogicalKeyboardKey.keyT, meta: true):
+            widget.onNewTerminal!,
+        const SingleActivator(
+          LogicalKeyboardKey.keyT,
+          control: true,
+          shift: true,
+        ): widget.onNewTerminal!,
+      },
+      if (widget.onCloseSession != null) ...{
+        const SingleActivator(LogicalKeyboardKey.keyW, meta: true): () =>
+            widget.onCloseSession!(widget.session),
+        const SingleActivator(
+          LogicalKeyboardKey.keyW,
+          control: true,
+          shift: true,
+        ): () =>
+            widget.onCloseSession!(widget.session),
+      },
+      if (widget.onFontSizeStep != null) ...{
+        const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
+            widget.onFontSizeStep!(1),
+        const SingleActivator(LogicalKeyboardKey.add, meta: true): () =>
+            widget.onFontSizeStep!(1),
+        const SingleActivator(LogicalKeyboardKey.minus, meta: true): () =>
+            widget.onFontSizeStep!(-1),
+        const SingleActivator(LogicalKeyboardKey.digit0, meta: true): () =>
+            widget.onFontSizeStep!(0),
+      },
+      if (widget.onToggleSidePanel != null)
+        const SingleActivator(LogicalKeyboardKey.backslash, meta: true):
+            widget.onToggleSidePanel!,
+      const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
+          switchIndex(0),
+      const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
+          switchIndex(1),
+      const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
+          switchIndex(2),
+      const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
+          switchIndex(3),
+      const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
+          switchIndex(4),
+      const SingleActivator(LogicalKeyboardKey.digit6, meta: true): () =>
+          switchIndex(5),
+      const SingleActivator(LogicalKeyboardKey.digit7, meta: true): () =>
+          switchIndex(6),
+      const SingleActivator(LogicalKeyboardKey.digit8, meta: true): () =>
+          switchIndex(7),
+      const SingleActivator(LogicalKeyboardKey.digit9, meta: true): () =>
+          switchIndex(8),
+    };
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_hasLocalInput,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && _hasLocalInput) _back();
     },
-    child: _buildPage(context),
+    child: CallbackShortcuts(
+      bindings: _shortcuts(),
+      child: Focus(autofocus: true, child: _buildPage(context)),
+    ),
   );
 
   Widget _buildPage(BuildContext context) {
@@ -757,6 +842,28 @@ class _TerminalPageState extends State<TerminalPage> {
                                 ),
                               ),
                       ),
+                      if (isWideLayout(context) &&
+                          widget.onToggleSidePanel != null)
+                        IconButton(
+                          key: const ValueKey('terminal-side-panel-toggle'),
+                          tooltip: s.files,
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(32, 32),
+                            fixedSize: const Size(32, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                          ),
+                          onPressed: widget.onToggleSidePanel,
+                          icon: Icon(
+                            widget.sidePanelOpen
+                                ? Icons.view_sidebar_rounded
+                                : Icons.view_sidebar_outlined,
+                            size: 18,
+                            color: widget.sidePanelOpen
+                                ? p.accent
+                                : p.colors['term-muted'],
+                          ),
+                        ),
                       SmallIconButton(
                         icon: 'more',
                         label: s.terminalActions,
@@ -825,15 +932,35 @@ class _TerminalPageState extends State<TerminalPage> {
                     ),
                   ),
                 Expanded(
-                  child: TerminalBackground(
-                    palette: p,
-                    file: widget.background,
-                    strength: widget.backgroundStrength,
-                    fit: widget.backgroundFit,
-                    alignment: widget.backgroundAlignment,
-                    child: widget.liveTerminal == null
-                        ? widget.terminal ?? const SizedBox.expand()
-                        : _liveView(),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TerminalBackground(
+                          palette: p,
+                          file: widget.background,
+                          strength: widget.backgroundStrength,
+                          fit: widget.backgroundFit,
+                          alignment: widget.backgroundAlignment,
+                          child: widget.liveTerminal == null
+                              ? widget.terminal ?? const SizedBox.expand()
+                              : _liveView(),
+                        ),
+                      ),
+                      if (isWideLayout(context) &&
+                          widget.sidePanelOpen &&
+                          widget.sidePanel != null) ...[
+                        VerticalDivider(
+                          width: .5,
+                          thickness: .5,
+                          color: p.hairline,
+                        ),
+                        SizedBox(
+                          key: const ValueKey('terminal-wide-side-panel'),
+                          width: 360,
+                          child: widget.sidePanel!,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 ?widget.transferBar,
@@ -1045,6 +1172,125 @@ class _TerminalPageState extends State<TerminalPage> {
     );
   }
 
+  Future<void> _openLinksSheet() async {
+    setState(() => _popover = null);
+    final terminal = widget.liveTerminal;
+    if (terminal == null) return;
+    final urls = extractTerminalUrls(terminal);
+    await showDesignSheet<void>(
+      context,
+      palette: p,
+      builder: (ctx) {
+        final s = AppLocalizations.of(ctx);
+        return SheetFrame(
+          palette: p,
+          transparency: widget.transparency,
+          children: [
+            sheetTitle(s.openLinks, p),
+            if (urls.isEmpty)
+              sheetNote(s.noLinksFound, p)
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: urls.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final url = urls[index];
+                    return SurfaceGroup(
+                      palette: p,
+                      child: InkWell(
+                        onTap: () async {
+                          Navigator.pop(ctx);
+                          await openExternalUrl(url);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  url,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontFamily: monoFont(context),
+                                    color: p.accent,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              SmallIconButton(
+                                icon: 'copy',
+                                label: s.copy,
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: url));
+                                  Navigator.pop(ctx);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmExportLog() async {
+    setState(() => _popover = null);
+    final terminal = widget.liveTerminal;
+    if (terminal == null) return;
+    final confirmed = await showDesignSheet<bool>(
+      context,
+      palette: p,
+      builder: (ctx) {
+        final s = AppLocalizations.of(ctx);
+        return SheetFrame(
+          palette: p,
+          transparency: widget.transparency,
+          children: [
+            sheetTitle(s.exportTerminalLog, p),
+            sheetNote(s.exportTerminalLogWarning, p),
+            const SizedBox(height: 12),
+            sheetActions([
+              ActionButton(
+                label: s.cancel,
+                palette: p,
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              ActionButton(
+                label: s.exportTerminalLog,
+                palette: p,
+                primary: true,
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
+            ]),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await exportTerminalLog(terminal, hostName: widget.session.host.name);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.localStorageFailed)));
+      }
+    }
+  }
+
   List<Widget> _moreMenu(AppLocalizations s) {
     final groups = <List<Widget>>[
       [
@@ -1070,6 +1316,20 @@ class _TerminalPageState extends State<TerminalPage> {
             label: s.selectTerminalText,
             palette: p,
             onPressed: _toggleSelection,
+          ),
+        if (widget.liveTerminal != null && !_hasLocalInput)
+          _TerminalMenuRow(
+            icon: 'code',
+            label: s.openLinks,
+            palette: p,
+            onPressed: _openLinksSheet,
+          ),
+        if (widget.liveTerminal != null && !_hasLocalInput)
+          _TerminalMenuRow(
+            icon: 'share',
+            label: s.exportTerminalLog,
+            palette: p,
+            onPressed: _confirmExportLog,
           ),
         _TerminalMenuRow(
           icon: 'paste',

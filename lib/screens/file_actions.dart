@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../design/page_parts.dart';
 import '../files/local_files.dart';
+import '../files/remote_file_ops.dart';
 import '../files/remote_text_document.dart';
 import '../files/sftp_transfers.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -15,6 +16,7 @@ import '../ssh/connections.dart';
 import '../workspace/session_info.dart';
 import 'connection_sheets.dart';
 import 'file_sheets.dart';
+import 'remote_image_preview_page.dart';
 import 'remote_text_editor_page.dart';
 
 String fileSize(BuildContext context, num bytes) {
@@ -268,9 +270,382 @@ class FileActions {
     }
   }
 
+  Future<void> createDirectory(
+    SftpSession session,
+    Future<void> Function() onRefresh,
+  ) async {
+    final client = session.client;
+    if (client == null) return;
+    final s = AppLocalizations.of(context);
+    final name = await _promptEntryName(title: s.newFolder);
+    if (name == null || !context.mounted) return;
+    try {
+      await RemoteFileOpsService(SftpRemoteFileOpsBackend(client))
+          .createDirectory(session.path, name);
+      if (context.mounted) await onRefresh();
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  Future<void> createFile(
+    SftpSession session,
+    Future<void> Function() onRefresh,
+  ) async {
+    final client = session.client;
+    if (client == null) return;
+    final s = AppLocalizations.of(context);
+    final name = await _promptEntryName(title: s.newFile);
+    if (name == null || !context.mounted) return;
+    try {
+      await RemoteFileOpsService(SftpRemoteFileOpsBackend(client))
+          .createEmptyFile(session.path, name);
+      if (context.mounted) await onRefresh();
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  Future<void> manageEntry(
+    SftpSession session,
+    SftpName raw,
+    RemoteEntry entry,
+    Future<void> Function() onRefresh,
+  ) async {
+    final client = session.client;
+    if (client == null) return;
+    final palette = settings.palette;
+    final action = await showDesignSheet<String>(
+      context,
+      palette: palette,
+      builder: (ctx) {
+        final s = AppLocalizations.of(ctx);
+        return SheetFrame(
+          palette: palette,
+          transparency: settings.transparency,
+          children: [
+            sheetTitle(entry.name, palette, badge: entry.permissions),
+            if (!entry.directory && !entry.symbolicLink) ...[
+              ActionButton(
+                label: s.download,
+                palette: palette,
+                onPressed: () => Navigator.pop(ctx, 'download'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            ActionButton(
+              label: s.rename,
+              palette: palette,
+              onPressed: () => Navigator.pop(ctx, 'rename'),
+            ),
+            const SizedBox(height: 8),
+            ActionButton(
+              label: s.filePermissions,
+              palette: palette,
+              onPressed: () => Navigator.pop(ctx, 'chmod'),
+            ),
+            const SizedBox(height: 8),
+            ActionButton(
+              label: s.delete,
+              palette: palette,
+              danger: true,
+              onPressed: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        );
+      },
+    );
+    if (action == null || !context.mounted) return;
+    final fullPath = p.posix.join(session.path, entry.name);
+    final ops = RemoteFileOpsService(SftpRemoteFileOpsBackend(client));
+    try {
+      switch (action) {
+        case 'download':
+          await download(session, fullPath, entry.name);
+        case 'rename':
+          final s = AppLocalizations.of(context);
+          final next = await _promptEntryName(
+            title: s.rename,
+            initial: entry.name,
+          );
+          if (next == null || next == entry.name || !context.mounted) return;
+          await ops.renameEntry(session.path, entry.name, next);
+          if (context.mounted) await onRefresh();
+        case 'chmod':
+          final currentMode = raw.attr.mode?.value;
+          final mode = await _promptPermissions(
+            entry.name,
+            initial: currentMode == null
+                ? '0644'
+                : RemoteFileOpsService.formatOctalMode(currentMode),
+          );
+          if (mode == null || !context.mounted) return;
+          await ops.chmod(fullPath, mode);
+          if (context.mounted) await onRefresh();
+        case 'delete':
+          final confirmed = await _confirmDelete(
+            entry.name,
+            isDirectory: entry.directory && !entry.symbolicLink,
+          );
+          if (!confirmed || !context.mounted) return;
+          await ops.deleteEntry(
+            fullPath,
+            isDirectory: entry.directory,
+            isSymbolicLink: entry.symbolicLink,
+          );
+          if (context.mounted) await onRefresh();
+      }
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  Future<String?> _promptEntryName({
+    required String title,
+    String initial = '',
+  }) {
+    final controller = TextEditingController(text: initial);
+    final p = settings.palette;
+    return showDesignSheet<String>(
+      context,
+      palette: p,
+      builder: (ctx) {
+        String? error;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final s = AppLocalizations.of(ctx);
+            return SheetFrame(
+              palette: p,
+              transparency: settings.transparency,
+              children: [
+                sheetTitle(title, p),
+                InlineField(
+                  controller: controller,
+                  label: title,
+                  hint: title,
+                  palette: p,
+                  align: TextAlign.start,
+                  onChanged: (_) {
+                    if (error != null) setSheetState(() => error = null);
+                  },
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    error!,
+                    style: TextStyle(fontSize: 12, color: p.colors['danger']),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                sheetActions([
+                  ActionButton(
+                    label: s.cancel,
+                    palette: p,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                  ActionButton(
+                    label: s.save,
+                    palette: p,
+                    primary: true,
+                    onPressed: () {
+                      final value = controller.text.trim();
+                      if (!RemoteFileOpsService.isValidEntryName(value)) {
+                        setSheetState(() => error = s.invalidFileName);
+                        return;
+                      }
+                      Navigator.pop(ctx, value);
+                    },
+                  ),
+                ]),
+              ],
+            );
+          },
+        );
+      },
+    ).whenComplete(controller.dispose);
+  }
+
+  Future<int?> _promptPermissions(String name, {required String initial}) {
+    final controller = TextEditingController(text: initial);
+    final p = settings.palette;
+    return showDesignSheet<int>(
+      context,
+      palette: p,
+      builder: (ctx) {
+        String? error;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final s = AppLocalizations.of(ctx);
+            return SheetFrame(
+              palette: p,
+              transparency: settings.transparency,
+              children: [
+                sheetTitle(s.filePermissions, p, badge: name),
+                InlineField(
+                  controller: controller,
+                  label: s.filePermissions,
+                  hint: '0644',
+                  palette: p,
+                  mono: true,
+                  align: TextAlign.start,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) {
+                    if (error != null) setSheetState(() => error = null);
+                  },
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    error!,
+                    style: TextStyle(fontSize: 12, color: p.colors['danger']),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                sheetActions([
+                  ActionButton(
+                    label: s.cancel,
+                    palette: p,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                  ActionButton(
+                    label: s.save,
+                    palette: p,
+                    primary: true,
+                    onPressed: () {
+                      final parsed = RemoteFileOpsService.parseOctalMode(
+                        controller.text,
+                      );
+                      if (parsed == null) {
+                        setSheetState(() => error = s.invalidPermissions);
+                        return;
+                      }
+                      Navigator.pop(ctx, parsed);
+                    },
+                  ),
+                ]),
+              ],
+            );
+          },
+        );
+      },
+    ).whenComplete(controller.dispose);
+  }
+
+  Future<bool> _confirmDelete(String name, {required bool isDirectory}) async {
+    final p = settings.palette;
+    final confirmed = await showDesignSheet<bool>(
+      context,
+      palette: p,
+      builder: (ctx) {
+        final s = AppLocalizations.of(ctx);
+        return SheetFrame(
+          palette: p,
+          transparency: settings.transparency,
+          children: [
+            sheetTitle(s.delete, p, badge: name),
+            sheetNote(
+              isDirectory ? s.deleteFolderWarning : s.deleteFileWarning,
+              p,
+            ),
+            const SizedBox(height: 12),
+            sheetActions([
+              ActionButton(
+                label: s.cancel,
+                palette: p,
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              ActionButton(
+                label: s.delete,
+                palette: p,
+                danger: true,
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
+            ]),
+          ],
+        );
+      },
+    );
+    return confirmed == true;
+  }
+
   Future<void> download(SftpSession session, String path, String name) async {
     try {
       await transfers.download(session, path, name);
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  Future<void> batchDownload(
+    SftpSession session,
+    List<RemoteEntry> entries,
+  ) async {
+    for (final entry in entries) {
+      if (entry.directory || entry.symbolicLink) continue;
+      try {
+        await transfers.download(
+          session,
+          p.posix.join(session.path, entry.name),
+          entry.name,
+        );
+      } catch (error) {
+        report(error);
+      }
+    }
+  }
+
+  Future<void> batchDelete(
+    SftpSession session,
+    List<RemoteEntry> entries,
+    Future<void> Function() onRefresh,
+  ) async {
+    final client = session.client;
+    if (client == null || entries.isEmpty) return;
+    final palette = settings.palette;
+    final confirmed = await showDesignSheet<bool>(
+      context,
+      palette: palette,
+      builder: (ctx) {
+        final s = AppLocalizations.of(ctx);
+        return SheetFrame(
+          palette: palette,
+          transparency: settings.transparency,
+          children: [
+            sheetTitle(
+              s.delete,
+              palette,
+              badge: s.selectedCount(entries.length),
+            ),
+            sheetNote(s.deleteFolderWarning, palette),
+            const SizedBox(height: 12),
+            sheetActions([
+              ActionButton(
+                label: s.cancel,
+                palette: palette,
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              ActionButton(
+                label: s.delete,
+                palette: palette,
+                danger: true,
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
+            ]),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !context.mounted) return;
+    final ops = RemoteFileOpsService(SftpRemoteFileOpsBackend(client));
+    try {
+      for (final entry in entries) {
+        await ops.deleteEntry(
+          p.posix.join(session.path, entry.name),
+          isDirectory: entry.directory,
+          isSymbolicLink: entry.symbolicLink,
+        );
+      }
+      if (context.mounted) await onRefresh();
     } catch (error) {
       report(error);
     }
@@ -283,9 +658,32 @@ class FileActions {
     SftpFileAttrs? attributes,
   }) async {
     try {
+      final sizeBytes = (attributes ?? entry.attr).size ?? 0;
+      if (isPreviewableImageName(entry.filename) &&
+          sizeBytes > 0 &&
+          sizeBytes <= maxRemoteImageBytes &&
+          session.client != null) {
+        final ops = RemoteFileOpsService(
+          SftpRemoteFileOpsBackend(session.client!),
+        );
+        final bytes = await ops.readImageBytes(path);
+        if (!context.mounted) return;
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => RemoteImagePreviewPage(
+              path: path,
+              bytes: bytes,
+              sizeLabel: fileSize(context, sizeBytes),
+              settings: settings,
+              onDownload: () => download(session, path, entry.filename),
+            ),
+          ),
+        );
+        return;
+      }
       final preview = await transfers.preview(session, path);
       if (!context.mounted) return;
-      final sizeBytes = (attributes ?? entry.attr).size ?? 0;
       final canEdit =
           !preview.binary &&
           sizeBytes <= maxRemoteTextBytes &&
