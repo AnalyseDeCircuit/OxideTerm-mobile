@@ -600,9 +600,11 @@ String _gistId(String input) {
   return value;
 }
 
+// A repository uses one object format: SHA-1 (40 hex) or SHA-256 (64 hex).
+// Any other length is malformed and must not reach the GitHub API.
 String _gitObjectId(Map<String, dynamic> item) {
   final value = item['sha'] as String;
-  if (!RegExp(r'^[a-f0-9]{40}$').hasMatch(value)) {
+  if (!RegExp(r'^(?:[a-f0-9]{40}|[a-f0-9]{64})$').hasMatch(value)) {
     throw CloudPullFailure.invalid;
   }
   return value;

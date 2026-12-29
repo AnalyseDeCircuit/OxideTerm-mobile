@@ -600,53 +600,82 @@ void main() {
     }
   });
 
+  for (final width in [40, 64]) {
+    test(
+      'Git resolves a private repo, reads $width-character object IDs and downloads the immutable raw blob',
+      () async {
+        final branchTree = List.filled(width, '1').join();
+        final syncTree = List.filled(width, '2').join();
+        final writerTree = List.filled(width, '3').join();
+        final blob = List.filled(width, '4').join();
+        const base = '/api/v3/repos/owner/repo/git';
+        final transport = _Transport([
+          (method, url, headers, body) {
+            expect(url.host, 'forge.example.test');
+            expect(url.path, '$base/trees/release%2Fmobile');
+            expect(headers['authorization'], 'Bearer $_token');
+            return _tree(_namespace, 'tree', branchTree);
+          },
+          (method, url, headers, body) {
+            expect(url.path, '$base/trees/$branchTree');
+            return _tree('sync-v3', 'tree', syncTree);
+          },
+          (method, url, headers, body) {
+            expect(url.path, '$base/trees/$syncTree');
+            return _tree(_writer, 'tree', writerTree);
+          },
+          (method, url, headers, body) {
+            expect(url.path, '$base/trees/$writerTree');
+            return _tree(_name, 'blob', blob);
+          },
+          (method, url, headers, body) {
+            expect(url.path, '$base/blobs/$blob');
+            expect(headers['accept'], 'application/vnd.github.raw+json');
+            return _response(_bytes);
+          },
+        ]);
+        await _checkSnapshot(
+          CloudStorage(
+            const CloudSource(
+              provider: CloudProvider.git,
+              endpoint: 'https://forge.example.test/api/v3',
+              repository: 'https://forge.example.test/owner/repo.git',
+              namespace: _namespace,
+              branch: 'release/mobile',
+              token: _token,
+            ),
+            transport,
+          ),
+        );
+        transport.verifyComplete();
+      },
+    );
+  }
+
   test(
-    'Git resolves a private repo and downloads the immutable raw blob',
+    'Git rejects object IDs that are neither 40 nor 64 hex characters',
     () async {
-      final branchTree = List.filled(40, '1').join();
-      final syncTree = List.filled(40, '2').join();
-      final writerTree = List.filled(40, '3').join();
-      final blob = List.filled(40, '4').join();
-      const base = '/api/v3/repos/owner/repo/git';
-      final transport = _Transport([
-        (method, url, headers, body) {
-          expect(url.host, 'forge.example.test');
-          expect(url.path, '$base/trees/release%2Fmobile');
-          expect(headers['authorization'], 'Bearer $_token');
-          return _tree(_namespace, 'tree', branchTree);
-        },
-        (method, url, headers, body) {
-          expect(url.path, '$base/trees/$branchTree');
-          return _tree('sync-v3', 'tree', syncTree);
-        },
-        (method, url, headers, body) {
-          expect(url.path, '$base/trees/$syncTree');
-          return _tree(_writer, 'tree', writerTree);
-        },
-        (method, url, headers, body) {
-          expect(url.path, '$base/trees/$writerTree');
-          return _tree(_name, 'blob', blob);
-        },
-        (method, url, headers, body) {
-          expect(url.path, '$base/blobs/$blob');
-          expect(headers['accept'], 'application/vnd.github.raw+json');
-          return _response(_bytes);
-        },
-      ]);
-      await _checkSnapshot(
-        CloudStorage(
+      for (final sha in [
+        List.filled(39, 'a').join(),
+        List.filled(41, 'a').join(),
+        List.filled(63, 'a').join(),
+        List.filled(64, 'g').join(),
+        '${List.filled(40, 'a').join()}/..',
+      ]) {
+        final storage = CloudStorage(
           const CloudSource(
             provider: CloudProvider.git,
-            endpoint: 'https://forge.example.test/api/v3',
-            repository: 'https://forge.example.test/owner/repo.git',
             namespace: _namespace,
-            branch: 'release/mobile',
+            repository: 'owner/repo',
             token: _token,
           ),
-          transport,
-        ),
-      );
-      transport.verifyComplete();
+          _Transport([(_, _, _, _) => _tree(_namespace, 'tree', sha)]),
+        );
+        await expectLater(
+          storage.publications().toList(),
+          throwsA(CloudPullFailure.invalid),
+        );
+      }
     },
   );
 

@@ -130,7 +130,7 @@ impl ReplicaStore {
         };
         if recover {
             fs::rename(path, &checkpoint)?;
-            File::open(directory)?.sync_all()?;
+            sync_directory(directory)?;
         }
         for f in fs::read_dir(directory)? {
             let f = f?;
@@ -295,10 +295,22 @@ impl ReplicaStore {
             .map(|id| format!("prepared-{id}"))
             .unwrap_or_else(|| "checkpoint".into());
         fs::rename(temp, self.directory.join(name))?;
-        File::open(&self.directory)?.sync_all()?;
+        sync_directory(&self.directory)?;
         self.reopen_required = false;
         Ok(())
     }
+}
+
+// Windows cannot open a directory as a file, so the rename is durable only
+// after a supported flush; Unix and Android fsync the directory entry instead.
+#[cfg(unix)]
+fn sync_directory(directory: &Path) -> Result<()> {
+    File::open(directory)?.sync_all()?;
+    Ok(())
+}
+#[cfg(not(unix))]
+fn sync_directory(_directory: &Path) -> Result<()> {
+    Ok(())
 }
 
 fn unix_seconds() -> Result<u64> {
