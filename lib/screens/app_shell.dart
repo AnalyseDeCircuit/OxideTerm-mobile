@@ -89,6 +89,7 @@ class _AppShellState extends State<AppShell>
       credentials: _vault,
       unlockKey: _unlockPrivateKey,
       localFiles: () => _localFiles,
+      localizations: () => strings,
       findHost: (id) =>
           widget.workspace.hosts.where((h) => h.id == id).firstOrNull,
     );

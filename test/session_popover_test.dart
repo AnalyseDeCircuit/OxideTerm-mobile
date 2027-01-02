@@ -201,6 +201,8 @@ void main() {
         'search',
         'bolt',
         'select',
+        'code',
+        'share',
         'paste',
         'tunnel',
         'highlight',
@@ -218,6 +220,93 @@ void main() {
           .widget<Text>(find.text('Disconnect entire connection'))
           .style!;
       expect(disconnectStyle.color, settings.palette.colors['danger']);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'terminal actions toggle Microcon Helper and show its green or gray status dot',
+    (tester) async {
+      tester.view.physicalSize = const Size(391, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final settings = (await tester.runAsync(AppSettings.load))!;
+      addTearDown(settings.dispose);
+      final live = MobileTerminal()..inputEnabled = true;
+      addTearDown(live.dispose);
+      var toggles = 0;
+
+      Widget page({required bool enabled}) => MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        theme: settings.palette.theme,
+        home: TerminalPage(
+          session: terminal,
+          sessions: const [terminal],
+          liveTerminal: live,
+          palette: settings.palette,
+          transparency: .36,
+          onBack: () {},
+          microconEnabled: enabled,
+          onToggleMicrocon: () => toggles++,
+        ),
+      );
+
+      await tester.pumpWidget(page(enabled: false));
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(TerminalPage)),
+      );
+      await tester.tap(find.byTooltip('Terminal actions'));
+      await tester.pumpAndSettle();
+
+      final label = find.text(strings.microconHelper);
+      expect(label, findsOneWidget);
+      final dotFinder = find.byKey(
+        const ValueKey('microcon-helper-status-dot'),
+      );
+      final offDot = tester.widget<Container>(dotFinder);
+      expect(
+        (offDot.decoration! as BoxDecoration).color,
+        settings.palette.colors['term-muted'],
+      );
+      final popoverRect = tester.getRect(find.byType(SessionPopover));
+      final dotRect = tester.getRect(dotFinder);
+      expect(dotRect.width, 8);
+      expect(dotRect.right, greaterThan(tester.getRect(label).right));
+      expect(dotRect.right, lessThan(popoverRect.right));
+
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(toggles, 1);
+      expect(
+        tester.widget<SessionPopover>(find.byType(SessionPopover)).visible,
+        isFalse,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(SessionPopover),
+          matching: find.byType(GlassSurface),
+        ),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(page(enabled: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Terminal actions'));
+      await tester.pumpAndSettle();
+      final onDot = tester.widget<Container>(
+        find.byKey(const ValueKey('microcon-helper-status-dot')),
+      );
+      expect(
+        (onDot.decoration! as BoxDecoration).color,
+        settings.palette.colors['ok'],
+      );
       expect(tester.takeException(), isNull);
     },
   );

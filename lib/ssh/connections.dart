@@ -7,8 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../files/local_files.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../protocols/ble_client.dart';
 import '../protocols/ble_stream_codec.dart';
+import '../protocols/microcon_helper.dart';
 import '../protocols/mosh_client.dart';
 import '../protocols/telnet_client.dart';
 import '../terminal/highlight.dart';
@@ -226,9 +228,11 @@ class SshConnections extends ChangeNotifier {
     this.credentials,
     this.unlockKey,
     this.localFiles,
+    this.localizations,
   });
   final Credentials? credentials;
   final LocalFiles? Function()? localFiles;
+  final AppLocalizations Function()? localizations;
   final Future<(String, bool)?> Function(PrivateKeyInfo, bool, bool, JumpStep?)?
   unlockKey;
   final KnownHosts knownHosts;
@@ -241,6 +245,131 @@ class SshConnections extends ChangeNotifier {
   List<SftpSession> get directories => List.unmodifiable(_directories);
   List<SshConnection> get connections => List.unmodifiable(_connections);
   bool _disposed = false;
+
+  late final MicroConHelper _microcon = MicroConHelper(
+    sessions: () => [
+      for (final session in _sessions)
+        if (session.protocol == SessionProtocol.ble)
+          MicroConSession(
+            id: session.id,
+            deviceName: switch (session.bleProfile?.deviceName.trim()) {
+              final name? when name.isNotEmpty => name,
+              _ => null,
+            },
+            deviceAddress: switch (session.bleProfile?.deviceId.trim()) {
+              final address? when address.isNotEmpty => address,
+              _ => null,
+            },
+            connected:
+                session._ble != null &&
+                !session.exited &&
+                session.connection.status == ConnectionStatus.connected,
+            link: session._ble,
+          ),
+    ],
+    strings: () {
+      final resolve = localizations;
+      if (resolve == null) {
+        throw StateError('Microcon Helper requires app localizations');
+      }
+      return resolve();
+    },
+  );
+
+  bool microconEnabled(String sessionId) => _microcon.isEnabled(sessionId);
+
+  void toggleMicrocon(TerminalSession session) {
+    if (session.protocol != SessionProtocol.ble) return;
+    final drained = _microcon.toggle(session.id);
+    if (drained.parts.isNotEmpty) {
+      final attempt = session._bleAttempt;
+      if (attempt != null && session.terminal.inputEnabled) {
+        for (final part in drained.parts) {
+          if (part.isEcho) {
+            session.terminal.write(part.text);
+          } else {
+            _forwardBleInput(session, part.text, attempt);
+          }
+        }
+      }
+    }
+    _notify();
+  }
+
+  void _routeTerminalInput(
+    TerminalSession session,
+    String data,
+    void Function(String text) forward,
+  ) {
+    if (session.protocol != SessionProtocol.ble) {
+      forward(data);
+      return;
+    }
+    if (!_microcon.isEnabled(session.id)) {
+      _microcon.trackInput(session.id, data);
+      forward(data);
+      return;
+    }
+    final result = _microcon.interceptInput(session.id, data);
+    for (final part in result.parts) {
+      if (part.isEcho) {
+        session.terminal.write(part.text);
+      } else {
+        forward(part.text);
+      }
+    }
+    for (final line in result.commands) {
+      unawaited(_runMicroconCommand(session, line));
+    }
+  }
+
+  void _forwardBleInput(TerminalSession session, String data, Object attempt) {
+    if (_disposed ||
+        !_sessions.contains(session) ||
+        !identical(session._bleAttempt, attempt) ||
+        !session.terminal.inputEnabled) {
+      return;
+    }
+    final link = session._ble;
+    final codec = session._bleCodec;
+    final profile = session.bleProfile;
+    if (link == null || codec == null || profile == null) return;
+    final bytes = codec.encodeInput(data);
+    if (bytes.isEmpty) return;
+    if (profile.localEcho) {
+      final echo = codec.decodeLocalEcho(bytes);
+      if (echo.isNotEmpty) session.terminal.write(echo);
+    }
+    unawaited(
+      link.send(bytes).catchError((Object error) {
+        if (_disposed ||
+            !_sessions.contains(session) ||
+            !identical(session._bleAttempt, attempt)) {
+          return;
+        }
+        final failure = error is BleException
+            ? error.failure
+            : BleFailure.writeFailed;
+        unawaited(_failBle(session, link, attempt, failure));
+      }),
+    );
+  }
+
+  Future<void> _runMicroconCommand(TerminalSession session, String line) async {
+    try {
+      final link = session._ble;
+      final text = await _microcon.runCommand(line, terminalId: session.id);
+      if (_disposed || !_sessions.contains(session) || session.exited) return;
+      if (session.protocol != SessionProtocol.ble) return;
+      if (!_microcon.isEnabled(session.id)) return;
+      if (link == null || !identical(session._ble, link)) return;
+      if (text.isEmpty) return;
+      session.terminal.write(microConCrlf('$text\n'));
+    } catch (_) {
+      // Input callbacks cannot await command output; protocol failures are
+      // already rendered as text, so this only contains teardown races.
+    }
+  }
 
   SshConnection openTunnelConnection(HostProfile host) {
     final connection = SshConnection(host)
@@ -1107,13 +1236,17 @@ class SshConnections extends ChangeNotifier {
       session._fileChannel = files;
       session.terminal.inputEnabled = true;
       session.terminal.onOutput = (data) {
-        if (current() && session.terminal.inputEnabled && !files.busy) {
+        if (!current() || !session.terminal.inputEnabled || files.busy) return;
+        _routeTerminalInput(session, data, (text) {
+          if (!current() || !session.terminal.inputEnabled || files.busy) {
+            return;
+          }
           try {
-            channel.write(Uint8List.fromList(utf8.encode(data)));
+            channel.write(Uint8List.fromList(utf8.encode(text)));
           } catch (_) {
             _fail(connection, ConnectionFailure.network);
           }
-        }
+        });
       };
       session.terminal.onResize = (width, height, pixelWidth, pixelHeight) {
         if (!current() || !session.terminal.inputEnabled) return;
@@ -1229,9 +1362,11 @@ class SshConnections extends ChangeNotifier {
       connection.everConnected = true;
       session.terminal.inputEnabled = true;
       session.terminal.onOutput = (text) {
-        if (current() && session.terminal.inputEnabled) {
-          client.sendText(text);
-        }
+        if (!current() || !session.terminal.inputEnabled) return;
+        _routeTerminalInput(session, text, (data) {
+          if (!current() || !session.terminal.inputEnabled) return;
+          client.sendText(data);
+        });
       };
       session.terminal.onResize = (width, height, _, _) {
         if (current() && session.terminal.inputEnabled) {
@@ -1380,25 +1515,9 @@ class SshConnections extends ChangeNotifier {
             !session.terminal.inputEnabled) {
           return;
         }
-        final bytes = codec.encodeInput(text);
-        if (profile.localEcho && bytes.isNotEmpty) {
-          final echo = codec.decodeLocalEcho(bytes);
-          if (echo.isNotEmpty) session.terminal.write(echo);
-        }
-        if (bytes.isEmpty) return;
-        final active = link;
-        if (active == null) return;
-        unawaited(
-          active.send(bytes).catchError((Object error) {
-            if (!current() || !identical(session._bleAttempt, attempt)) {
-              return;
-            }
-            final failure = error is BleException
-                ? error.failure
-                : BleFailure.writeFailed;
-            unawaited(_failBle(session, active, attempt, failure));
-          }),
-        );
+        _routeTerminalInput(session, text, (data) {
+          _forwardBleInput(session, data, attempt);
+        });
       };
       session.terminal.onResize = null;
     } on BleException catch (e) {
@@ -1421,6 +1540,7 @@ class SshConnections extends ChangeNotifier {
   }
 
   void _markBleFailed(TerminalSession session, BleFailure failure) {
+    _microcon.onLinkClosed(session.id);
     session._bleAttempt = null;
     session._bleCodec?.dispose();
     session._bleCodec = null;
@@ -1534,9 +1654,11 @@ class SshConnections extends ChangeNotifier {
       connection.everConnected = true;
       session.terminal.inputEnabled = true;
       session.terminal.onOutput = (text) {
-        if (current() && session.terminal.inputEnabled) {
-          mosh.send(utf8.encode(text));
-        }
+        if (!current() || !session.terminal.inputEnabled) return;
+        _routeTerminalInput(session, text, (data) {
+          if (!current() || !session.terminal.inputEnabled) return;
+          mosh.send(utf8.encode(data));
+        });
       };
       session.terminal.onResize = (width, height, _, _) {
         if (current() && session.terminal.inputEnabled) {
@@ -1638,6 +1760,9 @@ class SshConnections extends ChangeNotifier {
 
   void closeSession(TerminalSession session) {
     _sessions.remove(session);
+    if (session.protocol == SessionProtocol.ble) {
+      _microcon.removeTerminal(session.id);
+    }
     _closeChannel(session);
     session.terminal.dispose();
     _releaseUnused(session.connection);
@@ -1659,6 +1784,10 @@ class SshConnections extends ChangeNotifier {
   }
 
   void _closeChannel(TerminalSession session) {
+    if (session.protocol == SessionProtocol.ble) {
+      _microcon.onLinkClosed(session.id);
+      _microcon.clearInput(session.id);
+    }
     session.terminal.inputEnabled = false;
     session.terminal.clearModifiers();
     session.terminal.onOutput = null;
@@ -1739,6 +1868,7 @@ class SshConnections extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _microcon.dispose();
     for (final connection in _connections) {
       ++connection._generation;
       _release(connection);

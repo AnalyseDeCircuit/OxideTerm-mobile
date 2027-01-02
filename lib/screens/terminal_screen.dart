@@ -580,6 +580,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
           _active.protocol == SessionProtocol.mosh &&
           _active.moshLinkState == MoshLinkState.waitingForNetwork;
       final session = _active;
+      final isBle = session.protocol == SessionProtocol.ble;
       final override = session.highlightOverride;
       final global = widget.settings.highlights;
       return TerminalPage(
@@ -593,6 +594,11 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 semantic: override.semantic,
                 mode: override.mode,
               ),
+        microconEnabled:
+            isBle && widget.connections.microconEnabled(session.id),
+        onToggleMicrocon: isBle
+            ? () => widget.connections.toggleMicrocon(session)
+            : null,
         onHighlights: () => _openHighlights(session),
         onQuickCommand: () => showQuickCommands(
           context,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
@@ -12,6 +13,7 @@ import 'package:oxideterm_mobile/cloud_sync/workspace_sync.dart';
 import 'package:oxideterm_mobile/design/page_parts.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 import 'package:oxideterm_mobile/protocols/ble_client.dart';
+import 'package:oxideterm_mobile/protocols/microcon_helper.dart';
 import 'package:oxideterm_mobile/screens/app_shell.dart';
 import 'package:oxideterm_mobile/screens/ble_editor.dart';
 import 'package:oxideterm_mobile/screens/host_editor.dart';
@@ -20,6 +22,7 @@ import 'package:oxideterm_mobile/settings/app_settings.dart';
 import 'package:oxideterm_mobile/ssh/connections.dart';
 import 'package:oxideterm_mobile/ssh/known_hosts.dart';
 import 'package:oxideterm_mobile/workspace/ble_profile.dart';
+import 'package:oxideterm_mobile/workspace/host_profile.dart';
 import 'package:oxideterm_mobile/workspace/session_info.dart';
 import 'package:oxideterm_mobile/workspace/workspace.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -54,6 +57,7 @@ class _FakeBlePlatform extends UniversalBlePlatform {
   int stopScanCalls = 0;
   bool failSubscribe = false;
   Completer<void>? subscribeGate;
+  Completer<void>? unsubscribeGate;
   Object? discoverError;
   Object? availabilityError;
   List<BleService>? discoveredServices;
@@ -61,6 +65,14 @@ class _FakeBlePlatform extends UniversalBlePlatform {
   Completer<void>? writeGate;
   Completer<void>? scanGate;
   Completer<void>? readyGate;
+  Uint8List? readValueData;
+  int readCalls = 0;
+  final mtuRequests = <int>[];
+  int? mtuResult;
+  Object? mtuError;
+  Completer<void>? mtuGate;
+  final notifiableCalls =
+      <({String service, String characteristic, BleInputProperty property})>[];
   final writes = <Uint8List>[];
 
   @override
@@ -149,13 +161,41 @@ class _FakeBlePlatform extends UniversalBlePlatform {
     String characteristic,
     BleInputProperty bleInputProperty,
   ) async {
+    notifiableCalls.add((
+      service: service,
+      characteristic: characteristic,
+      property: bleInputProperty,
+    ));
+    if (bleInputProperty == BleInputProperty.disabled) {
+      final gate = unsubscribeGate;
+      if (gate != null) await gate.future;
+      return;
+    }
     if (failSubscribe) throw StateError('subscribe failed');
     final gate = subscribeGate;
     if (gate != null) await gate.future;
   }
 
   @override
-  Future<int> requestMtu(String deviceId, int expectedMtu) async => expectedMtu;
+  Future<int> requestMtu(String deviceId, int expectedMtu) async {
+    mtuRequests.add(expectedMtu);
+    final error = mtuError;
+    if (error != null) throw error;
+    final gate = mtuGate;
+    if (gate != null) await gate.future;
+    return mtuResult ?? expectedMtu;
+  }
+
+  @override
+  Future<Uint8List> readValue(
+    String deviceId,
+    String service,
+    String characteristic, {
+    Duration? timeout,
+  }) async {
+    readCalls++;
+    return readValueData ?? Uint8List(0);
+  }
 
   @override
   Future<void> writeValue(
@@ -287,6 +327,230 @@ void main() {
     expect(platform.writes.single, [0x61]);
     await link.close();
     expect(closed, 0);
+  });
+
+  test(
+    'connect always negotiates effective MTU and uses it for writes',
+    () async {
+      platform.mtuResult = 185;
+      final link = await BleConnection.connect(
+        _profile(),
+        onData: (_) {},
+        onClosed: () {},
+      );
+      expect(platform.mtuRequests, [517]);
+      expect(link.effectiveMtu, 185);
+      expect(link.maxWritePayload, 182);
+      final payload = Uint8List.fromList(List.filled(60, 0x61));
+      await link.send(payload);
+      expect(platform.writes, hasLength(1));
+      expect(platform.writes.single, payload);
+      await link.close();
+    },
+  );
+
+  test(
+    'explicit MTU request failure falls back to 23 and chunks at 20 bytes',
+    () async {
+      platform.mtuError = StateError('mtu rejected');
+      final link = await BleConnection.connect(
+        const BleProfile(
+          id: 'b1',
+          name: 'Bridge',
+          deviceId: _deviceId,
+          deviceName: 'Bridge',
+          serviceUuid: _serviceId,
+          mtu: 247,
+        ),
+        onData: (_) {},
+        onClosed: () {},
+      );
+      expect(platform.mtuRequests, [247]);
+      expect(link.effectiveMtu, 23);
+      expect(link.maxWritePayload, 20);
+      await link.send(Uint8List.fromList(List.filled(45, 0x62)));
+      expect(platform.writes.map((chunk) => chunk.length).toList(), [
+        20,
+        20,
+        5,
+      ]);
+      await link.close();
+    },
+  );
+
+  test(
+    'writeCharacteristic bounds queue wait with the total timeout',
+    () async {
+      final link = await BleConnection.connect(
+        _profile(),
+        onData: (_) {},
+        onClosed: () {},
+      );
+      final gate = Completer<void>();
+      platform.writeGate = gate;
+      addTearDown(link.close);
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      await expectLater(
+        link.writeCharacteristic(
+          _serviceId,
+          nordicUartWriteUuid,
+          Uint8List.fromList([0x01]),
+          timeout: const Duration(milliseconds: 50),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      await expectLater(
+        link.writeCharacteristic(
+          _serviceId,
+          nordicUartWriteUuid,
+          Uint8List.fromList([0x02]),
+          timeout: const Duration(milliseconds: 50),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      gate.complete();
+      await pumpEventQueue();
+      await link.close();
+    },
+  );
+
+  test('a timed-out characteristic write keeps the send queue behind earlier chunks', () async {
+    final link = await BleConnection.connect(
+      _profile(),
+      onData: (_) {},
+      onClosed: () {},
+    );
+    final gate = Completer<void>();
+    platform.writeGate = gate;
+    addTearDown(link.close);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    final first = link.send(Uint8List.fromList([0x61]));
+    await pumpEventQueue();
+    expect(platform.writes, hasLength(1));
+    await expectLater(
+      link.writeCharacteristic(
+        _serviceId,
+        nordicUartWriteUuid,
+        Uint8List.fromList([0x02]),
+        timeout: const Duration(milliseconds: 50),
+      ),
+      throwsA(isA<TimeoutException>()),
+    );
+    final later = link.send(Uint8List.fromList([0x62]));
+    await pumpEventQueue();
+    expect(platform.writes, hasLength(1));
+    gate.complete();
+    await first;
+    await later;
+    expect(platform.writes.map((chunk) => chunk.single).toList(), [0x61, 0x62]);
+  });
+
+  test(
+    'link notify guard matches characteristic UUIDs case-insensitively',
+    () async {
+      final link = await BleConnection.connect(
+        _profile(),
+        onData: (_) {},
+        onClosed: () {},
+      );
+      final before = platform.notifiableCalls.length;
+      await link.subscribeCharacteristic(
+        _serviceId.toUpperCase(),
+        nordicUartNotifyUuid.toUpperCase(),
+      );
+      await link.unsubscribeCharacteristic(
+        _serviceId.toUpperCase(),
+        nordicUartNotifyUuid.toUpperCase(),
+      );
+      expect(platform.notifiableCalls.length, before);
+      await link.close();
+    },
+  );
+
+  test(
+    'unsubscribeCharacteristic bounds a hung platform unsubscribe',
+    () async {
+      final link = await BleConnection.connect(
+        _profile(),
+        onData: (_) {},
+        onClosed: () {},
+      );
+      final gate = Completer<void>();
+      platform.unsubscribeGate = gate;
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      final cleaned = await link.unsubscribeCharacteristic(
+        _serviceId,
+        microConStatusUuid,
+        timeout: const Duration(milliseconds: 50),
+      );
+      expect(cleaned, isFalse);
+      expect(link.notificationStateTainted, isTrue);
+      final before = platform.notifiableCalls.length;
+      await expectLater(
+        link.subscribeCharacteristic(_serviceId, microConStatusUuid),
+        throwsA(
+          isA<BleException>().having(
+            (error) => error.failure,
+            'failure',
+            BleFailure.disconnected,
+          ),
+        ),
+      );
+      expect(platform.notifiableCalls.length, before);
+      await link.close();
+    },
+  );
+
+  test(
+    'a hung MTU callback falls back within a slice of the connect timeout',
+    () async {
+      final gate = Completer<void>();
+      platform.mtuGate = gate;
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      final link = await BleConnection.connect(
+        _profile(),
+        onData: (_) {},
+        onClosed: () {},
+        timeout: const Duration(milliseconds: 200),
+      );
+      expect(link.effectiveMtu, 23);
+      await link.close();
+    },
+  );
+
+  test('send fails a stalled write once its timeout elapses', () async {
+    final link = await BleConnection.connect(
+      _profile(),
+      onData: (_) {},
+      onClosed: () {},
+    );
+    final gate = Completer<void>();
+    platform.writeGate = gate;
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await expectLater(
+      link.send(
+        Uint8List.fromList([0x41]),
+        timeout: const Duration(milliseconds: 50),
+      ),
+      throwsA(
+        isA<BleException>().having(
+          (error) => error.failure,
+          'failure',
+          BleFailure.writeFailed,
+        ),
+      ),
+    );
+    await link.close();
   });
 
   test('a lost link releases the stale platform connection', () async {
@@ -967,6 +1231,372 @@ void main() {
     expect(first.exited, isFalse);
     expect(first.connection.status, ConnectionStatus.connected);
     expect(first.terminal.inputEnabled, isTrue);
+  });
+
+  test('microcon helper intercepts /mc input only while toggled on', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final strings = await AppLocalizations.delegate.load(const Locale('en'));
+    final known = KnownHosts();
+    await known.load();
+    addTearDown(known.dispose);
+    final manager = SshConnections(
+      knownHosts: known,
+      findHost: (_) => null,
+      localizations: () => strings,
+    );
+    addTearDown(manager.dispose);
+    platform.discoveredServices = [
+      BleService(microConServiceUuid, [
+        BleCharacteristic(microConCommandUuid, [
+          CharacteristicProperty.write,
+        ], []),
+        BleCharacteristic(microConStatusUuid, [
+          CharacteristicProperty.notify,
+          CharacteristicProperty.read,
+        ], []),
+      ]),
+    ];
+    platform.readValueData = Uint8List.fromList(
+      utf8.encode('{"baud":115200,"batteryPercent":42,"tempValid":false}'),
+    );
+    final session = manager.openBle(
+      const BleProfile(
+        id: 'mc1',
+        name: 'MicroCon',
+        deviceId: _deviceId,
+        deviceName: 'Bridge',
+        serviceUuid: microConServiceUuid,
+      ),
+    )!;
+    await pumpEventQueue();
+    expect(session.connection.status, ConnectionStatus.connected);
+    expect(manager.microconEnabled(session.id), isFalse);
+
+    session.terminal.onOutput!('ping\r');
+    await pumpEventQueue();
+    expect(platform.writes.last.toList(), utf8.encode('ping\r'));
+
+    final writesBefore = platform.writes.length;
+    manager.toggleMicrocon(session);
+    expect(manager.microconEnabled(session.id), isTrue);
+    session.terminal.onOutput!('/mc status\r');
+    final expectedStatus = [
+      strings.mcDetailCurrent('115200'),
+      strings.mcDetailBattery('42'),
+      strings.mcDetailMtu('517'),
+    ].join(strings.mcDetailJoiner);
+    String output() {
+      final lines = session.terminal.buffer.lines;
+      return [for (var i = 0; i < lines.length; i++) lines[i].getText()]
+          .join('\n');
+    }
+
+    for (var i = 0; i < 40 && !output().contains(expectedStatus); i++) {
+      await pumpEventQueue();
+    }
+    expect(platform.readCalls, 1);
+    expect(platform.writes.length, writesBefore);
+    expect(output(), contains('/mc status'));
+    expect(output(), contains(expectedStatus));
+
+    manager.toggleMicrocon(session);
+    expect(manager.microconEnabled(session.id), isFalse);
+    session.terminal.onOutput!('/mc untouched\r');
+    await pumpEventQueue();
+    expect(platform.writes.length, writesBefore + 1);
+    expect(utf8.decode(platform.writes.last), '/mc untouched\r');
+
+    manager.closeSession(session);
+    await pumpEventQueue();
+  });
+
+  test(
+    'microcon helper only intercepts a line-start slash in one input chunk',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
+      final known = KnownHosts();
+      await known.load();
+      addTearDown(known.dispose);
+      final manager = SshConnections(
+        knownHosts: known,
+        findHost: (_) => null,
+        localizations: () => strings,
+      );
+      addTearDown(manager.dispose);
+      platform.discoveredServices = [
+        BleService(microConServiceUuid, [
+          BleCharacteristic(microConCommandUuid, [
+            CharacteristicProperty.write,
+          ], []),
+          BleCharacteristic(microConStatusUuid, [
+            CharacteristicProperty.notify,
+            CharacteristicProperty.read,
+          ], []),
+        ]),
+      ];
+      final session = manager.openBle(
+        const BleProfile(
+          id: 'mc1',
+          name: 'MicroCon',
+          deviceId: _deviceId,
+          deviceName: 'Bridge',
+          serviceUuid: microConServiceUuid,
+          localEcho: true,
+        ),
+      )!;
+      await pumpEventQueue();
+      manager.toggleMicrocon(session);
+      session.terminal.onOutput!('cd /tmp');
+      await pumpEventQueue();
+      String output() {
+        final lines = session.terminal.buffer.lines;
+        return [for (var i = 0; i < lines.length; i++) lines[i].getText()]
+            .join('\n');
+      }
+
+      expect(platform.writes.map(utf8.decode), ['cd /tmp']);
+      expect(output(), contains('cd /tmp'));
+      expect(output(), isNot(contains('/tmpcd')));
+      manager.closeSession(session);
+      await pumpEventQueue();
+    },
+  );
+
+  test(
+    'disabling microcon drains buffered input once and reconciles local echo',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
+      final known = KnownHosts();
+      await known.load();
+      addTearDown(known.dispose);
+      final manager = SshConnections(
+        knownHosts: known,
+        findHost: (_) => null,
+        localizations: () => strings,
+      );
+      addTearDown(manager.dispose);
+      platform.discoveredServices = [
+        BleService(microConServiceUuid, [
+          BleCharacteristic(microConCommandUuid, [
+            CharacteristicProperty.write,
+          ], []),
+          BleCharacteristic(microConStatusUuid, [
+            CharacteristicProperty.notify,
+            CharacteristicProperty.read,
+          ], []),
+        ]),
+      ];
+      final session = manager.openBle(
+        const BleProfile(
+          id: 'mc1',
+          name: 'MicroCon',
+          deviceId: _deviceId,
+          deviceName: 'Bridge',
+          serviceUuid: microConServiceUuid,
+          localEcho: true,
+        ),
+      )!;
+      await pumpEventQueue();
+      String output() {
+        final lines = session.terminal.buffer.lines;
+        return [for (var i = 0; i < lines.length; i++) lines[i].getText()]
+            .join('\n');
+      }
+
+      manager.toggleMicrocon(session);
+      session.terminal.onOutput!('/us');
+      await pumpEventQueue();
+      expect(platform.writes, isEmpty);
+      expect(output(), contains('/us'));
+
+      manager.toggleMicrocon(session);
+      await pumpEventQueue();
+      expect(manager.microconEnabled(session.id), isFalse);
+      expect(platform.writes.map(utf8.decode).toList(), ['/us']);
+      expect('/us'.allMatches(output()).length, 1);
+
+      session.terminal.onOutput!('r/bin/x');
+      await pumpEventQueue();
+      expect(platform.writes.map(utf8.decode).toList(), ['/us', 'r/bin/x']);
+      expect(output(), contains('/usr/bin/x'));
+      expect('/us'.allMatches(output()).length, 1);
+      manager.closeSession(session);
+      await pumpEventQueue();
+    },
+  );
+
+  test(
+    'microcon tracks BLE line position while disabled across toggles',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
+      final known = KnownHosts();
+      await known.load();
+      addTearDown(known.dispose);
+      final manager = SshConnections(
+        knownHosts: known,
+        findHost: (_) => null,
+        localizations: () => strings,
+      );
+      addTearDown(manager.dispose);
+      platform.discoveredServices = [
+        BleService(microConServiceUuid, [
+          BleCharacteristic(microConCommandUuid, [
+            CharacteristicProperty.write,
+          ], []),
+          BleCharacteristic(microConStatusUuid, [
+            CharacteristicProperty.notify,
+            CharacteristicProperty.read,
+          ], []),
+        ]),
+      ];
+      final session = manager.openBle(
+        const BleProfile(
+          id: 'mc1',
+          name: 'MicroCon',
+          deviceId: _deviceId,
+          deviceName: 'Bridge',
+          serviceUuid: microConServiceUuid,
+        ),
+      )!;
+      await pumpEventQueue();
+      String output() {
+        final lines = session.terminal.buffer.lines;
+        return [for (var i = 0; i < lines.length; i++) lines[i].getText()]
+            .join('\n');
+      }
+
+      session.terminal.onOutput!('echo ');
+      await pumpEventQueue();
+      manager.toggleMicrocon(session);
+      session.terminal.onOutput!('/mc reboot\r');
+      await pumpEventQueue();
+      expect(platform.writes.map(utf8.decode).toList(), [
+        'echo ',
+        '/mc reboot\r',
+      ]);
+      expect(platform.readCalls, 0);
+
+      manager.toggleMicrocon(session);
+      session.terminal.onOutput!('pwd\r');
+      await pumpEventQueue();
+      manager.toggleMicrocon(session);
+      final writes = platform.writes.length;
+      session.terminal.onOutput!('/mc help\r');
+      await pumpEventQueue();
+      expect(platform.writes.length, writes);
+      expect(output(), contains('/mc help'));
+      manager.closeSession(session);
+      await pumpEventQueue();
+    },
+  );
+
+  test(
+    'microcon command output is suppressed after disable or disconnect',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final strings = await AppLocalizations.delegate.load(const Locale('en'));
+      final known = KnownHosts();
+      await known.load();
+      addTearDown(known.dispose);
+      final manager = SshConnections(
+        knownHosts: known,
+        findHost: (_) => null,
+        localizations: () => strings,
+      );
+      addTearDown(manager.dispose);
+      platform.discoveredServices = [
+        BleService(microConServiceUuid, [
+          BleCharacteristic(microConCommandUuid, [
+            CharacteristicProperty.write,
+          ], []),
+          BleCharacteristic(microConStatusUuid, [
+            CharacteristicProperty.notify,
+            CharacteristicProperty.read,
+          ], []),
+        ]),
+      ];
+      platform.readValueData = Uint8List.fromList(utf8.encode('{"baud":9600}'));
+      final session = manager.openBle(
+        const BleProfile(
+          id: 'mc1',
+          name: 'MicroCon',
+          deviceId: _deviceId,
+          deviceName: 'Bridge',
+          serviceUuid: microConServiceUuid,
+        ),
+      )!;
+      await pumpEventQueue();
+      String output() {
+        final lines = session.terminal.buffer.lines;
+        return [for (var i = 0; i < lines.length; i++) lines[i].getText()]
+            .join('\n');
+      }
+
+      manager.toggleMicrocon(session);
+      final firstGate = Completer<void>();
+      platform.writeGate = firstGate;
+      session.terminal.onOutput!('/mc baud 115200\r');
+      for (var i = 0; i < 40 && platform.writes.isEmpty; i++) {
+        await pumpEventQueue();
+      }
+      expect(platform.writes, hasLength(1));
+      manager.toggleMicrocon(session);
+      await pumpEventQueue();
+      expect(output(), isNot(contains(strings.mcResponseTimeout)));
+      firstGate.complete();
+      await pumpEventQueue();
+
+      manager.toggleMicrocon(session);
+      final secondGate = Completer<void>();
+      platform.writeGate = secondGate;
+      final writesBefore = platform.writes.length;
+      session.terminal.onOutput!('/mc baud 115200\r');
+      for (var i = 0; i < 40 && platform.writes.length == writesBefore; i++) {
+        await pumpEventQueue();
+      }
+      expect(platform.writes.length, writesBefore + 1);
+      manager.disconnect(session.connection);
+      await pumpEventQueue();
+      expect(output(), isNot(contains(strings.mcResponseTimeout)));
+      secondGate.complete();
+      await pumpEventQueue();
+      manager.closeSession(session);
+      await pumpEventQueue();
+    },
+  );
+
+  test('microcon helper stays disabled on non-BLE terminal sessions', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final known = KnownHosts();
+    await known.load();
+    addTearDown(known.dispose);
+    final manager = SshConnections(knownHosts: known, findHost: (_) => null);
+    addTearDown(manager.dispose);
+    final session = TerminalSession(
+      SshConnection(
+        const HostProfile(
+          id: 'telnet-1',
+          name: 'Telnet',
+          address: '127.0.0.1',
+          port: 23,
+          username: 'user',
+          authentication: Authentication.password,
+        ),
+        protocol: SessionProtocol.telnet,
+      ),
+    );
+    addTearDown(session.terminal.dispose);
+    manager.toggleMicrocon(session);
+    expect(manager.microconEnabled(session.id), isFalse);
   });
 
   test('failed reconnect clears session state and allows a retry', () async {

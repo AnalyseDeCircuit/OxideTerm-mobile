@@ -54,6 +54,8 @@ class TerminalPage extends StatefulWidget {
     this.highlights = const HighlightSettings(),
     this.onHighlights,
     this.onQuickCommand,
+    this.microconEnabled = false,
+    this.onToggleMicrocon,
     this.tunnelCount = 0,
     this.onNewTerminal,
     this.onNewConnection,
@@ -86,6 +88,8 @@ class TerminalPage extends StatefulWidget {
   final int tunnelCount;
   final HighlightSettings highlights;
   final Future<QuickCommand?> Function()? onQuickCommand;
+  final bool microconEnabled;
+  final VoidCallback? onToggleMicrocon;
   final ValueChanged<TerminalSessionInfo>? onSwitch, onCloseSession;
   final VoidCallback? onReconnect,
       onDisconnect,
@@ -1365,6 +1369,28 @@ class _TerminalPageState extends State<TerminalPage> {
               widget.onHighlights!();
             },
           ),
+        if (widget.onToggleMicrocon != null)
+          _TerminalMenuRow(
+            icon: 'sliders',
+            label: s.microconHelper,
+            palette: p,
+            trailingWidget: Container(
+              key: const ValueKey('microcon-helper-status-dot'),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: widget.microconEnabled
+                    ? p.colors['ok']
+                    : p.colors['term-muted'],
+                shape: BoxShape.circle,
+              ),
+            ),
+            toggled: widget.microconEnabled,
+            onPressed: () {
+              setState(() => _popover = null);
+              widget.onToggleMicrocon!();
+            },
+          ),
       ],
       [
         _TerminalMenuRow(
@@ -1895,6 +1921,8 @@ class _TerminalMenuRow extends StatelessWidget {
     required this.label,
     required this.palette,
     this.trailing,
+    this.trailingWidget,
+    this.toggled,
     this.danger = false,
     this.onPressed,
   });
@@ -1902,6 +1930,8 @@ class _TerminalMenuRow extends StatelessWidget {
   final String label;
   final AppPalette palette;
   final String? trailing;
+  final Widget? trailingWidget;
+  final bool? toggled;
   final bool danger;
   final VoidCallback? onPressed;
 
@@ -1913,6 +1943,7 @@ class _TerminalMenuRow extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onPressed != null,
+      toggled: toggled,
       child: Opacity(
         opacity: onPressed == null ? .55 : 1,
         child: PressFeedback(
@@ -1944,7 +1975,10 @@ class _TerminalMenuRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (trailing != null) ...[
+                    if (trailingWidget != null) ...[
+                      const SizedBox(width: 8),
+                      trailingWidget!,
+                    ] else if (trailing != null) ...[
                       const SizedBox(width: 8),
                       Text(
                         trailing!,

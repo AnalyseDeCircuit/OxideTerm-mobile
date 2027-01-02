@@ -171,9 +171,14 @@ BleChannelSelection? selectBleChannel(
   );
 }
 
+const _bleMinMtu = 23;
+const _bleMaxMtu = 517;
+
+int _bleWriteLimit(int mtu) => (mtu - 3).clamp(20, 512);
+
 List<Uint8List> chunkBlePayload(Uint8List data, int mtu) {
   if (data.isEmpty) return const [];
-  final size = (mtu - 3).clamp(20, 512);
+  final size = _bleWriteLimit(mtu);
   final chunks = <Uint8List>[];
   for (var offset = 0; offset < data.length; offset += size) {
     final end = offset + size > data.length ? data.length : offset + size;
@@ -435,17 +440,29 @@ class BleConnection {
     this._deviceId,
     this._serviceUuid,
     this._selection,
-    this._mtu,
+    this._effectiveMtu,
   );
 
   // Terminal input is small; a backlog this large means the peripheral has
   // stalled, so further sends fail instead of queueing forever.
   static const _maxQueuedBytes = 64 * 1024;
 
+  // Per-chunk GATT write budget. Without it a stalled peripheral holds the
+  // write queue on the platform default (10s) per chunk.
+  static const _writeTimeout = Duration(seconds: 5);
+
   final String _deviceId;
   final String _serviceUuid;
   final BleChannelSelection _selection;
-  final int _mtu;
+  final int _effectiveMtu;
+
+  int get effectiveMtu => _effectiveMtu;
+  int get maxWritePayload => _bleWriteLimit(_effectiveMtu);
+
+  /// True after an unsubscribe timed out with the native operation still in
+  /// flight; subscribing again on this link could be disabled by that late
+  /// unsubscribe, so callers need to reconnect instead.
+  bool get notificationStateTainted => _notificationStateTainted;
   StreamSubscription<BleConnectionChange>? _connectionSub;
   StreamSubscription<Uint8List>? _valueSub;
   Future<void> _writes = Future.value();
@@ -454,6 +471,7 @@ class BleConnection {
   bool _established = false;
   bool _closed = false;
   bool _linkLost = false;
+  bool _notificationStateTainted = false;
 
   static Future<BleConnection> connect(
     BleProfile profile, {
@@ -514,23 +532,32 @@ class BleConnection {
         if (selection == null) {
           throw const BleException(BleFailure.serviceInvalid);
         }
-        var negotiatedMtu = 23;
-        if (profile.mtu case final requested?) {
-          try {
-            final result = await UniversalBle.requestMtu(
-              deviceId,
-              requested.clamp(23, 517),
-            );
-            if (result >= 23) negotiatedMtu = result;
-          } catch (_) {
-            // The platform may reject MTU requests; keep the safe default.
+        var effectiveMtu = _bleMinMtu;
+        final requestedMtu = (profile.mtu ?? _bleMaxMtu).clamp(
+          _bleMinMtu,
+          _bleMaxMtu,
+        );
+        try {
+          // The MTU probe gets only a slice of the connect budget: a device
+          // whose MTU callback never returns must not stall an otherwise
+          // healthy connection.
+          final result = await UniversalBle.requestMtu(
+            deviceId,
+            requestedMtu,
+            timeout: Duration(microseconds: timeout.inMicroseconds ~/ 5),
+          );
+          if (result >= _bleMinMtu) {
+            effectiveMtu = result.clamp(_bleMinMtu, _bleMaxMtu);
           }
+        } catch (_) {
+          // Some platforms/devices reject or cannot report MTU; keep 23 so
+          // byte streams remain safely fragmented.
         }
         final link = BleConnection._(
           deviceId,
           serviceUuid,
           selection,
-          negotiatedMtu,
+          effectiveMtu,
         );
         connection = link;
         void handleLinkLost() {
@@ -615,7 +642,7 @@ class BleConnection {
     });
   }
 
-  Future<void> send(Uint8List bytes) {
+  Future<void> send(Uint8List bytes, {Duration timeout = _writeTimeout}) {
     if (bytes.isEmpty) return Future.value();
     if (_closed) {
       return _linkLost
@@ -626,7 +653,7 @@ class BleConnection {
       return Future.error(const BleException(BleFailure.writeFailed));
     }
     _queuedBytes += bytes.length;
-    final chunks = chunkBlePayload(bytes, _mtu);
+    final chunks = chunkBlePayload(bytes, _effectiveMtu);
     final task = _writes.then((_) async {
       for (final chunk in chunks) {
         if (_closed) {
@@ -642,6 +669,7 @@ class BleConnection {
             _selection.writeUuid,
             chunk,
             withoutResponse: _selection.withoutResponse,
+            timeout: timeout,
           );
         } catch (error) {
           final mapped = _mapBleError(error);
@@ -656,6 +684,186 @@ class BleConnection {
     _writes = task.catchError((Object _) {});
     return task.whenComplete(() => _queuedBytes -= bytes.length);
   }
+
+  Future<Uint8List> readCharacteristic(
+    String serviceUuid,
+    String characteristicUuid, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    if (_closed || _linkLost) {
+      throw const BleException(BleFailure.disconnected);
+    }
+    try {
+      final value = await UniversalBle.read(
+        _deviceId,
+        serviceUuid,
+        characteristicUuid,
+        timeout: timeout,
+      );
+      if (_closed || _linkLost) {
+        throw const BleException(BleFailure.disconnected);
+      }
+      return value;
+    } on BleException {
+      rethrow;
+    } catch (error) {
+      throw _mapBleError(error);
+    }
+  }
+
+  Future<void> writeCharacteristic(
+    String serviceUuid,
+    String characteristicUuid,
+    Uint8List data, {
+    bool withoutResponse = true,
+    Duration timeout = const Duration(seconds: 5),
+    bool Function()? isCancelled,
+  }) {
+    if (_closed || _linkLost) {
+      return Future.error(const BleException(BleFailure.disconnected));
+    }
+    final chunks = chunkBlePayload(data, _effectiveMtu);
+    final operation = Completer<void>();
+    var timedOut = false;
+    final stopwatch = Stopwatch()..start();
+    late final Timer timer;
+    void completeError(Object error, [StackTrace? stack]) {
+      if (!operation.isCompleted) operation.completeError(error, stack);
+    }
+
+    timer = Timer(timeout, () {
+      timedOut = true;
+      completeError(TimeoutException('BLE write timed out', timeout));
+    });
+    final queued = _writes.then((_) async {
+      if (timedOut || (isCancelled?.call() ?? false)) return;
+      for (final chunk in chunks) {
+        if (timedOut || (isCancelled?.call() ?? false)) return;
+        final remaining = timeout - stopwatch.elapsed;
+        if (remaining <= Duration.zero) {
+          timedOut = true;
+          completeError(TimeoutException('BLE write timed out', timeout));
+          return;
+        }
+        if (_closed || _linkLost) {
+          throw const BleException(BleFailure.disconnected);
+        }
+        try {
+          await UniversalBle.write(
+            _deviceId,
+            serviceUuid,
+            characteristicUuid,
+            chunk,
+            withoutResponse: withoutResponse,
+            timeout: remaining,
+          );
+        } catch (error) {
+          if (error is TimeoutException ||
+              (error is UniversalBleException &&
+                  error.code == UniversalBleErrorCode.operationTimeout)) {
+            throw TimeoutException('BLE write timed out', timeout);
+          }
+          final mapped = _mapBleError(error);
+          throw mapped.failure == BleFailure.connectFailed
+              ? const BleException(BleFailure.writeFailed)
+              : mapped;
+        }
+      }
+    });
+    unawaited(
+      queued.then<void>(
+        (_) {
+          timer.cancel();
+          if (!operation.isCompleted) operation.complete();
+        },
+        onError: (Object error, StackTrace stack) {
+          timer.cancel();
+          completeError(error, stack);
+        },
+      ),
+    );
+    _writes = queued.catchError((Object _) {});
+    return operation.future;
+  }
+
+  Future<void> subscribeCharacteristic(
+    String serviceUuid,
+    String characteristicUuid, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    if (_closed || _linkLost || _notificationStateTainted) {
+      throw const BleException(BleFailure.disconnected);
+    }
+    if (_isLinkNotifyCharacteristic(serviceUuid, characteristicUuid)) return;
+    try {
+      await UniversalBle.subscribeNotifications(
+        _deviceId,
+        serviceUuid,
+        characteristicUuid,
+        timeout: timeout,
+      );
+    } on BleException {
+      rethrow;
+    } catch (error) {
+      throw _mapBleError(error);
+    }
+  }
+
+  Future<bool> unsubscribeCharacteristic(
+    String serviceUuid,
+    String characteristicUuid, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    if (_closed || _linkLost || _notificationStateTainted) return true;
+    // The link itself owns this notification subscription; extra consumers
+    // must not disable the terminal stream when they detach.
+    if (_isLinkNotifyCharacteristic(serviceUuid, characteristicUuid)) {
+      return true;
+    }
+    try {
+      await UniversalBle.unsubscribe(
+        _deviceId,
+        serviceUuid,
+        characteristicUuid,
+        timeout: timeout,
+      );
+      return true;
+    } catch (error) {
+      final timedOut =
+          error is TimeoutException ||
+          (error is UniversalBleException &&
+              error.code == UniversalBleErrorCode.operationTimeout);
+      if (timedOut) {
+        _notificationStateTainted = true;
+        return false;
+      }
+      // The platform rejected cleanup outright, so no late unsubscribe is in
+      // flight; teardown can be considered finished.
+      return true;
+    }
+  }
+
+  bool _isLinkNotifyCharacteristic(
+    String serviceUuid,
+    String characteristicUuid,
+  ) {
+    final service = canonicalBleUuid(serviceUuid) ?? serviceUuid;
+    final characteristic =
+        canonicalBleUuid(characteristicUuid) ?? characteristicUuid;
+    final linkService = canonicalBleUuid(_serviceUuid) ?? _serviceUuid;
+    final linkNotify =
+        canonicalBleUuid(_selection.notifyUuid) ?? _selection.notifyUuid;
+    return service == linkService && characteristic == linkNotify;
+  }
+
+  Stream<Uint8List> characteristicValues(
+    String serviceUuid,
+    String characteristicUuid,
+  ) => UniversalBle.characteristicValueStream(
+    _deviceId,
+    characteristicUuid,
+    serviceId: serviceUuid,
+  );
 
   Future<void> _teardown() => _teardownFuture ??= _teardownSubscriptions();
 

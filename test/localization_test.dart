@@ -5,6 +5,53 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oxideterm_mobile/l10n/generated/app_localizations.dart';
 
+bool _isJsonWhitespace(int code) =>
+    code == 0x20 || code == 0x09 || code == 0x0a || code == 0x0d;
+
+List<String> _topLevelKeys(String raw) {
+  final keys = <String>[];
+  var depth = 0;
+  var inString = false;
+  var escaped = false;
+  final token = StringBuffer();
+  for (var i = 0; i < raw.length; i++) {
+    final code = raw.codeUnitAt(i);
+    if (inString) {
+      if (escaped) {
+        token.writeCharCode(code);
+        escaped = false;
+      } else if (code == 0x5c) {
+        token.writeCharCode(code);
+        escaped = true;
+      } else if (code == 0x22) {
+        inString = false;
+        if (depth == 1) {
+          var next = i + 1;
+          while (next < raw.length && _isJsonWhitespace(raw.codeUnitAt(next))) {
+            next++;
+          }
+          if (next < raw.length && raw.codeUnitAt(next) == 0x3a) {
+            keys.add(jsonDecode('"${token.toString()}"') as String);
+          }
+        }
+      } else {
+        token.writeCharCode(code);
+      }
+      continue;
+    }
+    if (code == 0x22) {
+      inString = true;
+      escaped = false;
+      token.clear();
+    } else if (code == 0x7b || code == 0x5b) {
+      depth++;
+    } else if (code == 0x7d || code == 0x5d) {
+      depth--;
+    }
+  }
+  return keys;
+}
+
 void main() {
   test('every supported locale defines the complete message set', () {
     final template = jsonDecode(
@@ -29,6 +76,36 @@ void main() {
         );
       }
     }
+  });
+
+  test('no locale defines duplicate top-level message keys', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final tag = locale.toString();
+      final raw = File('lib/l10n/app_$tag.arb').readAsStringSync();
+      jsonDecode(raw);
+      final counts = <String, int>{};
+      for (final key in _topLevelKeys(raw)) {
+        counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+      }
+      final duplicates = [
+        for (final entry in counts.entries)
+          if (entry.value > 1) entry.key,
+      ];
+      expect(duplicates, isEmpty, reason: tag);
+    }
+  });
+
+  test('top-level key scan ignores indentation and nested keys', () {
+    const raw = '''
+{
+    "title": "One",
+    "meta": {
+        "title": "Inner"
+    },
+    "title": "Two"
+}
+''';
+    expect(_topLevelKeys(raw), ['title', 'meta', 'title']);
   });
 
   test(
@@ -112,6 +189,19 @@ void main() {
       expect(vi.itemCount(5), '5 mục');
       expect(vi.knownHosts(2), 'Máy chủ đã biết (2)');
       expect(vi.unavailable('Kết nối mới'), 'Kết nối mới (chưa hỗ trợ)');
+      expect(en.microconHelper, 'Microcon Helper');
+      expect(
+        en.mcBaudOk('115200', 'Bridge'),
+        '✓ Baud rate set to 115200 → Bridge',
+      );
+      expect(
+        en.mcOutOfRange('1200', '921600'),
+        '✗ Baud rate is out of range (1200–921600).',
+      );
+      expect(zh.mcFailed('测试'), '✗ 失败：测试');
+      expect(en.mcDetailMtu('247'), 'Current MTU: 247');
+      expect(zh.mcDetailMtu('247'), '当前 MTU: 247');
+      expect(zh.mcDetailJoiner, '，');
     },
   );
 }
