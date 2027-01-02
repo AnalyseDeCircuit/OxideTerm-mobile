@@ -2809,5 +2809,136 @@
         "type": "int"
       }
     }
+  },
+  "microconHelper": "Microcon Helper",
+  "@microconHelper": {
+    "description": "Terminal menu entry and command help title for Microcon Helper"
+  },
+  "mcNoSession": "✗ No BLE session found. Connect the device in a terminal first.",
+  "@mcNoSession": {
+    "description": "Microcon Helper: no BLE session available"
+  },
+  "mcOutOfRange": "✗ Baud rate is out of range ({min}–{max}).",
+  "@mcOutOfRange": {
+    "description": "Microcon Helper: baud rate outside the supported range",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "mcResponseTimeout": "Timed out waiting for the device response.",
+  "@mcResponseTimeout": {
+    "description": "Microcon Helper: device response timed out"
+  },
+  "mcDetailCurrent": "Current baud: {value}",
+  "@mcDetailCurrent": {
+    "description": "Microcon Helper: current baud rate readout",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mcDetailBattery": "Battery: {value}%",
+  "@mcDetailBattery": {
+    "description": "Microcon Helper: battery percentage readout",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mcDetailTemp": "Device temp: {value}°C",
+  "@mcDetailTemp": {
+    "description": "Microcon Helper: device temperature readout",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mcDetailMtu": "Current MTU: {value}",
+  "@mcDetailMtu": {
+    "description": "Microcon Helper: current negotiated BLE MTU readout",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mcDetailJoiner": ", ",
+  "@mcDetailJoiner": {
+    "description": "Microcon Helper: separator between status readouts"
+  },
+  "mcFailed": "✗ Failed: {message}",
+  "@mcFailed": {
+    "description": "Microcon Helper: operation failed",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "mcBusy": "Another operation is still running.",
+  "@mcBusy": {
+    "description": "Microcon Helper: another operation is still running"
+  },
+  "mcHelp": "{title} commands:\n/mc status — show device status\n/mc baud <rate> — set baud rate (1200–921600)\n/mc reboot — restart the current device\n/mc help — show this help\n* First-letter abbreviations are accepted",
+  "@mcHelp": {
+    "description": "Microcon Helper: inline command help",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "mcUnknown": "Unknown command: {command} — try /mc help",
+  "@mcUnknown": {
+    "description": "Microcon Helper: unknown inline command",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "mcBaudUsage": "Usage: /mc baud <rate> (1200–921600)",
+  "@mcBaudUsage": {
+    "description": "Microcon Helper: baud command usage"
+  },
+  "mcBaudOk": "✓ Baud rate set to {baud} → {where}",
+  "@mcBaudOk": {
+    "description": "Microcon Helper: baud rate applied",
+    "placeholders": {
+      "baud": {
+        "type": "String"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "mcStatusBadFrame": "Device status frame could not be parsed.",
+  "@mcStatusBadFrame": {
+    "description": "Microcon Helper: malformed status frame"
+  },
+  "mcRestartDone": "Device restarted. Please reconnect.",
+  "@mcRestartDone": {
+    "description": "Microcon Helper: device restart acknowledged"
+  },
+  "mcFrameTooLarge": "✗ Command frame ({size} B) exceeds the BLE MTU write limit ({limit} B).",
+  "@mcFrameTooLarge": {
+    "description": "Microcon Helper: control frame exceeds the current BLE MTU write limit",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
   }
 }
